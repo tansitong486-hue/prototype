@@ -112,35 +112,35 @@ pages:
     nav_label: 冷站仿真对比
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v2.8
+    version: v3.0
     role: entry
   - id: page.cold_sim_result
     file: 节能仿真对比-对比.html
     nav_label: null
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v2.8
+    version: v3.0
     role: subflow
   - id: page.cold_flex_opt
     file: 冷站柔性调优.html
     nav_label: 冷站柔性寻优
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v2.9
+    version: v3.0
     role: entry
   - id: page.cold_global_opt
     file: 冷站全局寻优.html
     nav_label: 冷站全局寻优
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v2.9
+    version: v3.0
     role: entry
   - id: page.cold_long_cycle_opt
     file: 冷站长周期寻优.html
     nav_label: 冷站长周期寻优
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v2.9
+    version: v3.0
     role: entry
   - id: page.multi_condition_list
     file: 多工况探索-列表.html
@@ -1068,6 +1068,23 @@ requirements:
     algo_vs_ui: mixed
     notes: 版本清单 v3.0 需求 1～5。冷站配置（四步主线：系统信息 / 系统拓扑（含设备关联）/ 属性配置 / 测点表达式，每步保存即生效、中途停下已保存部分即正式配置，交互照搬机房配置；校验与预览新标签页打开、每次重新执行；与能效视图水冷冷水系统集合同一份数据，不存拓扑快照）+ 配置校验七类（不拦保存，寻优每轮按同一阻断规则判定，阻断本轮跳过）+ 测点表达式批量配置（共济实施助理工具库迁入，单次 5000 行，不内置大模型、不做批次回退）+ 下游读取（新建仿真与安全边界的硬边界从属性只读带出并标来源，存量不比对；能效视图创建水冷冷水系统只填名称、保存即在冷站配置新建一条；设备属性变更在设备预测模型列表提示 + 一键重新同步（只同步静态属性，拓扑不变）；能效视图一级节点「数据中心单元」改名「项目」；三个冷站寻优页本期不改）+ 仿真支持混合连接（算法侧，按连通回路求解，水冷仿真表 1.1、1.2 待改）。风冷二次泵侧现有仿真已支持，本期不做。二次泵管路与冷冻水泵管路自动连线；不校验最小冷却进水温度与群控模式切换温度。
 
+  - id: req.v30.analog_output_mode
+    version: v3.0
+    status: 待评审（2026-12-04 新增）
+    domain: cold_station_opt
+    prd_path: 04-需求文档/AI节能v3.0 版本/冷站寻优模拟量输出方式需求文档.md
+    prototype_pages:
+      - 冷站柔性调优.html
+      - 冷站全局寻优.html
+      - 冷站长周期寻优.html
+      - 节能仿真对比-设定.html
+      - 节能仿真对比-对比.html
+    shared_components:
+      - components/analog-rule-table.js
+    upstream: [req.v30.cold_station_config, req.v23.l0_l1_confidence]
+    downstream: []
+    algo_vs_ui: mixed
+    notes: 版本清单 v3.0 需求 7。放开「同类水泵必须同频」：三个冷站寻优页模拟量寻优规则表按行选输出方式（全部相同 / 组内相同 / 不同输出）+ 最大偏差（不同输出时同一比较范围最高−最低上限，单位跟行，留空不限；水泵、冷却塔按管路分组比，冷机出水温度按整行），规则表由共享组件渲染、三页同结构并补齐行；编码「窗口起点 + 有界偏移」不用罚分，删 2 Hz 硬编码；全局 / 长周期策略库先同后异两段；柔性收拢；仿真并联泵出水判定（联立取原始流量、出水临界压差、PUMP_FLOW_INSUFFICIENT）与压差参考流量改为额定流量之和；同步 v2.3 开机组合修枝（L1-R10/R11 容量口径、探针 1/2、H-R03 可互换、新增 L1-R13 / H-R04）；冷站仿真对比模拟量「分设备」逐台输入；三页寻优器补遗传算法。存量配置保持现网行为（水泵全部相同，冷机 / 冷却塔不同输出不限）。
 
 edges:
   # 计量 → 消费 → 总览

@@ -492,7 +492,7 @@
     }
     .panel-overlay.open { opacity:1; pointer-events:auto; }
     .right-panel {
-      position:fixed; top:50%; left:50%; width:640px; max-width:calc(100vw - 48px);
+      position:fixed; top:50%; left:50%; width:720px; max-width:calc(100vw - 48px);
       max-height:86vh; background:var(--bg-card); z-index:210;
       border-radius:var(--radius-lg); border:1px solid var(--border-light);
       box-shadow:0 18px 42px rgba(15,23,42,.18);
@@ -974,6 +974,18 @@
       </div>
 
       <!-- ===== 版本信息 ===== -->
+      <div class="anno anno-version-header" data-version="v3.0">
+        <span class="anno-tag">版本信息</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>当前版本：</b>v3.0</p>
+          <p><b>更新日期：</b>2026-12-04</p>
+          <p><b>变更概述：</b>模拟量可按设备逐台给值（需求 7）：模拟量寻优规则表加「输出方式」「最大偏差」并补齐二次泵行，寻优器加遗传算法。</p>
+          <p><b>本页说明：</b>改动在规则配置弹窗（模拟量寻优规则、寻优器）和手动下发弹窗（同值联动、超偏差提示），其余沿用 v2.9。需求依据：《冷站寻优模拟量输出方式需求文档》。</p>
+        </div>
+      </div>
+
       <div class="anno anno-version-header" data-version="v2.9">
         <span class="anno-tag">版本信息</span>
         <span class="anno-version">v2.9</span>
@@ -1561,29 +1573,84 @@
           </select>
         </div>
 
+        <div class="anno anno-field" data-version="v3.0">
+          <span class="anno-tag">字段说明</span>
+          <span class="anno-version">v3.0</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>规则配置弹窗 —「寻优器」</p>
+            <ul>
+              <li>可选遗传算法、L-SHADE 优化器、SLSQP 梯度优化器，选中后下方只显示该寻优器的参数。</li>
+              <li>遗传算法参数：种群规模（缺省 30）、最大代数（缺省 15），正整数，必填。</li>
+              <li>存量配置打开时显示原来选的寻优器。</li>
+            </ul>
+          </div>
+        </div>
+
         <div class="form-group">
           <div class="form-label"><span class="required">*</span> 寻优器</div>
           <select class="form-control" id="optimizerSelect" onchange="onOptimizerChange(this.value)">
-            <option value="" selected>请选择</option>
+            <option value="">请选择</option>
+            <option value="ga" selected>遗传算法</option>
             <option value="lshade">L-SHADE 优化器</option>
             <option value="slsqp">SLSQP 梯度优化器</option>
           </select>
         </div>
 
+        <div id="optimizerParams-ga">
+          <div class="form-group">
+            <div class="form-label"><span class="required">*</span> 种群规模</div>
+            <input type="number" class="form-control" value="30" step="1" min="1">
+          </div>
+          <div class="form-group">
+            <div class="form-label"><span class="required">*</span> 最大代数</div>
+            <input type="number" class="form-control" value="15" step="1" min="1">
+          </div>
+        </div>
+        <div id="optimizerParams-lshade" style="display:none;">
+          <div class="form-group">
+            <div class="form-label"><span class="required">*</span> 种群初始化数量</div>
+            <input type="number" class="form-control" value="50" step="1" min="1">
+          </div>
+          <div class="form-group">
+            <div class="form-label"><span class="required">*</span> 种群最终数量</div>
+            <input type="number" class="form-control" value="10" step="1" min="1">
+          </div>
+          <div class="form-group">
+            <div class="form-label"><span class="required">*</span> 最大迭代数</div>
+            <input type="number" class="form-control" value="50" step="1" min="1">
+          </div>
+        </div>
+        <div id="optimizerParams-slsqp" style="display:none;">
+          <div class="form-group">
+            <div class="form-label"><span class="required">*</span> 最大迭代数</div>
+            <input type="number" class="form-control" value="200" step="1" min="1">
+          </div>
+          <div class="form-group">
+            <div class="form-label"><span class="required">*</span> 收敛精度（小数位数）</div>
+            <input type="number" class="form-control" value="1" step="1" min="0">
+          </div>
+        </div>
+
+        <div class="anno anno-field" data-version="v3.0">
+          <span class="anno-tag">字段说明</span>
+          <span class="anno-version">v3.0</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>规则配置弹窗 —「模拟量寻优规则」</p>
+            <ul>
+              <li><b>行：</b>随冷站系统页签联动。水冷：冷机出水温度、冷冻 / 冷却 / 二次泵频率、冷却塔风机频率、风机开机数；风冷：冷机出水温度、冷冻 / 二次泵频率。系统不含二次泵时不显示二次泵行。</li>
+              <li><b>输出方式：</b>全部相同 / 组内相同 / 不同输出；冷机出水温度行没有「组内相同」。新建缺省「全部相同」。</li>
+              <li><b>最大偏差：</b>只在「不同输出」时可填，单位同该行，其余显示「—」。切到不同输出时预填缺省值（水泵 5 Hz、冷却塔风机频率 10 Hz、出水温度 1 ℃、风机开机数 1 台），清空显示「不限」。</li>
+              <li><b>校验：</b>须大于 0 且为寻优粒度的整数倍，不满足时输入框标红、下方提示，点保存不关闭弹窗。取值与比较规则见需求文档 7.2。</li>
+            </ul>
+          </div>
+        </div>
+
         <div class="form-group">
           <div class="form-label"><span class="required">*</span> 模拟量寻优规则</div>
           <div class="analog-rule-wrap">
-            <table class="analog-rule-table">
-              <thead>
-                <tr>
-                  <th>规则名称</th>
-                  <th>启用开关</th>
-                  <th>寻优步长<span class="required">*</span></th>
-                  <th>寻优粒度<span class="required">*</span></th>
-                </tr>
-              </thead>
-              <tbody id="analogRuleBody"></tbody>
-            </table>
+            <table id="analogRuleTable"></table>
           </div>
         </div>
 
@@ -1677,7 +1744,7 @@
 
       <div class="panel-footer">
         <button class="btn" onclick="togglePanel()">取 消</button>
-        <button class="btn btn-primary" onclick="togglePanel();">保 存</button>
+        <button class="btn btn-primary" onclick="saveRulePanel();">保 存</button>
       </div>
     </div>
   </div>
@@ -1976,6 +2043,19 @@
           <p><b>入口：</b>「手动下发」或「一键回退」。下发值可编辑，空值表示不下发。</p>
         </div>
       </div>
+      <div class="anno anno-ux" data-version="v3.0">
+        <span class="anno-tag">交互说明</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>关联模块：</b>手动下发弹窗 — 模拟量下发值（逐台设备行）</p>
+          <ul>
+            <li>「全部相同 / 组内相同」的行：改一台的下发值，同一比较范围内其他台同步改成同一个值；清空一台，同范围一起清空。</li>
+            <li>「不同输出」的行：改后同一比较范围的最大差超出最大偏差，相关输入框标红；点「确认下发」时弹二次确认「{设备行}最大差 x，超过最大偏差 y，仍要下发吗？」。</li>
+            <li>带转写规则、列出 BA 设定点时不适用本条；交互与冷站全局寻优一致（全局页有演示）。</li>
+          </ul>
+        </div>
+      </div>
       <div class="anno anno-field" data-version="v1.8">
         <span class="anno-tag">字段说明</span>
         <span class="anno-version">v1.8</span>
@@ -2065,6 +2145,7 @@
 <!-- v2.9：手动下发成功提示 -->
 <div class="page-toast" id="pageToast"></div>
 
+<script src="components/analog-rule-table.js"></script>
 <script>
 
 const DATA = [
@@ -2341,38 +2422,33 @@ function togglePanel() {
 }
 
 function onOptimizerChange(val) {
-  var allKeys = ['lshade', 'slsqp'];
+  var allKeys = ['ga', 'lshade', 'slsqp'];
   allKeys.forEach(function(k) {
     var el = document.getElementById('optimizerParams-' + k);
     if (el) el.style.display = (val === k) ? 'block' : 'none';
   });
 }
 
-const ANALOG_RULES = {
-  water: [
-    { name: '水冷冷水机组冷冻水出水温度', step: '0.1', granularity: '0.1' },
-    { name: '冷冻水泵频率反馈', step: '0.5', granularity: '0.5' },
-    { name: '冷却水泵频率反馈', step: '0.5', granularity: '0.5' },
-    { name: '冷却塔频率反馈', step: '0.5', granularity: '0.5' },
-    { name: '冷却塔风机开机数', step: '1', granularity: '1' }
-  ],
-  wind: [
-    { name: '风冷冷水机组冷冻水出水温度', step: '0.1', granularity: '0.1' },
-    { name: '二次泵频率反馈', step: '0.5', granularity: '0.5' },
-    { name: '冷冻水泵频率反馈', step: '0.5', granularity: '0.5' }
-  ]
-};
+/* v3.0 需求 7：模拟量寻优规则表由共享组件 components/analog-rule-table.js 渲染（三个冷站寻优页同一结构），
+   本页只传特有的两列：寻优步长、寻优粒度（最大偏差按寻优粒度校验整数倍） */
+const ANALOG_COLS = [
+  { key: 'step', label: '寻优步长', width: 72,
+    values: { chillerTemp: '0.1', chwp: '0.5', cwp: '0.5', secp: '0.5', ctFreq: '0.5', ctFan: '1' } },
+  { key: 'grid', label: '寻优粒度', grid: true, width: 72,
+    values: { chillerTemp: '0.1', chwp: '0.5', cwp: '0.5', secp: '0.5', ctFreq: '0.5', ctFan: '1' } }
+];
 
 function renderAnalogRules(mode) {
-  const body = document.getElementById('analogRuleBody');
-  if (!body) return;
-  const rules = ANALOG_RULES[mode] || ANALOG_RULES.water;
-  body.innerHTML = rules.map(rule => `<tr>
-    <td>${rule.name}</td>
-    <td><label class="toggle-switch"><input type="checkbox"><span class="toggle-slider"></span></label></td>
-    <td><input type="number" class="form-control" value="${rule.step}" step="${rule.step}" style="width:86px;"></td>
-    <td><input type="number" class="form-control" value="${rule.granularity}" step="${rule.granularity}" style="width:86px;"></td>
-  </tr>`).join('');
+  if (!window.AnalogRuleTable) return;
+  AnalogRuleTable.mount(document.getElementById('analogRuleTable'), {
+    system: mode === 'wind' ? 'wind' : 'water',
+    cols: ANALOG_COLS
+  });
+}
+
+function saveRulePanel() {
+  if (window.AnalogRuleTable && !AnalogRuleTable.validate(document.getElementById('analogRuleTable'))) return;
+  togglePanel();
 }
 
 function renderIoConfig(mode, systemName) {

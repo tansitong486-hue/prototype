@@ -409,7 +409,21 @@
     @media (max-width: 960px) {
       .page-header { margin: 8px 12px 0; }
     }
+
+    /* v3.0 需求 7：模拟量行「分设备」 */
+    .control-table td.param-cell { width: 170px; }
+    .param-wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .param-wrap > span { white-space: nowrap; }
+    .split-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+    .split-toggle input { margin: 0; accent-color: var(--primary); }
+    .split-list { display: flex; flex-direction: column; gap: 6px; }
+    .split-item { display: flex; align-items: center; gap: 8px; }
+    .split-item .split-name { width: 84px; flex-shrink: 0; font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .split-item .input-box { flex: 1; }
+    .input-box input:disabled { color: var(--text-hint); background: #F7F9FC; cursor: not-allowed; }
+    .chip .x { cursor: pointer; }
   </style>
+  <link rel="stylesheet" href="annotation-styles.css">
 </head>
 <body>
 <div class="layout">
@@ -417,6 +431,23 @@
   <div class="body-wrap">
     <div id="app-sidebar"></div>
     <main class="main">
+      <div class="anno-filter-bar" id="annoFilterBar">
+        <span class="anno-filter-label">批注版本：</span>
+        <div class="anno-filter-tags" id="annoFilterTags"></div>
+      </div>
+
+      <div class="anno anno-version-header" data-version="v3.0">
+        <span class="anno-tag">版本信息</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>当前版本：</b>v3.0</p>
+          <p><b>更新日期：</b>2026-12-04</p>
+          <p><b>变更概述：</b>控制参数的模拟量行支持逐台输入（需求 7.7）：每行默认一个值，打开「分设备」后按所选开机设备逐台填写。</p>
+          <p><b>本页说明：</b>只改「控制参数」表的模拟量行，其余沿用原页面。需求依据：《冷站寻优模拟量输出方式需求文档》7.7。</p>
+        </div>
+      </div>
+
       <div class="page-header">
         <div class="page-header-left">
           <label class="selector cold-station-selector">
@@ -501,6 +532,20 @@
             <section class="section">
               <div class="section-head">
                 <h2 class="section-title">控制参数<span class="req">*</span></h2>
+              </div>
+              <div class="anno anno-field" data-version="v3.0">
+                <span class="anno-tag">字段说明</span>
+                <span class="anno-version">v3.0</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>仿真设定 —「控制参数」模拟量行（频率、风机开机数、冷冻水出水温度）</p>
+                  <ul>
+                    <li>默认一个值，作用于该列所选的全部开机设备；勾选行内「分设备」后，常规策略、节能策略两列按各自所选的开机设备逐台一个输入框。</li>
+                    <li>预填：常规策略按各台实时值；最高 − 最低超过 0.5 Hz（频率）、0.2 ℃（温度）或风机开机数不同时默认勾选「分设备」（本例二次泵），否则显示一个值。节能策略缺省复制常规策略。</li>
+                    <li>分设备时删除开机设备，对应输入框随之移除；新增设备补一个框，取该设备实时值。取消「分设备」取编号最小设备的值。风机开机数填 0 的塔，频率框置 0 且不可编辑。</li>
+                    <li>不校验最大偏差，只按所选仿真模型和安全边界校验。</li>
+                  </ul>
+                </div>
               </div>
               <table class="data-table control-table">
                 <thead>
@@ -666,6 +711,192 @@
     if (select) localStorage.setItem(COLD_STATION_STORAGE_KEY, select.value);
     window.location.href = '节能仿真对比-对比.html';
   }
+
+  /* ═══ v3.0 需求 7.7：模拟量行「分设备」 ═══
+     默认一个值作用于所选全部开机设备；勾选「分设备」后两列按各自所选开机设备逐台输入。
+     常规策略按各台实时值预填，各台差值超过阈值时默认勾选；节能策略缺省复制常规策略。 */
+  var SPLIT_REALTIME = {
+    '冷却水泵 CP-01-01': { '频率反馈': 47.10 }, '冷却水泵 CP-01-02': { '频率反馈': 47.10 },
+    '1#二次泵': { '频率反馈': 47.70 }, '2#二次泵': { '频率反馈': 46.90 },
+    '冷却塔 CT-01-01': { '频率反馈': 48.90, '风机开机数': 1 }, '冷却塔 CT-01-02': { '频率反馈': 48.90, '风机开机数': 1 },
+    'A路01#制冷单元': { '冷冻水出水温度(℃)': 11.90 }, 'A路02#制冷单元': { '冷冻水出水温度(℃)': 11.90 },
+    '冷冻水泵 PCWP-01-01': { '频率反馈': 47.70 }, '冷冻水泵 PCWP-01-02': { '频率反馈': 47.70 }
+  };
+  var SPLIT_THRESHOLD = { '频率反馈': 0.5, '冷冻水出水温度(℃)': 0.2, '风机开机数': 0 };
+
+  function chipNames(cell) {
+    return Array.prototype.map.call(cell.querySelectorAll('.chip'), function (c) { return c.childNodes[0].textContent.trim(); });
+  }
+  function shortName(name) { var parts = name.split(' '); return parts[parts.length - 1]; }
+  function fmtVal(param, v) { return param === '风机开机数' ? String(Math.round(v)) : Number(v).toFixed(2); }
+  function realtimeOf(name, param) {
+    var r = SPLIT_REALTIME[name];
+    return r && r[param] !== undefined ? r[param] : null;
+  }
+  function strategyCells(tr) {
+    return Array.prototype.filter.call(tr.children, function (td) {
+      return !td.classList.contains('device-cell') && !td.classList.contains('param-cell');
+    });
+  }
+  function cellValues(cell) {
+    return Array.prototype.map.call(cell.querySelectorAll('input'), function (i) { return i.value; });
+  }
+  function renderSingle(cell, value) {
+    cell.innerHTML = '<div class="input-box"><input value="' + value + '" inputmode="decimal"></div>';
+  }
+  function renderSplit(cell, names, values) {
+    cell.innerHTML = '<div class="split-list">' + names.map(function (n, i) {
+      return '<div class="split-item" data-dev="' + n + '"><span class="split-name" title="' + n + '">' + shortName(n) +
+        '</span><div class="input-box"><input value="' + values[i] + '" inputmode="decimal"></div></div>';
+    }).join('') + '</div>';
+  }
+  function buildSplitGroups() {
+    var groups = [], cur = null;
+    document.querySelectorAll('.control-table tbody tr').forEach(function (tr) {
+      var dc = tr.querySelector('.device-cell');
+      if (dc) { cur = { name: dc.textContent.trim(), devRow: null, rows: [] }; groups.push(cur); }
+      var pc = tr.querySelector('.param-cell');
+      if (!pc || !cur) return;
+      var param = pc.textContent.trim();
+      if (param === '开机设备') cur.devRow = tr;
+      else cur.rows.push({ tr: tr, param: param, split: false });
+    });
+    return groups;
+  }
+  /* 风机开机数为 0 的塔：频率框置 0 且不可编辑（逐台和一个值两种状态都适用） */
+  function syncFanZero(group) {
+    var fan = group.rows.filter(function (r) { return r.param === '风机开机数'; })[0];
+    var freq = group.rows.filter(function (r) { return r.param === '频率反馈'; })[0];
+    if (!fan || !freq) return;
+    var fanCells = strategyCells(fan.tr), freqCells = strategyCells(freq.tr);
+    [0, 1].forEach(function (c) {
+      var fanInputs = fanCells[c].querySelectorAll('input');
+      var freqInputs = freqCells[c].querySelectorAll('input');
+      if (!fan.split && fanInputs.length === 1) {
+        var allZero = Number(fanInputs[0].value) === 0;
+        freqInputs.forEach(function (fi) { if (allZero) fi.value = '0'; fi.disabled = allZero; });
+        return;
+      }
+      var fanByDev = {};
+      fanCells[c].querySelectorAll('.split-item').forEach(function (it) { fanByDev[it.dataset.dev] = Number(it.querySelector('input').value); });
+      freqCells[c].querySelectorAll('.split-item').forEach(function (it) {
+        var zero = fanByDev[it.dataset.dev] === 0;
+        var fi = it.querySelector('input');
+        if (zero) fi.value = '0';
+        fi.disabled = zero;
+      });
+    });
+  }
+  function setSplit(group, row, on, opts) {
+    opts = opts || {};
+    var cells = strategyCells(row.tr), devCells = strategyCells(group.devRow);
+    row.split = on;
+    [0, 1].forEach(function (c) {
+      var names = chipNames(devCells[c]);
+      if (on) {
+        var single = cellValues(cells[c])[0];
+        var values = names.map(function (n) {
+          var rt = realtimeOf(n, row.param);
+          if (c === 0 || opts.copyFromNormal) return rt === null ? single : fmtVal(row.param, rt);
+          return single;
+        });
+        renderSplit(cells[c], names, values);
+      } else {
+        renderSingle(cells[c], cellValues(cells[c])[0] || '');
+      }
+    });
+    row.tr.querySelector('.split-toggle input').checked = on;
+    syncFanZero(group);
+  }
+  function initSplitRows() {
+    buildSplitGroups().forEach(function (group) {
+      if (!group.devRow) return;
+      group.rows.forEach(function (row) {
+        var pc = row.tr.querySelector('.param-cell');
+        pc.innerHTML = '<div class="param-wrap"><span>' + row.param + '</span>' +
+          '<label class="split-toggle"><input type="checkbox">分设备</label></div>';
+        pc.querySelector('.split-toggle input').addEventListener('change', function () { setSplit(group, row, this.checked); });
+        /* 实时值差值超过阈值（风机开机数只要不同）时默认勾选，节能策略复制常规策略 */
+        var names = chipNames(strategyCells(group.devRow)[0]);
+        var rts = names.map(function (n) { return realtimeOf(n, row.param); }).filter(function (v) { return v !== null; });
+        if (rts.length > 1) {
+          var spread = Math.max.apply(null, rts) - Math.min.apply(null, rts);
+          if (spread > (SPLIT_THRESHOLD[row.param] || 0) + 1e-9) setSplit(group, row, true, { copyFromNormal: true });
+        }
+      });
+      /* 删除开机设备：分设备时同步移除对应输入框 */
+      strategyCells(group.devRow).forEach(function (cell, c) {
+        cell.querySelectorAll('.chip .x').forEach(function (x) {
+          x.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var chip = x.closest('.chip');
+            var name = chip.childNodes[0].textContent.trim();
+            chip.remove();
+            group.rows.forEach(function (row) {
+              if (!row.split) return;
+              var item = strategyCells(row.tr)[c].querySelector('.split-item[data-dev="' + name + '"]');
+              if (item) item.remove();
+            });
+          });
+        });
+      });
+      group.rows.forEach(function (row) {
+        row.tr.addEventListener('input', function () { syncFanZero(group); });
+      });
+    });
+  }
+  initSplitRows();
+</script>
+<button class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter();">批注</button>
+<script>
+function initAnnoVersionFilter() {
+  var tags = document.getElementById('annoFilterTags');
+  if (!document.body.classList.contains('annotation-mode')) return;
+  var annos = document.querySelectorAll('.anno[data-version]');
+  var versions = [];
+  annos.forEach(function (a) {
+    var v = a.getAttribute('data-version');
+    if (v && versions.indexOf(v) === -1) versions.push(v);
+  });
+  versions.sort(function (a, b) {
+    var na = a.replace(/[^0-9.]/g, '').split('.').map(Number);
+    var nb = b.replace(/[^0-9.]/g, '').split('.').map(Number);
+    for (var i = 0; i < Math.max(na.length, nb.length); i++) {
+      if ((nb[i] || 0) !== (na[i] || 0)) return (nb[i] || 0) - (na[i] || 0);
+    }
+    return 0;
+  });
+  tags.innerHTML = '';
+  var allBtn = document.createElement('span');
+  allBtn.className = 'anno-filter-tag active';
+  allBtn.textContent = '全部';
+  allBtn.onclick = function () { filterAnno('all', versions[0]); setActive(this); };
+  tags.appendChild(allBtn);
+  versions.forEach(function (v) {
+    var btn = document.createElement('span');
+    btn.className = 'anno-filter-tag';
+    btn.textContent = v;
+    btn.onclick = function () { filterAnno(v, versions[0]); setActive(this); };
+    tags.appendChild(btn);
+  });
+  if (versions.length > 0) filterAnno('all', versions[0]);
+}
+function filterAnno(version, latest) {
+  document.querySelectorAll('.anno[data-version]').forEach(function (a) {
+    var v = a.getAttribute('data-version');
+    if (version === 'all') {
+      a.style.display = '';
+      a.style.opacity = (v === latest) ? '1' : '0.6';
+    } else {
+      a.style.display = (v === version) ? '' : 'none';
+      a.style.opacity = '1';
+    }
+  });
+}
+function setActive(el) {
+  el.parentElement.querySelectorAll('.anno-filter-tag').forEach(function (t) { t.classList.remove('active'); });
+  el.classList.add('active');
+}
 </script>
 
 <script src="components/nav.js?v=2.8" data-active-nav="AI智能能效" data-active-sidebar="冷站仿真对比"></script>

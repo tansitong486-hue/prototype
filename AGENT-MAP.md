@@ -16,6 +16,7 @@
 | `components/cold-station-store.js` | v3.0 冷站配置演示数据与跨页状态（`ColdStationStore`）：已保存配置、编辑草稿、设备投入 / 投出；受影响模型只由设备属性变化触发；冷水系统挂「所属暖通空调系统」（`hvac`，能效视图路径，`hvacTree()` 给步骤 1 下拉），设备 `position` 为各自所在空间 |
 | `components/cold-station-flow.js` | v3.0 冷站配置四步主线公共件（`ColdStationFlow`）：步骤定义与地址 `url()`、校验与预览页地址 `verifyUrl()` 与新标签页入口 `mountVerify()` / `openVerify()`、步骤条 `stepper()` / `bind()`、页头标题、保存提示文案（页头不放标签），注入步骤条和底栏 `.csf-footer` 样式；四个步骤页、校验与预览页和列表都引用 |
 | `components/xlsx-mini.js` | 浏览器内导出 / 读取 xlsx（冷站属性表、测点表达式模板），无外部依赖 |
+| `components/analog-rule-table.js` | v3.0 需求 7 冷站寻优「模拟量寻优规则」表公共件（`AnalogRuleTable.mount / validate`）：三个冷站寻优页同一组行（水冷 6 行 / 风冷 3 行）和「输出方式」（全部相同 / 组内相同 / 不同输出，冷机行无组内相同）、「最大偏差」两列及整数倍校验；各页只传特有列（柔性：寻优步长 / 粒度；全局：步长 / 精度 / 默认值；长周期：步长 / 默认值，按单位固定精度校验）。改规则表行或两列去这里改，不要回到三页各写一份 |
 | `components/cold-station-3d/` | 冷站组态预览：由独立工程 `15-cold-station-config-preview`（派生自寻优页 3D 组态工程，指标栏与详情已按配置场景精简）的 `scripts/export_config_preview.sh` 构建导出（2D / 2.5D / 3D），「校验与预览」页的「组态预览」页签 iframe 嵌入；数据由 `ColdStationStore.toKeRawGraph` 按 KE 原始图谱格式经 postMessage 传入。不要手改此目录，改组态去 15 号工程改完重新导出 |
 
 「原型导航」在顶栏全局入口（链到 `index.html`），不在侧栏。子流程页一般只进拓扑、不进侧栏。改页后两者与 product-graph 关系图应同步。

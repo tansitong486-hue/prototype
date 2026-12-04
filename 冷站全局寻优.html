@@ -1126,6 +1126,18 @@
         <div class="anno-filter-tags" id="annoFilterTags"></div>
       </div>
 
+      <div class="anno anno-version-header" data-version="v3.0">
+        <span class="anno-tag">版本信息</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>当前版本：</b>v3.0</p>
+          <p><b>更新日期：</b>2026-12-04</p>
+          <p><b>变更概述：</b>模拟量可按设备逐台给值（需求 7）：模拟量寻优规则表加「输出方式」「最大偏差」并补齐二次泵、风机开机数行；寻优器加遗传算法；手动下发同值联动与超偏差确认；寻优记录平均频率显示区间。</p>
+          <p><b>本页说明：</b>改动在规则配置弹窗、手动下发弹窗（未配置转写规则时的原弹窗）和寻优记录平均频率行，其余沿用 v2.9。需求依据：《冷站寻优模拟量输出方式需求文档》。</p>
+        </div>
+      </div>
+
       <div class="anno anno-version-header" data-version="v2.9">
         <span class="anno-tag">版本信息</span>
         <span class="anno-version">v2.9</span>
@@ -1724,6 +1736,20 @@
               <ul>
                 <li><b>沿用原逻辑：</b>变量分类筛选、隐藏关机的设备、对象名称 / 变量名称搜索、历史趋势都按原有逻辑作用于群控系统设备，不另写。例：选「控制变量（寻优中）」只看到本轮转写的 14 个测点；搜「A路水冷群控系统」看该设备全部 58 个测点。</li>
                 <li><b>演示：</b>只在「A路冷水系统」下出现；切到其他冷水系统，或在「A路冷水系统」下把记录时间改到转写规则配置（2026-10-20 10:30）之前的轮次（如 2025-12-25），记录与原来一致、没有群控系统设备。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="anno anno-data" data-version="v3.0">
+            <span class="anno-tag">数据逻辑</span>
+            <span class="anno-version">v3.0</span>
+            <span class="anno-source">需求文档</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>寻优记录 — 系统对象下的「冷冻泵平均频率」「冷却泵平均频率」「二次泵平均频率」</p>
+              <ul>
+                <li>同类设备各台值不同时，实际值、AI寻优值显示「均值（最低–最高）」，如「38.00 Hz（36.00–40.00）」；各台相同只显示一个值。</li>
+                <li>只统计运行且投入设备的「频率反馈」；寻优变化列按均值。</li>
+                <li>本例各台寻优值相同，所以仍显示一个值。</li>
               </ul>
             </div>
           </div>
@@ -3101,7 +3127,7 @@
   }
   /* 「确认下发」：带转写规则时先做上下限校验，不通过不放行；通过后走原有密码校验。原弹窗（一键回退、没配置转写规则）直接放行 */
   window.baCheckDispatch = function () {
-    if (!baDispatchActive) return true;
+    if (!baDispatchActive) return analogDispatchCheck();
     if (!baDispatchHasValue()) return false;
     baDispatchChecked = true;
     return baValidateDispatch();
@@ -3216,6 +3242,28 @@
     return el ? el.dataset.filter : 'all';
   }
 
+  /* v3.0 需求 7：系统对象下按设备类型显示的平均频率，各台寻优值不同时显示「均值（最低–最高）」，
+     只统计运行且投入设备的「频率反馈」；各台相同时照原样显示一个值 */
+  function avgRangeText(obj, v, field) {
+    var key = ({ '冷冻泵平均频率': '冷冻水泵', '冷却泵平均频率': '冷却水泵', '二次泵平均频率': '二次泵' })[v.name];
+    if (!key || !/冷水系统$/.test(obj.name)) return v[field];
+    var nums = [];
+    (recordData || []).forEach(function (eq) {
+      if (eq === obj || eq.name.indexOf(key) < 0 || eq.status !== 'running' || eq.fi !== 'in') return;
+      eq.variables.forEach(function (x) {
+        if (x.name === '频率反馈' && x.type === 'optimizing') {
+          var n = parseFloat(x[field]);
+          if (!isNaN(n)) nums.push(n);
+        }
+      });
+    });
+    if (nums.length < 2) return v[field];
+    var min = Math.min.apply(null, nums), max = Math.max.apply(null, nums);
+    if (Math.abs(max - min) < 1e-9) return v[field];
+    var avg = nums.reduce(function (a, b) { return a + b; }, 0) / nums.length;
+    return avg.toFixed(2) + ' Hz（' + min.toFixed(2) + '–' + max.toFixed(2) + '）';
+  }
+
   function renderTable() {
     var tbody = document.getElementById('tableBody');
     var hideOff = document.getElementById('hideOffDevice').checked;
@@ -3259,8 +3307,8 @@
           '</td>';
         }
         html += '<td><span class="var-name-type ' + v.type + '">' + v.name + '</span></td>';
-        html += '<td>' + v.actual + '</td>';
-        html += '<td style="font-weight:500;">' + v.ai + '</td>';
+        html += '<td>' + avgRangeText(obj, v, 'actual') + '</td>';
+        html += '<td style="font-weight:500;">' + avgRangeText(obj, v, 'ai') + '</td>';
         html += '<td class="change-cell ' + changeClass + '">' + v.change + '</td>';
         html += '<td><span class="link-btn" data-obj="' + obj.name.replace(/"/g, '&quot;')
           + '" data-var="' + v.name.replace(/"/g, '&quot;') + '">历史趋势</span></td>';
@@ -3442,22 +3490,79 @@
       openBaDispatch();
       return;
     }
+    /* v3.0 需求 7：逐台下发演示。行按模拟量寻优规则的输出方式分组（与规则表演示配置一致）：
+       冷冻水泵全部相同（改一台同步）；冷却水泵不同输出、最大偏差 5 Hz（超出标红，确认时二次确认）；
+       冷机出水温度、冷却塔风机频率不同输出且不限 */
     var rows = [
-      { dev: '水冷离心式冷水机组CH01', param: '冷冻水出水温度', actual: '17.10 ℃', ai: '17.80 ℃' },
-      { dev: '冷冻水泵-CHWP1', param: '频率反馈', actual: '30.45', ai: '28.00' },
-      { dev: '冷却塔-CT01', param: '频率反馈', actual: '45.06', ai: '38.00' },
-      { dev: '冷却水泵-CWP01', param: '频率反馈', actual: '39.80', ai: '34.00' }
+      { dev: '水冷离心式冷水机组CH01', param: '冷冻水出水温度', actual: '17.10 ℃', ai: '17.80 ℃', ar: '冷机出水温度', mode: 'diff', grp: 'chiller' },
+      { dev: '水冷离心式冷水机组CH02', param: '冷冻水出水温度', actual: '17.10 ℃', ai: '17.60 ℃', ar: '冷机出水温度', mode: 'diff', grp: 'chiller' },
+      { dev: '冷冻水泵-CHWP1', param: '频率反馈', actual: '30.45', ai: '28.00', ar: '冷冻水泵频率', mode: 'same', grp: 'chwp' },
+      { dev: '冷冻水泵-CHWP2', param: '频率反馈', actual: '30.40', ai: '28.00', ar: '冷冻水泵频率', mode: 'same', grp: 'chwp' },
+      { dev: '冷冻水泵-CHWP3', param: '频率反馈', actual: '30.50', ai: '28.00', ar: '冷冻水泵频率', mode: 'same', grp: 'chwp' },
+      { dev: '冷却塔-CT01', param: '频率反馈', actual: '45.06', ai: '38.00', ar: '冷却塔风机频率', mode: 'diff', grp: 'ct' },
+      { dev: '冷却塔-CT02', param: '频率反馈', actual: '45.00', ai: '36.00', ar: '冷却塔风机频率', mode: 'diff', grp: 'ct' },
+      { dev: '冷却水泵-CWP01', param: '频率反馈', actual: '39.80', ai: '34.00', ar: '冷却水泵频率', mode: 'diff', maxDev: 5, grp: 'cwp' },
+      { dev: '冷却水泵-CWP02', param: '频率反馈', actual: '39.70', ai: '36.00', ar: '冷却水泵频率', mode: 'diff', maxDev: 5, grp: 'cwp' }
     ];
     var html = '<div class="dispatch-section"><span class="ds-badge save">寻优</span> AI 建议调节（' + rows.length + ' 条）</div>';
     html += '<table class="dispatch-table"><thead><tr><th>设备</th><th>下发属性</th><th>当前值</th><th>AI寻优值 <span class="confidence-pill low">数据积累中</span></th><th>下发值</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       var val = String(r.ai).replace(/\s*Hz\s*$/i, '').replace(/[℃%]/g, '').trim();
-      html += '<tr><td class="dev-name">' + r.dev + '</td><td class="param-name">' + r.param + '</td><td class="val-actual">' + r.actual + '</td><td class="val-ai">' + r.ai + '</td><td><input class="dispatch-val" type="text" value="' + val + '"></td></tr>';
+      var act = String(r.actual).replace(/\s*Hz\s*$/i, '').replace(/[℃%]/g, '').trim();
+      var arAttr = ' data-grp="' + r.grp + '" data-mode="' + r.mode + '" data-ar="' + r.ar + '" data-actual="' + act + '"' +
+        (r.maxDev !== undefined ? ' data-maxdev="' + r.maxDev + '"' : '');
+      html += '<tr><td class="dev-name">' + r.dev + '</td><td class="param-name">' + r.param + '</td><td class="val-actual">' + r.actual + '</td><td class="val-ai">' + r.ai + '</td><td><input class="dispatch-val" type="text" value="' + val + '"' + arAttr + '></td></tr>';
     });
     html += '</tbody></table>';
-    document.getElementById('dispatchModalBody').innerHTML = html;
+    var body = document.getElementById('dispatchModalBody');
+    body.innerHTML = html;
+    body.querySelectorAll('input.dispatch-val[data-grp]').forEach(function (inp) {
+      inp.addEventListener('input', function () { analogDispatchInput(this); });
+    });
     openModal('modalDispatch');
   };
+
+  /* v3.0 需求 7：手动下发 · 模拟量行 —— 全部相同 / 组内相同：改一台，同范围其他台同步（清空一起清空）；
+     不同输出：同范围最大差（清空的按当前值计）超出最大偏差时标红，确认下发时二次确认 */
+  function analogGroupInputs(grp) {
+    return Array.prototype.slice.call(document.querySelectorAll('#dispatchModalBody input.dispatch-val[data-grp="' + grp + '"]'));
+  }
+  function analogSpread(grp) {
+    var vals = analogGroupInputs(grp).map(function (x) {
+      var raw = x.value.trim();
+      return parseFloat(raw === '' ? x.getAttribute('data-actual') : raw);
+    }).filter(function (n) { return !isNaN(n); });
+    return vals.length ? Math.max.apply(null, vals) - Math.min.apply(null, vals) : 0;
+  }
+  function analogMarkSpread(grp) {
+    var ins = analogGroupInputs(grp);
+    if (!ins.length) return null;
+    var maxDev = parseFloat(ins[0].getAttribute('data-maxdev'));
+    var spread = analogSpread(grp);
+    var over = ins[0].getAttribute('data-mode') === 'diff' && !isNaN(maxDev) && spread > maxDev + 1e-9;
+    ins.forEach(function (x) { x.classList.toggle('is-error', over); });
+    return over ? { label: ins[0].getAttribute('data-ar'), spread: spread, maxDev: maxDev } : null;
+  }
+  function analogDispatchInput(inp) {
+    var mode = inp.getAttribute('data-mode');
+    var grp = inp.getAttribute('data-grp');
+    if (mode === 'same' || mode === 'group') {
+      analogGroupInputs(grp).forEach(function (x) { if (x !== inp) x.value = inp.value; });
+    }
+    analogMarkSpread(grp);
+  }
+  window.analogDispatchOverList = function () {
+    var grps = {};
+    document.querySelectorAll('#dispatchModalBody input.dispatch-val[data-grp]').forEach(function (x) { grps[x.getAttribute('data-grp')] = 1; });
+    return Object.keys(grps).map(analogMarkSpread).filter(Boolean);
+  };
+  function analogDispatchCheck() {
+    var list = window.analogDispatchOverList();
+    if (!list.length) return true;
+    return window.confirm(list.map(function (o) {
+      return o.label + '最大差 ' + o.spread.toFixed(2) + ' Hz，超过最大偏差 ' + o.maxDev + ' Hz';
+    }).join('；') + '，仍要下发吗？');
+  }
 
   var DISPATCH_DATA = [
     /* v2.9：带转写规则后的手动下发 —— 对象为群控系统设备，下发属性为测点名称；只记录实际下发的点（寻优值与当前值不同的点） */
@@ -3755,6 +3860,19 @@
       <span class="modal-close" onclick="closeModal('modalDispatch')">&times;</span>
     </div>
     <div class="modal-body" style="padding-bottom:0;">
+      <div class="anno anno-ux" data-version="v3.0">
+        <span class="anno-tag">交互说明</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>关联模块：</b>手动下发弹窗 — 模拟量下发值（未配置转写规则时的逐台设备行）</p>
+          <ul>
+            <li>「全部相同 / 组内相同」的行：改一台的下发值，同一比较范围内其他台同步改成同一个值；清空一台，同范围一起清空。本例：冷冻水泵三台联动。</li>
+            <li>「不同输出」的行：同一比较范围最大差（清空的设备按当前值计）超出最大偏差时，相关输入框标红；点「确认下发」弹二次确认「{设备行}最大差 x，超过最大偏差 y，仍要下发吗？」。本例：冷却水泵最大偏差 5 Hz。</li>
+            <li>投出设备不联动；风机全停的塔频率框为空且不可编辑。带转写规则列出 BA 设定点时不适用本条。</li>
+          </ul>
+        </div>
+      </div>
       <div class="anno anno-ux" data-version="v2.9">
         <span class="anno-tag">交互说明</span>
         <span class="anno-version">v2.9</span>
@@ -3905,7 +4023,7 @@
 
 <!-- ── 规则配置弹窗 ── -->
 <div class="modal-mask" id="modalRuleConfig">
-  <div class="modal-box" style="max-width:700px;">
+  <div class="modal-box" style="max-width:820px;">
     <div class="modal-head">
       <span class="modal-title">冷站全局寻优规则配置</span>
       <span class="modal-close" onclick="closeRuleModal()">&times;</span>
@@ -3944,13 +4062,40 @@
         </select>
       </div>
 
+      <div class="anno anno-field" data-version="v3.0" style="margin-bottom:12px;">
+        <span class="anno-tag">字段说明</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>关联模块：</b>规则配置弹窗 —「寻优器」</p>
+          <ul>
+            <li>可选遗传算法、L-SHADE 优化器、SLSQP 梯度优化器，选中后下方只显示该寻优器的参数。</li>
+            <li>遗传算法参数：种群规模（缺省 60）、最大代数（缺省 50），正整数，必填。</li>
+            <li>存量配置打开时显示原来选的寻优器。</li>
+          </ul>
+        </div>
+      </div>
+
       <div class="form-group">
         <div class="form-label"><span class="required">*</span> 寻优器</div>
         <select class="form-control" id="globalOptimizer" onchange="onGlobalOptimizerChange(this.value)">
           <option value="">请选择</option>
+          <option value="ga">遗传算法</option>
           <option value="lshade" selected>L-SHADE 优化器</option>
           <option value="slsqp">SLSQP 梯度优化器</option>
         </select>
+      </div>
+
+      <!-- v3.0：遗传算法参数 -->
+      <div id="globalParams-ga" style="display:none;">
+        <div class="form-group">
+          <div class="form-label"><span class="required">*</span> 种群规模</div>
+          <input type="number" class="form-control" value="60" step="1" min="1">
+        </div>
+        <div class="form-group">
+          <div class="form-label"><span class="required">*</span> 最大代数</div>
+          <input type="number" class="form-control" value="50" step="1" min="1">
+        </div>
       </div>
 
       <!-- L-SHADE 专属参数（对齐现网：最大迭代代数 + 种群规模） -->
@@ -4067,51 +4212,25 @@
         </div>
       </div>
 
-      <!-- 模拟量寻优规则（对齐现网：步长 + 精度 + 默认值） -->
+      <!-- 模拟量寻优规则（v3.0：输出方式 + 最大偏差；共享组件 components/analog-rule-table.js 渲染） -->
       <div class="form-section">模拟量寻优规则</div>
+      <div class="anno anno-field" data-version="v3.0" style="margin-bottom:12px;">
+        <span class="anno-tag">字段说明</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>关联模块：</b>规则配置弹窗 —「模拟量寻优规则」</p>
+          <ul>
+            <li><b>行：</b>随系统页签切换。水冷：冷机出水温度、冷冻 / 冷却 / 二次泵频率、冷却塔风机频率、风机开机数；风冷：冷机出水温度、冷冻 / 二次泵频率。系统不含二次泵时不显示二次泵行。</li>
+            <li><b>输出方式：</b>全部相同 / 组内相同 / 不同输出；冷机出水温度行没有「组内相同」。新建缺省「全部相同」。</li>
+            <li><b>最大偏差：</b>只在「不同输出」时可填，单位同该行，其余显示「—」。切到不同输出时预填缺省值（水泵 5 Hz、冷却塔风机频率 10 Hz、出水温度 1 ℃、风机开机数 1 台），清空显示「不限」。</li>
+            <li><b>校验：</b>须大于 0 且为寻优精度的整数倍，不满足时输入框标红、下方提示，点保存不关闭弹窗。取值与比较规则见需求文档 7.2。</li>
+          </ul>
+        </div>
+      </div>
       <div class="form-group">
         <div class="analog-rule-wrap">
-          <table class="analog-rule-table">
-            <thead>
-              <tr>
-                <th>规则名称</th>
-                <th style="width:64px;">启用开关</th>
-                <th style="width:78px;">寻优步长<span class="required">*</span></th>
-                <th style="width:78px;">寻优精度<span class="required">*</span></th>
-                <th style="width:78px;">默认值<span class="required">*</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><span class="rule-device">水冷冷水机组</span><span class="rule-param">冷冻水出水温度</span></td>
-                <td><label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label></td>
-                <td><input type="number" class="form-control rule-num" value="3"></td>
-                <td><input type="number" class="form-control rule-num" value="0.2"></td>
-                <td><input type="number" class="form-control rule-num" value="16"></td>
-              </tr>
-              <tr>
-                <td><span class="rule-device">冷冻水泵</span><span class="rule-param">频率反馈</span></td>
-                <td><label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label></td>
-                <td><input type="number" class="form-control rule-num" value="1"></td>
-                <td><input type="number" class="form-control rule-num" value="0.5"></td>
-                <td><input type="number" class="form-control rule-num" value="30"></td>
-              </tr>
-              <tr>
-                <td><span class="rule-device">冷却水泵</span><span class="rule-param">频率反馈</span></td>
-                <td><label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label></td>
-                <td><input type="number" class="form-control rule-num" value="1"></td>
-                <td><input type="number" class="form-control rule-num" value="0.5"></td>
-                <td><input type="number" class="form-control rule-num" value="30"></td>
-              </tr>
-              <tr>
-                <td><span class="rule-device">冷却塔</span><span class="rule-param">风机频率反馈</span></td>
-                <td><label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label></td>
-                <td><input type="number" class="form-control rule-num" value="1"></td>
-                <td><input type="number" class="form-control rule-num" value="0.5"></td>
-                <td><input type="number" class="form-control rule-num" value="35"></td>
-              </tr>
-            </tbody>
-          </table>
+          <table id="globalAnalogRuleTable"></table>
         </div>
       </div>
 
@@ -4240,18 +4359,43 @@
 
     <div class="modal-foot">
       <button class="btn" onclick="closeRuleModal()">取 消</button>
-      <button class="btn btn-fill" onclick="closeRuleModal()">保 存</button>
+      <button class="btn btn-fill" onclick="saveGlobalRuleModal()">保 存</button>
     </div>
   </div>
 </div>
 
+<script src="components/analog-rule-table.js"></script>
 <script>
 (function () {
+  /* v3.0 需求 7：模拟量寻优规则表由共享组件 components/analog-rule-table.js 渲染（三个冷站寻优页同一结构），
+     本页特有列：寻优步长、寻优精度（最大偏差按寻优精度校验整数倍）、默认值；随水冷 / 风冷页签切换行 */
+  var GLOBAL_ANALOG_COLS = [
+    { key: 'step', label: '寻优步长', width: 70,
+      values: { chillerTemp: '3', chwp: '1', cwp: '1', secp: '1', ctFreq: '1', ctFan: '1' } },
+    { key: 'grid', label: '寻优精度', grid: true, width: 70,
+      values: { chillerTemp: '0.2', chwp: '0.5', cwp: '0.5', secp: '0.5', ctFreq: '0.5', ctFan: '1' } },
+    { key: 'def', label: '默认值', width: 70,
+      values: { chillerTemp: '16', chwp: '30', cwp: '30', secp: '30', ctFreq: '35', ctFan: '1' } }
+  ];
+  function mountGlobalAnalogRules() {
+    var table = document.getElementById('globalAnalogRuleTable');
+    if (!table || !window.AnalogRuleTable) return;
+    var activeTab = document.querySelector('#stationTabs .station-tab.active');
+    var sys = activeTab && activeTab.getAttribute('data-mode') === 'wind' ? 'wind' : 'water';
+    if (table.getAttribute('data-system') === sys) return;
+    AnalogRuleTable.mount(table, { system: sys, cols: GLOBAL_ANALOG_COLS });
+    table.setAttribute('data-system', sys);
+  }
   window.openRuleModal = function () {
+    mountGlobalAnalogRules();
     document.getElementById('modalRuleConfig').classList.add('show');
   };
   window.closeRuleModal = function () {
     document.getElementById('modalRuleConfig').classList.remove('show');
+  };
+  window.saveGlobalRuleModal = function () {
+    if (window.AnalogRuleTable && !AnalogRuleTable.validate(document.getElementById('globalAnalogRuleTable'))) return;
+    closeRuleModal();
   };
   window.switchModalTab = function (el) {
     var tabId = el.getAttribute('data-mtab');
@@ -4272,11 +4416,10 @@
   }
 
   window.onGlobalOptimizerChange = function (val) {
-    var lshade = document.getElementById('globalParams-lshade');
-    var slsqp  = document.getElementById('globalParams-slsqp');
-    if (!lshade || !slsqp) return;
-    lshade.style.display = val === 'slsqp' ? 'none' : '';
-    slsqp.style.display  = val === 'slsqp' ? '' : 'none';
+    ['ga', 'lshade', 'slsqp'].forEach(function (k) {
+      var el = document.getElementById('globalParams-' + k);
+      if (el) el.style.display = val === k ? '' : 'none';
+    });
   };
 
   /* 寻优目标偏好滑块实时联动 */
