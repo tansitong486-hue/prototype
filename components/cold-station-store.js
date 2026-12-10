@@ -16,7 +16,7 @@
  * summarize(id|snapshot)->Summary|null（额外 missingRequired 表示系统缺项）；
  * DEFS：递归冻结的物模型属性定义。
  * 页面辅助：valuesFor/deviceGroups/makeDevice/createDraft/createTopology/groupDefs/
- * diff/applyChanges/affectedModels（只由设备属性变化触发，投入 / 投出、分组和连线不算）/safeBack；toKeRawGraph(id|snapshot)->{graph,summary,idMap}，
+ * diff/applyChanges/affectedModels（由设备、系统、分组属性和分组成员变化触发，投入 / 投出和连线不算）/safeBack；toKeRawGraph(id|snapshot)->{graph,summary,idMap}，
  * 按 KE 原始图谱格式导出给 3D 预览（cool / tower 关系导出时按 KE 供水方向反转）。所有读写异常转入内存，跨页以 window.name
  * 携带同源内存数据；刷新/跨页仍可完成演示，不访问外部服务。
  */
@@ -119,7 +119,7 @@ function isOptimizing(id){return !!OPTIMIZING[id];}
 function saveStep(snapshot,step){const draft=clone(snapshot),current=getEffective(draft.id);
  const changes=draft.baseSnapshot?diff(draft.baseSnapshot,draft):null;
  let merged=current&&changes?applyChanges(current,changes):draft;if(draft.newHvac)merged.newHvac=draft.newHvac;
- // 受影响的设备预测模型只由设备属性变化触发（投入 / 投出、分组、连线不算）；重新同步只更新模型的静态属性值，拓扑不变，不重训。
+ // 受影响的设备预测模型由设备、系统、分组属性和分组成员变化触发（投入 / 投出、连线不算）；重新同步更新已有模型，不重训。
  const applied=current?diff(current,merged):[],fresh=current?affectedModels(current,merged,applied):[],prev=current?.affectedModels||[];
  merged.affectedModels=[...prev,...fresh.filter(m=>!prev.some(p=>p.id===m.id&&p.name===m.name))];
  if(fresh.length){merged.modelSyncRequested=false;merged.modelSyncStatus='待同步';}else merged.modelSyncStatus=current?.modelSyncStatus||'无受影响模型';
@@ -154,8 +154,26 @@ function diff(base,current){base=base||{attributes:{},devices:[],topology:{group
  for(const id of new Set([...(base.topology?.relations||[]).map(r=>r.key+'|'+r.from),...(current.topology?.relations||[]).map(r=>r.key+'|'+r.from)])){const old=base.topology?.relations.find(r=>r.key+'|'+r.from===id),r=current.topology?.relations.find(r=>r.key+'|'+r.from===id);push('供水关系',['topology','relations',id],current.topology?.groups.find(g=>g.id===(r||old).from)?.name||base.topology?.groups.find(g=>g.id===old?.from)?.name,old?{key:old.key,from:old.from,to:[...old.to].sort()}:undefined,r?{key:r.key,from:r.from,to:[...r.to].sort()}:undefined,{groupId:(r||old).from});}return out;
 }
 function applyChanges(snapshot,changes){const out=clone(snapshot);for(const c of changes){let target=out;for(let i=0;i<c.path.length-1;i++){const part=c.path[i];if(Array.isArray(target))target=target.find(x=>(x.id||x.key+'|'+x.from)===part);else target=target[part]??=(c.path[i+1]==='groups'||c.path[i+1]==='relations'?{}:{});if(!target)break;}if(!target)continue;const key=c.path.at(-1);if(Array.isArray(target)){const i=target.findIndex(x=>(x.id||x.key+'|'+x.from)===key);if(c.value===undefined){if(i>=0)target.splice(i,1);}else if(i>=0)target[i]=clone(c.value);else target.push(clone(c.value));}else if(c.value===undefined)delete target[key];else target[key]=clone(c.value);}return out;}
-function affectedModels(base,current,changes){const ids=new Set();for(const c of changes)if(c.kind==='设备属性'&&c.deviceId)ids.add(c.deviceId);
- const ds=[...(current.devices||[]),...(base?.devices||[])];return [...ids].flatMap(id=>{const d=ds.find(d=>d.id===id);if(!d||d.group==='GC'||d.kind==='tk')return [];return [{id:d.id,name:d.name+' · '+(d.kind==='ct'?'逼近度预测':d.kind==='hx'?'换热量预测':'功率预测')}];});}
+function affectedModels(base,current,changes){const out=[],add=(id,name)=>{if(!out.some(m=>m.name===name))out.push({id,name});};
+ const ds=[...(current.devices||[]),...(base?.devices||[])],groupsOf=s=>s?.topology?.groups||[],gs=[...groupsOf(current),...groupsOf(base)];
+ const unit=g=>{add(g.id,g.name+' · 冷冻侧压差预测');if(current.systemType!=='air')add(g.id,g.name+' · 冷却侧压差预测');},system=()=>add(current.id,current.name+' · 冷冻侧压差预测');
+ const pipe=g=>{if(g.type==='unit')unit(g);else if(g.type==='tower')add(g.id,g.name+' · 进出塔压差预测');else if(g.type==='second')add(g.id,g.name+' · 主管压差预测');else if(g.type==='freeze')system();};
+ const UNIT_ATTRS=['RatedColdFlow','RatedCoolFlow','ratedColdPressurediff','ratedCoolPressurediff','RatedColdPresseurediff','RatedCoolPresseurediff'];
+ const MODELS={ch:['功率预测','负载率预测'],hx:['换热温差预测'],fp:['流量预测','功率预测'],cp:['流量预测','功率预测'],sp:['流量预测','功率预测'],ct:['逼近度预测','功率预测']};
+ for(const c of changes){
+  if(c.kind==='设备属性'){const d=ds.find(d=>d.id===c.deviceId);if(!d||!MODELS[d.kind])continue;MODELS[d.kind].forEach(n=>add(d.id,d.name+' · '+n));
+   const g=groupsOf(current).find(g=>g.members.includes(d.id));if(g&&((['ch','hx'].includes(d.kind)&&UNIT_ATTRS.includes(c.attribute))||(['fp','ct','sp'].includes(d.kind)&&c.attribute==='flow')))pipe(g);}
+  else if(c.kind==='系统属性'&&c.attribute==='end_diff')system();
+  else if(c.kind==='分组属性'&&['ratedTowerGroupPressureDrop','ratedSecPumpGroupPressureDrop'].includes(c.attribute)){const g=gs.find(g=>g.id===c.groupId);if(g)pipe(g);}
+  else if(c.kind==='分组成员'||c.kind==='分组'){const g=groupsOf(current).find(g=>g.id===c.groupId);if(g&&groupsOf(base).some(x=>x.id===g.id))pipe(g);
+   // 原来在别的管路、现在换到本管路的水泵：功率模型的输入来源变了
+   if(g&&['freeze','cool','second'].includes(g.type))for(const id of g.members){const old=groupsOf(base).find(x=>x.members.includes(id)),d=ds.find(d=>d.id===id);if(old&&old.id!==g.id&&d)add(d.id,d.name+' · 功率预测');}
+   if(c.kind==='分组'&&(g||gs.find(x=>x.id===c.groupId))?.type==='freeze')system();}
+ }
+ // 冷冻水泵只在管路之间移动、系统内台数不变时，冷水系统冷冻侧压差不受影响
+ const pumps=s=>groupsOf(s).filter(g=>g.type==='freeze').flatMap(g=>g.members).sort().join(',');
+ const flowTouched=changes.some(c=>(c.kind==='系统属性'&&c.attribute==='end_diff')||(c.kind==='设备属性'&&c.attribute==='flow'&&ds.find(d=>d.id===c.deviceId)?.kind==='fp'));
+ return !flowTouched&&pumps(base)===pumps(current)?out.filter(m=>m.id!==current.id):out;}
 function markModelSync(id,sync){const configs=read(keys[0],{}),s=configs[id];if(!s)return;s.modelSyncRequested=sync;s.modelSyncStatus=sync?'已发起重新同步':s.affectedModels?.length?'待同步':'无受影响模型';write(keys[0],configs);}
 function safeBack(value){if(!value||!/^[^?#/\\:]+\.html(?:[?#].*)?$/.test(value)||/[\u0000-\u001f]/.test(value))return '';try{const u=new URL(value,'https://cold.invalid/');return u.origin==='https://cold.invalid'&&u.pathname.split('/').length===2?value:'';}catch{return '';}}
 function backLabel(back){const f=decodeURIComponent(String(back||'').split(/[?#]/)[0]);const map={'冷站配置-配置校验.html':'返回配置校验','冷站配置-测点表达式.html':'返回测点表达式','机理模型训练.html':'返回设备预测模型','创建-编辑模型.html':'返回设备预测模型','创建仿真模型.html':'返回创建仿真模型','系统仿真建模.html':'返回系统仿真建模','安全边界-创建.html':'返回安全边界','安全边界-编辑.html':'返回安全边界','冷站柔性调优.html':'返回冷站柔性调优','冷站全局寻优.html':'返回冷站全局寻优','冷站长周期寻优.html':'返回冷站长周期寻优'};return (map[f]||'返回来源页')+' →';}
