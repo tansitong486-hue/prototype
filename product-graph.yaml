@@ -107,6 +107,13 @@ pages:
     role: entry
 
   # —— 冷站能效优化 ——
+  - id: page.cold_overview
+    file: 冷站总览.html
+    nav_label: 冷站总览
+    nav_group: 冷站能效优化
+    domain: cold_station_opt
+    version: v3.1
+    role: entry
   - id: page.cold_sim_setup
     file: 节能仿真对比-设定.html
     nav_label: 冷站仿真对比
@@ -214,8 +221,15 @@ pages:
     nav_label: 节能分析
     nav_group: 节能评估
     domain: energy_consume
-    version: v2.5
+    version: v3.1
     role: entry
+  - id: page.energy_saving_plan
+    file: 节能分析-核算方案.html
+    nav_label: null
+    nav_group: 节能评估
+    domain: energy_consume
+    version: v3.1
+    role: subflow
 
   # —— 基础配置 ——
   - id: page.efficiency_view
@@ -606,6 +620,17 @@ flows:
       - page.energy_quota
       - page.energy_saving
 
+  - id: flow.saving_accounting
+    name: 节能核算
+    purpose: 节能分析「核算方案」配置口径、计入设备、基准表和分项基准（计量对象就是当前暖通空调系统），节能分析按方案展示核算结果；用量直接按时间范围查 v2.5 需求 5 的 A1
+    steps:
+      - page_id: page.energy_saving
+      - page_id: page.energy_saving_plan
+    binds:
+      - domain:energy_consume
+      - page.energy_saving
+      - page.energy_saving_plan
+
   - id: flow.model_train_sim
     name: 模型训练与仿真
     purpose: 设备预测模型（含创建/评估/手动训练 orphan）与系统仿真建模→创建→校验闭环
@@ -694,6 +719,31 @@ flows:
       - page.safety_fallback_edit
 
 requirements:
+  - id: req.v31.cold_overview
+    version: v3.1
+    status: 规划中
+    domain: cold_station_opt
+    prd_path: 04-需求文档/AI节能v3.1 版本/冷站总览需求文档.md
+    prototype_pages:
+      - 冷站总览.html
+    upstream: [req.v25.energy_consume]
+    downstream: []
+    algo_vs_ui: ui
+    notes: v3.1 需求 2（O6 KR6.1）：冷站总览，实时值读水冷冷水系统现有测点（COP 1_1900_0、设备分项能效 1_1908_0–1_1911_0 等），今日 / 本月 / 本年电量冷量查 v2.5 需求 5 A1（用电量只取冷水系统总表）；设备分项没单独计量的行隐藏；能效日历按月阈值分三档；不显示节能量（节能收益为需求池 #123）
+
+  - id: req.v31.saving_accounting
+    version: v3.1
+    status: 规划中
+    domain: energy_consume
+    prd_path: 04-需求文档/AI节能v3.1 版本/节能核算需求文档.md
+    prototype_pages:
+      - 节能分析.html
+      - 节能分析-核算方案.html
+    upstream: [req.v25.energy_consume, req.v25.metric_selector]
+    downstream: []
+    algo_vs_ui: ui
+    notes: v3.1 需求 1：核算方案与核算引擎（CLF / COP + 计入设备多选，名称随范围为冷站或空调，COP 也有分项 kW/冷吨对比，补二次泵；合计固定取暖通空调系统总表，计入设备只管分项和名称，分项按设备组取、没单独计量的隐藏；计量对象就是当前暖通空调系统，用量查 v2.5 需求 5 A1，基准每月手填或选历史日期算出）；需求 2 冷站总览另出文档；基准测试时段登记、月度核算表、核算类型、冷站 CLF 口径 12-11 移出
+
   - id: req.v25.energy_metering
     version: v2.5
     status: 已完成
@@ -1147,6 +1197,17 @@ requirements:
     notes: 版本清单 v3.0 需求 13「冷冻水总管供水压力约束」（需求池 #126，富士康观澜 B25 要求供水压力不高于 4.5 bar）。水冷冷水系统仿真新增输出冷冻水总管供水压力（测点「冷冻出水压力」1_916_0）= 实测供水压力 + 供水侧分摊系数 ×（方案主管压差 − 本轮仿真校验主管压差），分摊系数缺省 1、随主管压差模型辨识。安全边界页被控变量边界的冷水系统下新增一行（硬边界留空，软上限 / 软下限选填）；填了边界时准入检查实测，无效则本轮跳过；长周期寻优在路线层按实测现算。原型已改：安全边界-创建、安全边界-编辑的被控变量各加一行。
 
 edges:
+  # 冷站总览（v3.1）
+  - from: req.v25.energy_consume
+    to: req.v31.cold_overview
+    rel: enhances
+  - from: page.energy_saving_plan
+    to: page.cold_overview
+    rel: produces
+  # 节能核算（v3.1）
+  - from: req.v25.energy_consume
+    to: req.v31.saving_accounting
+    rel: enhances
   # 计量 → 消费 → 总览
   - from: domain.energy_metering
     to: domain.energy_consume

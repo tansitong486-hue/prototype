@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>冷站总览</title>
+  <link rel="stylesheet" href="annotation-styles.css">
+  <style>
+    :root {
+      --primary: #007AFF;
+      --primary-dark: #0063CC;
+      --text-primary: #001833;
+      --text-secondary: #667485;
+      --text-hint: #8B98A8;
+      --border: #D8DEE8;
+      --border-light: #E5EAF0;
+      --bg-body: #F2F3F5;
+      --danger: #DC2626;
+      --success: #16A34A;
+      --warning-text: #D46B08;
+      --radius: 6px;
+      --transition: .22s cubic-bezier(.4, 0, .2, 1);
+      --focus-ring: rgba(0, 122, 255, .22);
+      --radius-lg: 12px;
+      --shadow-card: 0 8px 24px rgba(15, 23, 42, .05), 0 1px 3px rgba(15, 23, 42, .04);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: "Microsoft YaHei", Arial, sans-serif; font-size: 14px; color: var(--text-primary); background: var(--bg-body); -webkit-font-smoothing: antialiased; }
+    button { border: none; background: none; font: inherit; cursor: pointer; }
+    .layout { display: flex; flex-direction: column; min-height: 100vh; }
+    .body-wrap { display: flex; flex: 1; min-height: 0; }
+    .main { flex: 1; min-width: 0; overflow-y: auto; }
+    html.nav-app-shell .body-wrap, html.nav-app-shell .main { background: var(--bg-body); }
+    .page-shell { padding: 12px 20px 32px; }
+
+    /* 顶部栏：与冷站仿真对比、柔性 / 全局 / 长周期寻优一致 */
+    .page-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 16px; height: 46px; margin: 8px 20px 0;
+      background: #fff; border: 1px solid rgba(232, 238, 243, .95); border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card), 0 0 0 100vmax var(--bg-body);
+      clip-path: inset(-8px -100vmax -2px -100vmax);
+      position: sticky; top: 8px; z-index: 40;
+    }
+    .page-header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .page-header-nav { display: flex; align-items: stretch; align-self: stretch; flex-shrink: 0; }
+    .page-nav-item {
+      display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500;
+      color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s;
+    }
+    .page-nav-item:hover { color: var(--primary); }
+    .page-nav-item.active { color: var(--primary); font-weight: 600; border-bottom-color: var(--primary); }
+    .cold-station-selector {
+      position: relative; display: inline-flex; align-items: center; min-width: 248px; overflow: hidden;
+      border: 1px solid #E2E8F0; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 500;
+    }
+    .cold-station-selector:hover { border-color: var(--primary); }
+    .cold-station-selector select {
+      width: 100%; border: 0; outline: none; appearance: none; -webkit-appearance: none; background: transparent;
+      padding: 6px 32px 6px 14px; color: inherit; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .cold-station-selector .arrow-down { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 10px; color: var(--text-hint); }
+
+    .section-card { background: #fff; border: 1px solid var(--border-light); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 10px 16px; border-bottom: 1px solid var(--border-light); }
+    .section-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .section-title::before { content: ""; width: 3px; height: 14px; background: var(--primary); }
+    .head-right { display: flex; align-items: center; gap: 10px; }
+    .row { display: flex; gap: 12px; }
+    .row > .section-card { flex: 1; min-width: 0; }
+
+    .segment-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .segment-tab { min-width: 52px; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; background: #fff; }
+    .segment-tab:not(:last-child) { border-right: 1px solid var(--border); }
+    .segment-tab.active { background: #F7FBFF; color: var(--primary); font-weight: 600; box-shadow: inset 0 0 0 1px var(--primary); }
+
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 14px 16px 16px; }
+    .metric-item { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 96px; padding: 14px 14px 12px 16px; border: 1px solid #EDF2F7; border-radius: 6px; overflow: hidden; }
+    .metric-item::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 4px; background: var(--tile, var(--primary)); }
+    .metric-title { font-size: 12px; color: var(--text-secondary); font-weight: 700; }
+    .metric-value { font-size: 24px; font-weight: 800; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+    .metric-value .unit { font-size: 11px; font-weight: 600; color: var(--text-hint); }
+    .metric-value.is-warn { color: var(--danger); }
+    .metric-sub { font-size: 12px; color: var(--text-hint); }
+
+    .realtime { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px 12px 0; }
+    .gauge { height: 190px; }
+    .gauge-sub { text-align: center; font-size: 12px; color: var(--text-secondary); margin-top: -18px; }
+    .rt-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 16px 16px; }
+    .rt-stat .val.is-warn { color: var(--danger); }
+    #todayChart { height: 400px; padding: 8px 12px 4px; }
+    .cal-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 16px 0; }
+    .cal-summary .metric-item { min-height: 76px; }
+    .rt-stat { background: #F7F9FB; border-radius: 6px; padding: 10px 12px; }
+    .rt-stat .label { font-size: 12px; color: var(--text-secondary); }
+    .rt-stat .val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .rt-stat .val .unit { font-size: 11px; color: var(--text-hint); font-weight: 600; margin-left: 4px; }
+
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table thead th { padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 700; color: var(--text-secondary); background: #F7F9FB; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .data-table tbody td { padding: 12px; border-bottom: 1px solid var(--border-light); white-space: nowrap; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .table-wrap { margin: 14px 16px 16px; border: 1px solid var(--border-light); border-radius: 6px; overflow-x: auto; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .data-table thead th.num { text-align: right; }
+    .share { display: flex; align-items: center; gap: 8px; min-width: 160px; }
+    .share-bar { flex: 1; height: 8px; background: #EEF2F6; border-radius: 4px; overflow: hidden; }
+    .share-bar span { display: block; height: 100%; background: var(--primary); border-radius: 4px; }
+
+    .ai-wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px 16px 16px; }
+    .ai-count { background: #F7F9FB; border-radius: 6px; padding: 12px 14px; }
+    .ai-count .label { font-size: 12px; color: var(--text-secondary); }
+    .ai-count .val { font-size: 22px; font-weight: 800; margin-top: 6px; }
+    .ai-count .val .unit { font-size: 11px; color: var(--text-hint); font-weight: 600; margin-left: 4px; }
+    .ai-latest { grid-column: 1 / -1; border: 1px solid var(--border-light); border-radius: 6px; padding: 12px 14px; font-size: 13px; line-height: 1.8; }
+    .ai-latest .label { font-size: 12px; color: var(--text-secondary); }
+    .result-ok { color: var(--success); font-weight: 600; }
+
+    .cal-legend { display: flex; gap: 12px; font-size: 12px; color: var(--text-secondary); }
+    .cal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+    .month-input { height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; }
+    .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 14px 16px 16px; }
+    .cal-week { font-size: 12px; color: var(--text-secondary); text-align: center; font-weight: 700; }
+    .cal-day { min-height: 76px; border-radius: 6px; padding: 6px 8px; font-size: 12px; cursor: pointer; border: 1px solid transparent; transition: border-color var(--transition); }
+    .cal-day:hover { border-color: var(--primary); }
+    .cal-day .d { color: var(--text-secondary); }
+    .cal-day .cop { font-size: 18px; font-weight: 800; margin: 2px 0; }
+    .cal-day .sub { color: var(--text-secondary); line-height: 1.4; }
+    .cal-day.good { background: #DCFCE7; } .cal-day.good .cop { color: #15803D; }
+    .cal-day.mid { background: #FEF3C7; } .cal-day.mid .cop { color: #B45309; }
+    .cal-day.low { background: #FEE2E2; } .cal-day.low .cop { color: #B91C1C; }
+    .cal-day.none { background: #F1F5F9; cursor: default; } .cal-day.none:hover { border-color: transparent; }
+    .cal-day.empty { background: transparent; cursor: default; } .cal-day.empty:hover { border-color: transparent; }
+
+    .btn { height: 28px; padding: 0 12px; border-radius: 4px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+    .btn-default { background: #fff; border: 1px solid var(--border); color: var(--primary); }
+    .btn-default:hover { border-color: var(--primary); background: #F7FBFF; }
+    .btn-primary { background: var(--primary); border: 1px solid var(--primary); color: #fff; height: 32px; padding: 0 16px; font-size: 14px; }
+    .btn-lg { height: 32px; padding: 0 16px; font-size: 14px; }
+    .text-hint { color: var(--text-hint); }
+
+    .modal-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, .42); opacity: 0; pointer-events: none; transition: opacity var(--transition); }
+    .modal-overlay.show { opacity: 1; pointer-events: auto; }
+    .modal-content { width: 560px; max-width: 95vw; max-height: 90vh; display: flex; flex-direction: column; background: #fff; border-radius: 6px; box-shadow: 0 16px 40px rgba(0, 24, 51, .16); }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-light); }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-close { font-size: 20px; color: var(--text-hint); cursor: pointer; line-height: 1; }
+    .modal-body { padding: 18px; overflow: auto; flex: 1; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--border-light); }
+    .table-input { width: 110px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; outline: none; }
+    .table-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus-ring); }
+    #dayChart { height: 320px; }
+
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 1200; padding: 10px 14px; border-radius: 6px; background: rgba(15, 23, 42, .92); color: #fff; font-size: 13px; opacity: 0; transform: translateY(10px); transition: all .25s ease; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .is-hidden { display: none !important; }
+    .anno-filter-bar { margin: 0 16px; border-radius: 0 0 6px 6px; }
+    @media (max-width: 1100px) { .row { flex-direction: column; } .rt-stats { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+  <script src="assets/echarts.min.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <div id="app-header"></div>
+    <div class="body-wrap">
+      <div id="app-sidebar"></div>
+      <main class="main">
+        <div class="anno-filter-bar" id="annoFilterBar">
+          <span class="anno-filter-label">批注版本：</span>
+          <div class="anno-filter-tags" id="annoFilterTags"></div>
+        </div>
+        <div class="anno anno-ux" data-version="v3.1" style="margin:8px 20px 0">
+          <span class="anno-tag">交互说明</span>
+          <span class="anno-version">v3.1</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>顶部栏</p>
+            <ul>
+              <li>与冷站仿真对比、冷站柔性 / 全局 / 长周期寻优共用同一顶部栏：左侧选冷水系统，右侧 Tab 切页，「冷站总览」为第一个 Tab。</li>
+              <li>冷水系统下拉列出冷站配置里的全部冷水系统；各页共用同一个已选冷水系统，切 Tab 时带过去。切换后整页按该系统刷新。</li>
+              <li>没有冷水系统时显示空态「暂无冷水系统，请先在冷站配置里新建」，并给跳转冷站配置的链接。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="page-header">
+          <div class="page-header-left">
+            <label class="cold-station-selector">
+              <select id="coldStationSelect" aria-label="冷站选择">
+                <option value="3#数据中心水冷冷水系统">3#数据中心水冷冷水系统</option>
+                <option value="A路冷水系统">A路冷水系统</option>
+                <option value="B路风冷冷水系统">B路风冷冷水系统</option>
+                <option value="C路冷水系统">C路冷水系统</option>
+                <option value="G1栋A路冷水系统">G1栋A路冷水系统</option>
+                <option value="G1栋B路冷水系统">G1栋B路冷水系统</option>
+              </select>
+              <span class="arrow-down">▾</span>
+            </label>
+          </div>
+          <div class="page-header-nav">
+            <div class="page-nav-item active">冷站总览</div>
+            <div class="page-nav-item" data-target-page="节能仿真对比-设定.html">冷站仿真对比</div>
+            <div class="page-nav-item" data-target-page="冷站柔性调优.html">冷站柔性寻优</div>
+            <div class="page-nav-item" data-target-page="冷站全局寻优.html">冷站全局寻优</div>
+            <div class="page-nav-item" data-target-page="冷站长周期寻优.html">冷站长周期寻优</div>
+          </div>
+        </div>
+        <div class="page-shell">
+          <div class="anno anno-version-header" data-version="v3.1">
+            <span class="anno-tag">版本信息</span>
+            <div class="anno-body">
+              <p><b>当前版本：</b>v3.1</p>
+              <p><b>更新日期：</b>2026-12-11</p>
+              <p><b>变更概述：</b>新增页面。</p>
+              <p><b>本页说明：</b>按冷水系统看能效指标、实时运行、设备分项、AI 优化和能效日历；不显示节能量。侧栏「冷站能效优化 / 冷站总览」进入。演示：B路风冷冷水系统为风冷，其余为水冷。</p>
+            </div>
+          </div>
+
+          <!-- 能效指标 -->
+          <div class="anno anno-data" data-version="v3.1">
+            <span class="anno-tag">数据逻辑</span>
+            <span class="anno-version">v3.1</span>
+            <span class="anno-source">需求文档</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>能效指标</p>
+              <ul>
+                <li>今日 / 本月 / 本年切换，缺省今日；冷站 COP = 制冷量 ÷ 用电量，数值由后台返回（取数见需求文档 2.3、2.9）。</li>
+                <li>「待配置」时显示「待配置」和「去配置」（跳能效视图中当前冷水系统的配置页），冷站 COP 同显示「待配置」。</li>
+                <li>用电量只取冷水系统总表，和设备分项无关。数据带「含异常 / 缺失」「含人工修正」时在指标下方显示标记。</li>
+              </ul>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-title">能效指标</div>
+              <div class="segment-tabs" id="rangeTabs">
+                <div class="segment-tab active" data-range="today">今日</div>
+                <div class="segment-tab" data-range="month">本月</div>
+                <div class="segment-tab" data-range="year">本年</div>
+              </div>
+            </div>
+            <div class="metrics" id="effMetrics"></div>
+          </div>
+
+          <div class="row">
+            <!-- 实时运行 -->
+            <div class="section-card">
+              <div class="anno anno-data" data-version="v3.1" style="margin:12px 16px 0">
+                <span class="anno-tag">数据逻辑</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>实时运行</p>
+                  <ul>
+                    <li>实时 COP 仪表下方显示 kW/冷吨（3 位小数）；负荷率 = 实时制冷量 ÷ 全部冷水机组额定制冷量之和，超过 100% 照实显示（需求文档 2.4）。</li>
+                    <li>取测点最新值，跟随采集周期刷新，右上角显示数据时间；超过 15 分钟没更新的项显示「—」。系统未运行时两个仪表显示「未运行」。</li>
+                    <li>室外温度：水冷显示湿球，风冷显示干球。冷冻水供 / 回水温度和供回水温差；水冷另显示冷却塔进 / 出水温度，风冷不显示。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="section-head"><div class="section-title">实时运行</div><span class="text-hint" style="font-size:12px" id="rtTime"></span></div>
+              <div class="realtime">
+                <div><div class="gauge" id="gaugeCop"></div><div class="gauge-sub" id="kwrt"></div></div>
+                <div><div class="gauge" id="gaugeLoad"></div><div class="gauge-sub">负荷率</div></div>
+              </div>
+              <div class="rt-stats" id="rtStats"></div>
+            </div>
+
+            <!-- 今日曲线 -->
+            <div class="section-card">
+              <div class="anno anno-ux" data-version="v3.1" style="margin:12px 16px 0">
+                <span class="anno-tag">交互说明</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>今日曲线</p>
+                  <ul>
+                    <li>今天 0 点到现在，5 分钟一个点；切换 COP / 负荷率，缺省 COP。</li>
+                    <li>悬停显示时间和数值（COP 2 位小数、负荷率取整 %）；随实时数据刷新追加。系统未运行的时段断开不连线。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="section-head">
+                <div class="section-title">今日曲线</div>
+                <div class="segment-tabs" id="curveTabs">
+                  <div class="segment-tab active" data-k="cop">COP</div>
+                  <div class="segment-tab" data-k="load">负荷率</div>
+                </div>
+              </div>
+              <div id="todayChart"></div>
+            </div>
+          </div>
+
+          <div class="row">
+            <!-- 设备分项 -->
+            <div class="section-card">
+              <div class="anno anno-field" data-version="v3.1" style="margin:12px 16px 0">
+                <span class="anno-tag">字段说明</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>设备分项</p>
+                  <ul>
+                    <li>列：设备分项、能效（冷水主机为能效，泵为输配系数，冷却塔为散热系数，2 位小数）、kW/冷吨（= 3.517 ÷ 能效，3 位小数）、实时功率（kW，取整）、耗电占比（该设备分项实时功率 ÷ 冷站实时总功率，1 位小数，各行相加可能不到 100%）。</li>
+                    <li>设备分项功率取冷水系统上的分类总功率测点，现场只有分类总表时在冷站配置里绑定分类总表；没单独计量（测点没有数据来源）的行不显示；有数据来源但暂时没有值时，能效、kW/冷吨、功率、占比显示「—」。</li>
+                    <li>冷水系统下有对应设备组才显示该行；有二次泵时多一行「二次泵」（输配系数），风冷系统一般没有冷却泵、冷却塔两行。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="section-head"><div class="section-title">设备分项</div></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>设备分项</th><th class="num">能效</th><th class="num">kW/冷吨</th><th class="num">实时功率 (kW)</th><th>耗电占比</th></tr></thead>
+                  <tbody id="subBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <!-- AI 优化 -->
+            <div class="section-card">
+              <div class="anno anno-data" data-version="v3.1" style="margin:12px 16px 0">
+                <span class="anno-tag">数据逻辑</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>AI 优化</p>
+                  <ul>
+                    <li>已优化次数 = 柔性 / 全局 / 长周期寻优下发中至少一个参数成功的次数；同一策略、同一时间的记录算一次下发，安全回退不算；按下发时间归入自然日、月、年。</li>
+                    <li>最新一条下发（含失败，不随时间范围切换）：时间、来源、下发参数（前 3 个，超出显示「等 N 项」）、结果（成功 / 失败 / 部分成功 x/y）。没有记录显示「暂无」。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="section-head"><div class="section-title">AI 优化</div></div>
+              <div class="ai-wrap" id="aiWrap"></div>
+            </div>
+          </div>
+
+          <!-- 能效日历 -->
+          <div class="anno anno-ux" data-version="v3.1">
+            <span class="anno-tag">交互说明</span>
+            <span class="anno-version">v3.1</span>
+            <span class="anno-source">需求文档</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>能效日历</p>
+              <ul>
+                <li>缺省显示当月，可切换月份；每天一格显示当天冷站 COP（2 位小数）、制冷量、用电量（kWh，取整），按当月阈值分优 / 良 / 待提升三档上色。</li>
+                <li>当天制冷量或用电量 ≤ 0、查不到数据时显示灰色「—」，不能点；今天之后的日期留空。档位按展示值比较。</li>
+                <li>日历上方显示所选月份的冷站 COP、制冷量、用电量（当月为截至今天），随切换月份刷新。</li>
+                <li><b>阈值设置：</b>打开阈值弹窗；<b>点某一天：</b>打开当天曲线弹窗。不显示单日节能量。</li>
+              </ul>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-head">
+              <div class="section-title">能效日历</div>
+              <div class="head-right">
+                <div class="cal-legend"><span><i style="background:#DCFCE7"></i>优</span><span><i style="background:#FEF3C7"></i>良</span><span><i style="background:#FEE2E2"></i>待提升</span><span><i style="background:#F1F5F9"></i>无数据</span></div>
+                <input type="month" class="month-input" id="calMonth" value="2026-12">
+                <button class="btn btn-default" id="thrBtn">阈值设置</button>
+              </div>
+            </div>
+            <div class="cal-summary" id="calSummary"></div>
+            <div class="calendar" id="calendar"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 阈值设置 -->
+  <div class="modal-overlay" id="thrModal">
+    <div class="modal-content">
+      <div class="modal-header"><div class="modal-title">能效日历阈值设置</div><span class="modal-close" data-close>×</span></div>
+      <div class="modal-body">
+        <div class="anno anno-field" data-version="v3.1">
+          <span class="anno-tag">字段说明</span>
+          <span class="anno-version">v3.1</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>阈值设置弹窗；入口：能效日历「阈值设置」</p>
+            <ul>
+              <li>12 个月各填「优 ≥」「良 ≥」两个冷站 COP 值，必填，2 位小数；缺省全年优 ≥ 5.00、良 ≥ 4.00。</li>
+              <li>「优」须大于「良」，否则提示「X 月「优」须大于「良」」；「良」须大于 0；多出的小数四舍五入；每个冷水系统一套。</li>
+              <li>保存后日历按新阈值重新上色。</li>
+            </ul>
+          </div>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>月份</th><th>优 ≥（COP）</th><th>良 ≥（COP）</th></tr></thead>
+          <tbody id="thrBody"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-default btn-lg" data-close>取消</button>
+        <button class="btn btn-primary" id="thrSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 当天曲线 -->
+  <div class="modal-overlay" id="dayModal">
+    <div class="modal-content" style="width:760px">
+      <div class="modal-header"><div class="modal-title" id="dayTitle">当天曲线</div><span class="modal-close" data-close>×</span></div>
+      <div class="modal-body">
+        <div class="anno anno-data" data-version="v3.1">
+          <span class="anno-tag">数据逻辑</span>
+          <span class="anno-version">v3.1</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>当天曲线弹窗；入口：点能效日历某一天</p>
+            <ul>
+              <li>逐小时显示制冷量、用电量（柱，kWh）和冷站 COP（折线，右轴，2 位小数）；数据按小时查询。</li>
+              <li>今天只显示到最近一个已封口的半小时；某小时冷站 COP 算不出时不画点。</li>
+            </ul>
+          </div>
+        </div>
+        <div id="dayChart"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="冷站总览"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const $ = id => document.getElementById(id);
+      const fmt = n => Math.round(n).toLocaleString('en-US');
+      const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); };
+      document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('.modal-overlay').classList.remove('show')));
+
+      // ---------- 演示数据
+      const SYS = {
+        G11: {
+          air: false, clf: false,
+          eff: {
+            today: { q: 58300, e: 9950 },
+            month: { q: 2980000, e: 466000 },
+            year: { q: 40790000, e: 7561889 }
+          },
+          rt: { cop: 5.86, load: 62, q: 3950, p: 674, temp: 14.2, chwS: 7.2, chwR: 12.6, dT: 5.4, twIn: 27.3, twOut: 22.1 },
+          sub: [['冷水主机', 7.63, 518], ['冷冻泵', 56.43, 70], ['冷却泵', 70.54, 56], ['冷却塔', 131.67, 30]],
+          ai: { today: 18, month: 412, year: 5230, latest: { time: '2026-12-10 14:35', src: '柔性寻优', params: '冷冻水出水温度设定 7.0 → 7.5 ℃、冷却塔频率 38 → 35 Hz、冷冻泵频率 45 → 43 Hz 等 4 项', ok: true } },
+          base: 5.9
+        },
+        G12: {
+          air: false, clf: false,
+          eff: {
+            today: { q: 93700, e: 18300, it: 86700 },
+            month: { q: 4620000, e: 902300, it: 4250000, flag: '含人工修正' },
+            year: { q: 55300000, e: 10850000, it: 51200000 }
+          },
+          rt: { cop: 5.12, load: 71, q: 6350, p: 1240, temp: 12.8, chwS: 12.0, chwR: 17.5, dT: 5.5, twIn: 22.8, twOut: 18.4 },
+          sub: [['冷水主机', 6.48, 980], ['冷冻泵', 70.56, 90], ['二次泵', 127.00, 50], ['冷却泵', 63.50, 100], ['冷却塔', 317.50, 20]],
+          ai: { today: 26, month: 701, year: 8120, latest: { time: '2026-12-10 14:40', src: '全局寻优', params: '冷水机组开机台数 3 → 2、冷冻水出水温度设定 9.0 → 9.5 ℃', ok: true } },
+          base: 5.1
+        },
+        A3: {
+          air: true, clf: false,
+          eff: {
+            today: { q: 11200, e: 3450 },
+            month: { q: 552000, e: 171000 },
+            year: { q: 7210000, e: 2380000 }
+          },
+          rt: { cop: 3.25, load: 48, q: 760, p: 234, temp: 9.6, chwS: 7.5, chwR: 11.8, dT: 4.3 },
+          sub: [['冷水主机', 3.65, 208], ['冷冻泵', 29.23, 26]],
+          ai: { today: 0, month: 0, year: 0, latest: null },
+          base: 3.3
+        }
+      };
+      const COLD_STATION_STORAGE_KEY = 'coldStationOptimizeSelected';
+      const STATION_DEMO = { '3#数据中心水冷冷水系统': 'G12', 'B路风冷冷水系统': 'A3' };
+      const select = $('coldStationSelect');
+      const cached = localStorage.getItem(COLD_STATION_STORAGE_KEY);
+      if (cached && [...select.options].some(o => o.value === cached)) select.value = cached; else select.value = 'A路冷水系统';
+      let sysKey = STATION_DEMO[select.value] || 'G11';
+      let range = 'today';
+      const thresholds = {};
+      const getThr = () => (thresholds[sysKey] = thresholds[sysKey] || Array.from({ length: 12 }, () => ({ good: '5.00', mid: '4.00' })));
+
+      // ---------- 能效指标
+      const metric = (title, val, unit, opts = {}) => `<div class="metric-item" style="--tile:${opts.color || '#007AFF'}">
+        <div class="metric-title">${title}</div>
+        <div class="metric-value${opts.warn ? ' is-warn' : ''}">${val}${unit ? `<span class="unit">${unit}</span>` : ''}</div>
+        ${opts.sub ? `<div class="metric-sub">${opts.sub}</div>` : ''}</div>`;
+      function renderEff() {
+        const s = SYS[sysKey]; let d = s.eff[range];
+        if (range === 'month') {
+          const agg = monthAgg(TODAY.getFullYear(), TODAY.getMonth());
+          d = Object.assign({}, d, { q: agg.q, e: agg.e, it: d.it ? agg.e / (d.e / d.it) : undefined });
+        }
+        let html = metric('冷站 COP', (d.q / d.e).toFixed(2), '', { color: '#007AFF' })
+          + metric('制冷量', fmt(d.q), 'kWh', { color: '#16A34A', sub: d.flag ? `<span style="color:#DC2626">${d.flag}</span>` : '' })
+          + metric('用电量', fmt(d.e), 'kWh', { color: '#F59E0B' });
+        $('effMetrics').innerHTML = html;
+      }
+
+      // ---------- 实时运行
+      const gaugeCop = echarts.init($('gaugeCop'));
+      const gaugeLoad = echarts.init($('gaugeLoad'));
+      const gaugeOpt = (name, value, max, digits, unit) => ({
+        series: [{
+          type: 'gauge', min: 0, max, startAngle: 210, endAngle: -30, radius: '88%',
+          progress: { show: true, width: 12, itemStyle: { color: '#007AFF' } },
+          axisLine: { lineStyle: { width: 12, color: [[1, '#EEF2F6']] } },
+          axisTick: { show: false }, splitLine: { show: false },
+          axisLabel: { distance: 16, color: '#8B98A8', fontSize: 10 },
+          pointer: { show: false }, anchor: { show: false },
+          title: { offsetCenter: [0, '32%'], fontSize: 12, color: '#667485' },
+          detail: { offsetCenter: [0, '-6%'], fontSize: 26, fontWeight: 800, color: '#001833', formatter: v => v.toFixed(digits) + unit },
+          data: [{ value, name }]
+        }]
+      });
+      function renderRt() {
+        const r = SYS[sysKey].rt; const air = SYS[sysKey].air;
+        gaugeCop.setOption(gaugeOpt('实时 COP', r.cop, 8, 2, ''), true);
+        gaugeLoad.setOption(gaugeOpt('', r.load, 100, 0, '%'), true);
+        $('kwrt').textContent = `${(3.517 / r.cop).toFixed(3)} kW/冷吨`;
+        $('rtTime').textContent = '数据时间 2026-12-10 14:45';
+        const stats = [['实时制冷量', fmt(r.q), 'kW'], ['实时总功率', fmt(r.p), 'kW'], [air ? '室外干球温度' : '室外湿球温度', r.temp.toFixed(1), '℃']];
+        stats.push(['冷冻水供 / 回水温度', `${r.chwS.toFixed(1)} / ${r.chwR.toFixed(1)}`, '℃'], ['冷冻水供回水温差', r.dT.toFixed(1), '℃']);
+        if (!air) stats.push(['冷却塔进 / 出水温度', `${r.twIn.toFixed(1)} / ${r.twOut.toFixed(1)}`, '℃']);
+        $('rtStats').innerHTML = stats
+          .map(x => `<div class="rt-stat"><div class="label">${x[0]}</div><div class="val${x[3] ? ' is-warn' : ''}">${x[1]}<span class="unit">${x[2]}</span></div></div>`).join('');
+      }
+
+      // ---------- 今日曲线
+      const todayChart = echarts.init($('todayChart'));
+      let curveKey = 'cop';
+      const pad2 = n => String(n).padStart(2, '0');
+      function renderToday() {
+        const r = SYS[sysKey].rt; const n = 14 * 12 + 10;
+        const times = Array.from({ length: n }, (_, i) => `${pad2(Math.floor(i / 12))}:${pad2((i % 12) * 5)}`);
+        const seed = sysKey.charCodeAt(1);
+        const cop = times.map((_, i) => Number((r.cop * (0.95 + 0.05 * Math.sin(i / 18 + seed) + 0.015 * Math.sin(i / 2.3))).toFixed(2)));
+        const load = times.map((_, i) => Math.round(r.load * (0.88 + 0.1 * Math.sin(i / 25 + seed) + 0.03 * Math.sin(i / 3.1))));
+        cop[n - 1] = r.cop; load[n - 1] = r.load;
+        const isCop = curveKey === 'cop';
+        todayChart.setOption({
+          tooltip: { trigger: 'axis', valueFormatter: v => isCop ? Number(v).toFixed(2) : v + '%' },
+          grid: { left: '3%', right: '4%', bottom: '6%', top: '12%', containLabel: true },
+          xAxis: { type: 'category', data: times, boundaryGap: false, axisTick: { show: false }, axisLabel: { color: '#667485', interval: 23 }, axisLine: { lineStyle: { color: '#E5EAF0' } } },
+          yAxis: { type: 'value', name: isCop ? 'COP' : '负荷率(%)', scale: isCop, min: isCop ? null : 0, max: isCop ? null : 100, nameTextStyle: { color: '#8B98A8' }, splitLine: { lineStyle: { color: '#E5EAF0' } }, axisLabel: { color: '#8B98A8' } },
+          series: [{ name: isCop ? '冷站 COP' : '负荷率', type: 'line', symbol: 'none', smooth: true, lineStyle: { width: 2, color: '#007AFF' }, areaStyle: { color: 'rgba(0,122,255,.08)' }, data: isCop ? cop : load }]
+        }, true);
+      }
+      $('curveTabs').addEventListener('click', e => {
+        const tab = e.target.closest('.segment-tab'); if (!tab) return;
+        document.querySelectorAll('#curveTabs .segment-tab').forEach(t => t.classList.toggle('active', t === tab));
+        curveKey = tab.dataset.k; renderToday();
+      });
+
+      // ---------- 设备分项
+      function renderSub() {
+        const s = SYS[sysKey]; const total = s.rt.p;
+        const effName = n => n === '冷水主机' ? '能效' : n === '冷却塔' ? '散热系数' : '输配系数';
+        $('subBody').innerHTML = s.sub.map(x => {
+          const pct = 100 * x[2] / total;
+          return `<tr><td>${x[0]}</td><td class="num">${x[1].toFixed(2)} <span class="text-hint">${effName(x[0])}</span></td><td class="num">${(3.517 / x[1]).toFixed(3)}</td><td class="num">${fmt(x[2])}</td>
+            <td><div class="share"><div class="share-bar"><span style="width:${pct.toFixed(1)}%"></span></div><span>${pct.toFixed(1)}%</span></div></td></tr>`;
+        }).join('');
+      }
+
+      // ---------- AI 优化
+      function renderAi() {
+        const a = SYS[sysKey].ai;
+        const cnt = (l, v) => `<div class="ai-count"><div class="label">${l}已优化</div><div class="val">${fmt(v)}<span class="unit">次</span></div></div>`;
+        const latest = a.latest
+          ? `<div class="ai-latest"><div class="label">最新一条下发</div><div>${a.latest.time} · ${a.latest.src}</div><div>${a.latest.params}</div><div class="${a.latest.ok ? 'result-ok' : ''}">${a.latest.ok ? '成功' : '失败'}</div></div>`
+          : `<div class="ai-latest"><div class="label">最新一条下发</div><div class="text-hint">暂无</div></div>`;
+        $('aiWrap').innerHTML = cnt('今日', a.today) + cnt('本月', a.month) + cnt('本年', a.year) + latest;
+      }
+
+      // ---------- 能效日历
+      const TODAY = new Date(2026, 11, 10);
+      function dayData(y, m, d) {
+        const r = Math.abs(Math.sin((y * 372 + m * 31 + d) * 12.9898 + sysKey.charCodeAt(1) * 78.233) * 43758.5453) % 1;
+        const base = SYS[sysKey].base;
+        const noData = (sysKey === 'G11' && m === 10 && d === 14);
+        if (y === TODAY.getFullYear() && m === TODAY.getMonth() && d === TODAY.getDate()) {
+          const t = SYS[sysKey].eff.today; return { cop: t.q / t.e, q: t.q, e: t.e };
+        }
+        const cop = base - 1.3 + r * 2.0;
+        const q = (SYS[sysKey].rt.q * 24) * (0.9 + r * 0.2);
+        return noData ? null : { cop, q, e: q / cop };
+      }
+      function monthAgg(y, m) {
+        const days = new Date(y, m + 1, 0).getDate(); let q = 0, e = 0;
+        for (let d = 1; d <= days; d++) {
+          if (new Date(y, m, d) > TODAY) break;
+          const v = dayData(y, m, d); if (v) { q += v.q; e += v.e; }
+        }
+        return { q, e };
+      }
+      function renderCal() {
+        const [y, mm] = $('calMonth').value.split('-').map(Number); const m = mm - 1;
+        const first = new Date(y, m, 1); const days = new Date(y, m + 1, 0).getDate();
+        const offset = (first.getDay() + 6) % 7;
+        const thr = getThr()[m];
+        let html = ['一', '二', '三', '四', '五', '六', '日'].map(w => `<div class="cal-week">${w}</div>`).join('');
+        html += Array.from({ length: offset }, () => '<div class="cal-day empty"></div>').join('');
+        for (let d = 1; d <= days; d++) {
+          const date = new Date(y, m, d);
+          if (date > TODAY) { html += `<div class="cal-day empty"><div class="d">${d}</div></div>`; continue; }
+          const v = dayData(y, m, d);
+          if (!v) { html += `<div class="cal-day none"><div class="d">${d}</div><div class="cop">—</div></div>`; continue; }
+          const cls = v.cop >= +thr.good ? 'good' : v.cop >= +thr.mid ? 'mid' : 'low';
+          html += `<div class="cal-day ${cls}" data-day="${d}"><div class="d">${d}</div><div class="cop">${v.cop.toFixed(2)}</div>
+            <div class="sub">冷 ${fmt(v.q)} kWh<br>电 ${fmt(v.e)} kWh</div></div>`;
+        }
+        $('calendar').innerHTML = html;
+        const agg = monthAgg(y, m);
+        $('calSummary').innerHTML = agg.e
+          ? metric(`${mm} 月冷站 COP`, (agg.q / agg.e).toFixed(2), '', { color: '#007AFF' })
+            + metric(`${mm} 月制冷量`, fmt(agg.q), 'kWh', { color: '#16A34A' })
+            + metric(`${mm} 月用电量`, fmt(agg.e), 'kWh', { color: '#F59E0B' })
+          : metric(`${mm} 月冷站 COP`, '—', '') + metric(`${mm} 月制冷量`, '—', '') + metric(`${mm} 月用电量`, '—', '');
+      }
+      $('calMonth').addEventListener('change', renderCal);
+
+      // 阈值设置
+      $('thrBtn').addEventListener('click', () => {
+        $('thrBody').innerHTML = getThr().map((t, i) => `<tr><td>${i + 1} 月</td>
+          <td><input class="table-input" data-i="${i}" data-k="good" value="${t.good}"></td>
+          <td><input class="table-input" data-i="${i}" data-k="mid" value="${t.mid}"></td></tr>`).join('');
+        $('thrModal').classList.add('show');
+      });
+      $('thrSave').addEventListener('click', () => {
+        const inputs = [...document.querySelectorAll('#thrBody input')];
+        const next = getThr().map(t => ({ ...t }));
+        inputs.forEach(inp => { next[+inp.dataset.i][inp.dataset.k] = inp.value.trim(); });
+        const bad = next.findIndex(t => !t.good || !t.mid || isNaN(+t.good) || isNaN(+t.mid));
+        if (bad >= 0) { toast(`请填写 ${bad + 1} 月的两个阈值`); return; }
+        const wrong = next.findIndex(t => +t.good <= +t.mid);
+        if (wrong >= 0) { toast(`${wrong + 1} 月：优的阈值须大于良`); return; }
+        thresholds[sysKey] = next.map(t => ({ good: (+t.good).toFixed(2), mid: (+t.mid).toFixed(2) }));
+        $('thrModal').classList.remove('show'); renderCal(); toast('已保存阈值');
+      });
+
+      // 当天曲线
+      const dayChart = echarts.init($('dayChart'));
+      $('calendar').addEventListener('click', e => {
+        const cell = e.target.closest('.cal-day[data-day]'); if (!cell) return;
+        const [y, mm] = $('calMonth').value.split('-').map(Number); const d = +cell.dataset.day;
+        const isToday = (y === 2026 && mm === 12 && d === 10);
+        const hours = Array.from({ length: isToday ? 15 : 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+        const v = dayData(y, mm - 1, d);
+        const qh = hours.map((_, h) => Math.round(v.q / 24 * (0.8 + 0.4 * Math.sin((h - 6) / 24 * Math.PI * 2) ** 2)));
+        const coph = hours.map((_, h) => Number((v.cop * (0.94 + 0.12 * Math.cos((h - 4) / 24 * Math.PI * 2) ** 2)).toFixed(2)));
+        const eh = qh.map((q, i) => Math.round(q / coph[i]));
+        $('dayTitle').textContent = `${y}年${mm}月${d}日 逐小时曲线`;
+        $('dayModal').classList.add('show');
+        setTimeout(() => {
+          dayChart.resize();
+          dayChart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['制冷量', '用电量', '冷站 COP'], bottom: 0 },
+            grid: { left: '3%', right: '4%', bottom: '12%', top: '10%', containLabel: true },
+            xAxis: { type: 'category', data: hours, axisTick: { show: false }, axisLabel: { color: '#667485' } },
+            yAxis: [
+              { type: 'value', name: 'kWh', nameTextStyle: { color: '#8B98A8' }, splitLine: { lineStyle: { color: '#E5EAF0' } }, axisLabel: { color: '#8B98A8' } },
+              { type: 'value', name: 'COP', scale: true, nameTextStyle: { color: '#8B98A8' }, splitLine: { show: false }, axisLabel: { color: '#8B98A8' } }
+            ],
+            series: [
+              { name: '制冷量', type: 'bar', barGap: '10%', itemStyle: { color: '#007AFF' }, data: qh },
+              { name: '用电量', type: 'bar', itemStyle: { color: '#F59E0B' }, data: eh },
+              { name: '冷站 COP', type: 'line', yAxisIndex: 1, symbol: 'circle', symbolSize: 5, itemStyle: { color: '#16A34A' }, data: coph }
+            ]
+          }, true);
+        }, 60);
+      });
+
+      // ---------- 切换
+      select.addEventListener('change', () => {
+        localStorage.setItem(COLD_STATION_STORAGE_KEY, select.value);
+        sysKey = STATION_DEMO[select.value] || 'G11'; renderAll();
+      });
+      document.querySelectorAll('.page-nav-item[data-target-page]').forEach(nav => {
+        nav.addEventListener('click', () => {
+          localStorage.setItem(COLD_STATION_STORAGE_KEY, select.value);
+          window.location.assign(encodeURI(nav.getAttribute('data-target-page')));
+        });
+      });
+      $('rangeTabs').addEventListener('click', e => {
+        const tab = e.target.closest('.segment-tab'); if (!tab) return;
+        document.querySelectorAll('#rangeTabs .segment-tab').forEach(t => t.classList.toggle('active', t === tab));
+        range = tab.dataset.range; renderEff();
+      });
+      window.addEventListener('resize', () => { gaugeCop.resize(); gaugeLoad.resize(); dayChart.resize(); todayChart.resize(); });
+
+      function renderAll() { renderEff(); renderRt(); renderToday(); renderSub(); renderAi(); renderCal(); }
+      renderAll();
+    });
+  </script>
+
+  <button type="button" class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter();">批注</button>
+  <script>
+    function initAnnoVersionFilter() {
+      var tags = document.getElementById('annoFilterTags');
+      if (!document.body.classList.contains('annotation-mode')) return;
+      var versions = [];
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) {
+        var v = a.getAttribute('data-version');
+        if (v && versions.indexOf(v) === -1) versions.push(v);
+      });
+      versions.sort(function (a, b) {
+        var na = a.replace(/[^0-9.]/g, '').split('.').map(Number), nb = b.replace(/[^0-9.]/g, '').split('.').map(Number);
+        for (var i = 0; i < Math.max(na.length, nb.length); i++) { if ((nb[i] || 0) !== (na[i] || 0)) return (nb[i] || 0) - (na[i] || 0); }
+        return 0;
+      });
+      tags.innerHTML = '';
+      var allBtn = document.createElement('span');
+      allBtn.className = 'anno-filter-tag active'; allBtn.textContent = '全部';
+      allBtn.onclick = function () { filterAnno('all', versions[0]); setActive(this); };
+      tags.appendChild(allBtn);
+      versions.forEach(function (v) {
+        var btn = document.createElement('span');
+        btn.className = 'anno-filter-tag'; btn.textContent = v;
+        btn.onclick = function () { filterAnno(v, versions[0]); setActive(this); };
+        tags.appendChild(btn);
+      });
+      if (versions.length > 0) filterAnno('all', versions[0]);
+    }
+    function filterAnno(version, latest) {
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) {
+        var v = a.getAttribute('data-version');
+        if (version === 'all') { a.style.display = ''; a.style.opacity = (v === latest) ? '1' : '0.6'; }
+        else { a.style.display = (v === version) ? '' : 'none'; a.style.opacity = '1'; }
+      });
+    }
+    function setActive(el) {
+      el.parentElement.querySelectorAll('.anno-filter-tag').forEach(function (t) { t.classList.remove('active'); });
+      el.classList.add('active');
+    }
+  </script>
+</body>
+</html>

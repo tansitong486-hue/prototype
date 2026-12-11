@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>核算方案</title>
+  <link rel="stylesheet" href="annotation-styles.css">
+  <style>
+    :root {
+      --primary: #007AFF;
+      --primary-dark: #0063CC;
+      --primary-light: #E8F3FF;
+      --text-primary: #001833;
+      --text-secondary: #667485;
+      --text-hint: #8B98A8;
+      --border: #D8DEE8;
+      --border-light: #E5EAF0;
+      --bg-body: #F2F3F5;
+      --bg-card: #FFFFFF;
+      --danger: #DC2626;
+      --success: #16A34A;
+      --warning-text: #D46B08;
+      --radius: 6px;
+      --transition: .22s cubic-bezier(.4, 0, .2, 1);
+      --focus-ring: rgba(0, 122, 255, .22);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "Microsoft YaHei", Arial, sans-serif;
+      font-size: 14px;
+      color: var(--text-primary);
+      background: var(--bg-body);
+      -webkit-font-smoothing: antialiased;
+    }
+    button { border: none; background: none; font: inherit; cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .layout { display: flex; flex-direction: column; min-height: 100vh; }
+    .body-wrap { display: flex; flex: 1; min-height: 0; }
+    .main { flex: 1; min-width: 0; overflow-y: auto; background: var(--bg-body); }
+    html.nav-app-shell .body-wrap, html.nav-app-shell .main { background: var(--bg-body); }
+
+    .breadcrumb { padding: 10px 20px; font-size: 13px; color: var(--text-secondary); }
+    .breadcrumb a { cursor: pointer; }
+    .breadcrumb a:hover { color: var(--primary); }
+    .breadcrumb .sep { margin: 0 6px; color: var(--text-hint); }
+    .breadcrumb .current { color: var(--text-primary); }
+    .content-body { padding: 0 16px 80px; }
+    .form-card {
+      padding: 20px 18px 28px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+    }
+    .page-back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px; cursor: pointer; }
+    .page-back:hover { color: var(--primary); }
+    .page-back .arrow { font-size: 18px; }
+    .page-back .title { font-size: 18px; font-weight: 700; }
+    .form-body { max-width: 1080px; }
+    .block-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin: 10px 0 14px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 15px; font-weight: 700;
+    }
+    .block-actions { display: flex; gap: 8px; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-bottom: 18px; }
+    .form-group { min-width: 260px; flex: 0 1 320px; }
+    .form-group.wide { flex-basis: 100%; }
+    .field-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+    .required { color: var(--danger); margin-left: 2px; }
+    .field-control {
+      width: 100%; height: 32px; padding: 0 10px;
+      border: 1px solid var(--border); border-radius: 4px;
+      background: #fff; color: var(--text-primary); font-size: 13px; outline: none;
+    }
+    .field-control:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus-ring); }
+    .radio-row { display: flex; gap: 20px; align-items: center; height: 32px; }
+    .radio-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: 6px; margin-bottom: 22px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table thead th {
+      padding: 9px 10px; text-align: left; font-size: 12px; font-weight: 700;
+      color: var(--text-secondary); background: #F7F9FB; border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .data-table tbody td { padding: 7px 10px; border-bottom: 1px solid var(--border-light); white-space: nowrap; vertical-align: middle; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tr.sub-row td { background: #FAFCFF; }
+    .table-input {
+      width: 100px; height: 28px; padding: 0 8px;
+      border: 1px solid var(--border); border-radius: 4px; font-size: 13px; outline: none;
+    }
+    .table-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus-ring); }
+    .table-input.date { width: 140px; }
+    .table-input.text { width: 180px; }
+    .source-tag {
+      display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px;
+      font-size: 12px; background: #F1F5F9; color: var(--text-secondary);
+    }
+    .source-tag.test { background: #E8F3FF; color: var(--primary); }
+    .source-tag.borrow { background: #FFF7E6; color: var(--warning-text); }
+    .flag-tag { display: inline-flex; height: 20px; align-items: center; padding: 0 6px; border-radius: 4px; font-size: 12px; background: #FEF2F2; color: var(--danger); }
+    .text-link { color: var(--primary); cursor: pointer; font-size: 13px; margin-right: 12px; }
+    .text-link:last-child { margin-right: 0; }
+    .text-link:hover { opacity: .75; }
+    .text-link.danger { color: var(--danger); }
+    .text-hint { color: var(--text-hint); }
+
+    .file-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 22px; }
+    .file-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; border: 1px solid var(--border-light); border-radius: 4px; font-size: 13px;
+    }
+
+    .btn {
+      height: 32px; padding: 0 16px; border-radius: 4px; font-size: 14px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; transition: all var(--transition);
+    }
+    .btn-sm { height: 28px; padding: 0 12px; font-size: 13px; }
+    .btn-default { background: #fff; border: 1px solid var(--border); color: var(--primary); }
+    .btn-default:hover { border-color: var(--primary); background: #F7FBFF; }
+    .btn-primary { background: var(--primary); border: 1px solid var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .action-bar {
+      position: fixed; right: 0; bottom: 0; left: 0; z-index: 220;
+      display: flex; justify-content: flex-end; gap: 12px;
+      padding: 12px 20px; background: rgba(255, 255, 255, .96); border-top: 1px solid var(--border-light);
+    }
+
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, .42); opacity: 0; pointer-events: none; transition: opacity var(--transition);
+    }
+    .modal-overlay.show { opacity: 1; pointer-events: auto; }
+    .modal-content {
+      width: 640px; max-width: 95vw; max-height: 90vh; display: flex; flex-direction: column;
+      background: #fff; border-radius: 6px; box-shadow: 0 16px 40px rgba(0, 24, 51, .16);
+    }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid var(--border-light);
+    }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-close { font-size: 20px; color: var(--text-hint); cursor: pointer; line-height: 1; }
+    .modal-body { padding: 18px; overflow: auto; flex: 1; }
+    .modal-body .form-group { flex-basis: 100%; margin-bottom: 14px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--border-light); }
+    .month-checks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 12px; }
+    .month-checks label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+    .result-line { font-size: 14px; margin-bottom: 14px; }
+    .result-line b { font-size: 20px; margin: 0 4px; }
+
+    .toast {
+      position: fixed; right: 24px; bottom: 76px; z-index: 1200;
+      padding: 10px 14px; border-radius: 6px; background: rgba(15, 23, 42, .92); color: #fff; font-size: 13px;
+      opacity: 0; transform: translateY(10px); transition: all .25s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .is-hidden { display: none !important; }
+    .range-cell { display: flex; align-items: center; gap: 6px; }
+    .check-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; min-height: 32px; }
+    .check-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    .form-group.wide { flex: 1 1 100%; }
+    .auto-val { color: var(--text-secondary); }
+    .check-row .flag-tag { height: 18px; padding: 0 6px; font-size: 11px; }
+    .computed-val { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+    .table-select { min-width: 96px; height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; background: #fff; }
+    .anno-filter-bar { margin: 0 16px; border-radius: 0 0 6px 6px; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div id="app-header"></div>
+    <div class="body-wrap">
+      <div id="app-sidebar"></div>
+      <main class="main">
+        <div class="anno-filter-bar" id="annoFilterBar">
+          <span class="anno-filter-label">批注版本：</span>
+          <div class="anno-filter-tags" id="annoFilterTags"></div>
+        </div>
+        <div class="breadcrumb">
+          <a href="节能分析.html">节能分析</a>
+          <span class="sep">/</span>
+          <span class="current">核算方案</span>
+        </div>
+
+        <div class="content-body">
+          <div class="anno anno-version-header" data-version="v3.1">
+            <span class="anno-tag">版本信息</span>
+            <div class="anno-body">
+              <p><b>当前版本：</b>v3.1</p>
+              <p><b>更新日期：</b>2026-12-10</p>
+              <p><b>变更概述：</b>新增页面，取代节能分析原「规则配置」弹窗。</p>
+              <p><b>本页说明：</b>一个暖通空调系统一份核算方案：口径、计入设备、12 个月基准表和分项基准；计量对象就是当前暖通空调系统。入口：节能分析工具栏「核算方案」。演示：<code>?sys=G11</code> 冷站 COP（不含末端），<code>?sys=G12</code> 空调 CLF（含末端）。</p>
+            </div>
+          </div>
+
+          <section class="form-card">
+            <div class="page-back" id="backBtn">
+              <span class="arrow">←</span>
+              <span class="title" id="pageTitle">核算方案</span>
+            </div>
+
+            <div class="form-body">
+              <!-- 基本信息 -->
+              <div class="anno anno-field" data-version="v3.1">
+                <span class="anno-tag">字段说明</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>基本信息</p>
+                  <table class="anno-table">
+                    <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+                    <tbody>
+                      <tr><td>口径</td><td>下拉</td><td>是</td><td>CLF（按 IT 用电）/ COP（按制冷量）</td></tr>
+                      <tr><td>计入设备</td><td>多选</td><td>是，至少一类</td><td>冷水主机、冷冻泵、二次泵、冷却泵、冷却塔、末端空调，只列该暖通空调系统下有设备组的类型；缺省勾除末端空调外的全部。只决定分项显示哪些类型和名称（冷站 / 空调），不影响合计：合计固定取暖通空调系统总表。没有单独电表的类型旁标「未单独计量」（分项里不出列），同类只有部分设备组有表的标「部分未计量」</td></tr>
+                    </tbody>
+                  </table>
+                  <p>名称随计入设备变：不含末端空调叫「冷站 CLF / 冷站 COP」，含末端空调叫「空调 CLF / 空调 COP」，基准表列名和节能分析同步显示。计量对象就是当前暖通空调系统，取数见需求文档 1.4。</p>
+                </div>
+              </div>
+              <div class="block-title">基本信息</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="field-label">口径<span class="required">*</span></label>
+                  <select class="field-control" id="basisSelect">
+                    <option value="CLF">CLF（按 IT 用电）</option>
+                    <option value="COP">COP（按制冷量）</option>
+                  </select>
+                </div>
+                <div class="form-group wide">
+                  <label class="field-label">计入设备<span class="required">*</span></label>
+                  <div class="check-row" id="scopeRow"></div>
+                </div>
+              </div>
+
+              <!-- 基准表 -->
+              <div class="anno anno-ux" data-version="v3.1">
+                <span class="anno-tag">交互说明</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>基准表</p>
+                  <ul>
+                    <li><b>来源：</b>每行下拉选「手填 / 历史日期」，缺省手填。</li>
+                    <li><b>手填：</b>基准值直接输入，CLF 保留 3 位、COP 保留 2 位小数。</li>
+                    <li><b>历史日期：</b>本行出现开始、结束日期；结束不能早于开始、不能晚于昨天。两个日期都选好后，系统按口径用暖通空调系统总表算出基准值，只读显示；用量带「含异常 / 缺失」「含人工修正」时在值旁显示标记。</li>
+                    <li>历史日期切回手填时，保留已算出的值，可以再改。改口径后，手填的基准值和分项基准清空，历史日期的行按新口径重算；改计入设备只影响名称和分项，基准值不变。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="block-title">基准表</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>月份</th><th>来源</th><th>历史日期范围</th><th id="baseColHead">基准值<span class="required">*</span></th><th>说明</th></tr></thead>
+                  <tbody id="baseBody"></tbody>
+                </table>
+              </div>
+
+              <!-- 分项基准 -->
+              <div class="anno anno-field" data-version="v3.1">
+                <span class="anno-tag">字段说明</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>分项基准（选填）</p>
+                  <ul>
+                    <li>列为计入的设备类型。CLF 口径为各类设备的 CLF（3 位小数）；COP 口径为冷水主机能效、各类泵输配系数、冷却塔散热系数、末端空调能效比（2 位小数）。</li>
+                    <li>基准表该月来源为历史日期时，分项基准用同一段日期自动算出、只读；来源为手填时手动填写，可留空。</li>
+                    <li>「未单独计量」的类型不出列。只给节能分析的设备能效对比和明细用，不参与节省电量计算。</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="block-title">分项基准（选填）</div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead id="devHead"></thead>
+                  <tbody id="deviceBody"></tbody>
+                </table>
+              </div>
+
+              <div class="anno anno-ux" data-version="v3.1">
+                <span class="anno-tag">交互说明</span>
+                <span class="anno-version">v3.1</span>
+                <span class="anno-source">需求文档</span>
+                <div class="anno-body">
+                  <p><b>关联模块：</b>底部按钮</p>
+                  <ul>
+                    <li><b>保存：</b>计入设备至少一类；12 个月都要有基准值，来源为历史日期的行要选好日期范围；手填的值须为大于 0 的数，多出的小数四舍五入；不满足时提示具体原因。通过后提示「已保存」并返回节能分析，节能分析按新方案重新查询。</li>
+                    <li><b>取消 / 返回：</b>不保存，返回节能分析。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn btn-default" id="cancelBtn">取消</button>
+    <button class="btn btn-primary" id="saveBtn">保存</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="节能分析"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      const sysKey = params.get('sys') === 'G12' ? 'G12' : 'G11';
+      const SYS_NAME = { G11: 'G11暖通空调系统', G12: 'G12暖通空调系统' };
+      const YESTERDAY = '2026-12-10';
+      const TYPES = [
+        { k: 'chiller', name: '冷水主机', cop: '冷水主机能效', clfT: 0.144, copT: 8.20 },
+        { k: 'chw', name: '冷冻泵', cop: '冷冻泵输配系数', clfT: 0.054, copT: 51.0 },
+        { k: 'sec', name: '二次泵', cop: '二次泵输配系数', clfT: 0.018, copT: 125.0 },
+        { k: 'cw', name: '冷却泵', cop: '冷却泵输配系数', clfT: 0.048, copT: 63.0 },
+        { k: 'tower', name: '冷却塔', cop: '冷却塔散热系数', clfT: 0.036, copT: 137.0 },
+        { k: 'term', name: '末端空调', cop: '末端空调能效比', clfT: 0.090, copT: 20.5 }
+      ];
+      const PLANT = ['chiller', 'chw', 'sec', 'cw', 'tower'];
+      // 演示：各类设备组的计量情况（实际由 v2.5 能源拓扑配置决定）。none = 未单独计量，part = 部分未计量
+      const METER = sysKey === 'G11' ? { tower: 'none' } : { chw: 'part' };
+      const METER_TAG = { none: '未单独计量', part: '部分未计量' };
+      const SEASON = [1.00, 1.00, 0.96, 0.93, 0.88, 0.82, 0.78, 0.77, 0.81, 0.88, 0.95, 0.99];
+      const hist = (start, end, note, flag) => ({ src: '历史日期', start, end, v: '', note: note || '', flag: flag || '', dev: {} });
+      const manual = (v, note) => ({ src: '手填', start: '', end: '', v, note: note || '', flag: '', dev: {} });
+      const state = sysKey === 'G11' ? {
+        basis: 'COP', scope: ['chiller', 'chw', 'sec', 'cw', 'tower'],
+        base: [hist('2026-01-05', '2026-01-26', '采集期'), hist('2026-01-05', '2026-01-26', '采集期'), manual('5.10', '参照 4 月'),
+          hist('2025-04-01', '2025-04-30'), hist('2025-05-01', '2025-05-31'), hist('2025-06-01', '2025-06-30', '', '含人工修正'),
+          hist('2025-07-01', '2025-07-31'), hist('2025-08-01', '2025-08-31', '', '含异常 / 缺失'), hist('2025-09-01', '2025-09-30'),
+          hist('2025-10-01', '2025-10-31'), hist('2025-11-01', '2025-11-30'), hist('2026-01-05', '2026-01-26', '采集期')]
+      } : {
+        basis: 'CLF', scope: ['chiller', 'chw', 'sec', 'cw', 'tower', 'term'],
+        base: Array.from({ length: 12 }, () => Object.assign(manual('0.390'), { dev: { chiller: '0.144', chw: '0.054', sec: '0.018', cw: '0.048', tower: '0.036', term: '0.090' } }))
+      };
+
+      const $ = id => document.getElementById(id);
+      const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); };
+      const digits = () => state.basis === 'CLF' ? 3 : 2;
+      const scopeName = () => (state.scope.includes('term') ? '空调 ' : '冷站 ') + state.basis;
+      const types = () => TYPES.filter(t => state.scope.includes(t.k));
+
+      $('pageTitle').textContent = `核算方案 · ${SYS_NAME[sysKey]}`;
+      $('basisSelect').value = state.basis;
+
+      // 演示：按所选日期的月份和计入设备给典型值（实际由后台按口径查询 A1 算出）
+      function devCompute(t, start) {
+        const f = SEASON[+start.slice(5, 7) - 1];
+        return state.basis === 'CLF' ? t.clfT / (1 + (1 - f) * 0.3) : t.copT * f;
+      }
+      // 基准值用暖通空调系统总表算，和计入设备无关（演示：G11 暖通空调系统只挂冷站的表，G12 含末端）
+      const SYS_TYPES = TYPES.filter(t => sysKey === 'G11' ? PLANT.includes(t.k) : true);
+      function compute(start) {
+        const ts = SYS_TYPES;
+
+        if (state.basis === 'CLF') return ts.reduce((sum, t) => sum + devCompute(t, start), 0).toFixed(3);
+        return (1 / ts.reduce((sum, t) => sum + 1 / devCompute(t, start), 0)).toFixed(2);
+      }
+      function recalc() {
+        state.base.forEach(r => {
+          if (r.src === '历史日期' && r.start && r.end) {
+            r.v = compute(r.start);
+            TYPES.forEach(t => { r.dev[t.k] = METER[t.k] === 'none' ? '' : devCompute(t, r.start).toFixed(digits()); });
+          }
+        });
+      }
+
+      function renderScope() {
+        $('scopeRow').innerHTML = TYPES.map(t => `<label><input type="checkbox" data-k="${t.k}" ${state.scope.includes(t.k) ? 'checked' : ''}>${t.name}${METER[t.k] ? `<span class="flag-tag">${METER_TAG[METER[t.k]]}</span>` : ''}</label>`).join('');
+      }
+
+      function renderBase() {
+        $('baseColHead').innerHTML = `基准${scopeName()}<span class="required">*</span>`;
+        $('baseBody').innerHTML = state.base.map((r, m) => {
+          const isHist = r.src === '历史日期';
+          const range = isHist
+            ? `<div class="range-cell"><input class="table-input date" type="date" max="${YESTERDAY}" data-m="${m}" data-f="start" value="${r.start}"><span class="text-hint">至</span><input class="table-input date" type="date" max="${YESTERDAY}" data-m="${m}" data-f="end" value="${r.end}"></div>`
+            : '<span class="text-hint">—</span>';
+          const val = isHist
+            ? (r.v ? `<span class="computed-val">${r.v}${r.flag ? `<span class="flag-tag">${r.flag}</span>` : ''}</span>` : '<span class="text-hint">—</span>')
+            : `<input class="table-input" data-m="${m}" data-f="v" value="${r.v}" placeholder="请输入">`;
+          return `<tr>
+            <td>${m + 1} 月</td>
+            <td><select class="table-select" data-m="${m}" data-f="src"><option${isHist ? '' : ' selected'}>手填</option><option${isHist ? ' selected' : ''}>历史日期</option></select></td>
+            <td>${range}</td>
+            <td>${val}</td>
+            <td><input class="table-input text" maxlength="50" data-m="${m}" data-f="note" value="${r.note}" placeholder="选填"></td>
+          </tr>`;
+        }).join('');
+      }
+
+      function renderDevice() {
+        const ts = types().filter(t => METER[t.k] !== 'none');
+        $('devHead').innerHTML = `<tr><th>月份</th>${ts.map(t => `<th>${state.basis === 'CLF' ? t.name + ' CLF' : t.cop}</th>`).join('')}</tr>`;
+        $('deviceBody').innerHTML = state.base.map((r, m) => `<tr><td>${m + 1} 月</td>${ts.map(t => r.src === '历史日期'
+          ? `<td class="auto-val">${r.start && r.end ? (r.dev[t.k] || '—') : '—'}</td>`
+          : `<td><input class="table-input" data-m="${m}" data-d="${t.k}" value="${r.dev[t.k] || ''}" placeholder="选填"></td>`).join('')}</tr>`).join('');
+      }
+
+      function renderAll() { renderScope(); renderBase(); renderDevice(); }
+
+      $('basisSelect').addEventListener('change', e => {
+        state.basis = e.target.value;
+        state.base.forEach(r => { if (r.src === '手填') { r.v = ''; r.dev = {}; } });
+        recalc(); renderAll();
+      });
+      $('scopeRow').addEventListener('change', e => {
+        const k = e.target.dataset.k; if (!k) return;
+        state.scope = e.target.checked ? TYPES.map(t => t.k).filter(x => x === k || state.scope.includes(x)) : state.scope.filter(x => x !== k);
+        recalc(); renderBase(); renderDevice();
+      });
+
+      $('baseBody').addEventListener('change', e => {
+        const t = e.target; const f = t.dataset.f; if (!f) return;
+        const r = state.base[+t.dataset.m];
+        if (f === 'src') {
+          r.src = t.value;
+          if (r.src === '历史日期') { r.flag = ''; if (!(r.start && r.end)) r.v = ''; }
+          renderBase(); renderDevice(); return;
+        }
+        if (f === 'start' || f === 'end') {
+          r[f] = t.value;
+          if (r.start && r.end) {
+            if (r.end < r.start) { toast('结束日期不能早于开始日期'); r.v = ''; renderBase(); renderDevice(); return; }
+            if (r.end > YESTERDAY) { toast('结束日期不能晚于昨天'); r.v = ''; renderBase(); renderDevice(); return; }
+            r.flag = ''; r.v = compute(r.start); TYPES.forEach(x => { r.dev[x.k] = METER[x.k] === 'none' ? '' : devCompute(x, r.start).toFixed(digits()); });
+            renderBase(); renderDevice();
+          }
+        }
+      });
+      $('baseBody').addEventListener('input', e => {
+        const t = e.target; const f = t.dataset.f;
+        if (f === 'v' || f === 'note') state.base[+t.dataset.m][f] = t.value;
+      });
+      $('deviceBody').addEventListener('input', e => {
+        const t = e.target; if (!t.dataset.d) return;
+        state.base[+t.dataset.m].dev[t.dataset.d] = t.value;
+      });
+
+      const back = () => { location.href = '节能分析.html'; };
+      $('backBtn').addEventListener('click', back);
+      $('cancelBtn').addEventListener('click', back);
+      $('saveBtn').addEventListener('click', () => {
+        if (!state.scope.length) { toast('请至少勾选一类计入设备'); return; }
+        const noRange = state.base.findIndex(r => r.src === '历史日期' && !(r.start && r.end));
+        if (noRange >= 0) { toast(`请选择 ${noRange + 1} 月的历史日期范围`); return; }
+        const empty = state.base.findIndex(r => !r.v);
+        if (empty >= 0) { toast(state.base[empty].src === '历史日期' ? `${empty + 1} 月基准值算不出来，请换日期范围或改手填` : `请填写 ${empty + 1} 月基准值`); return; }
+        const pos = v => v === '' || v === undefined || (!isNaN(+v) && +v > 0);
+        for (let m = 0; m < 12; m++) {
+          const r = state.base[m]; if (r.src !== '手填') continue;
+          if (!pos(r.v)) { toast(`${m + 1} 月基准值须为大于 0 的数`); return; }
+          const t = types().find(x => !pos(r.dev[x.k]));
+          if (t) { toast(`${m + 1} 月${t.name}分项基准须为大于 0 的数`); return; }
+        }
+        state.base.forEach(r => { if (r.src === '手填') { r.v = (+r.v).toFixed(digits()); types().forEach(t => { if (r.dev[t.k]) r.dev[t.k] = (+r.dev[t.k]).toFixed(digits()); }); } });
+        toast('已保存'); setTimeout(back, 900);
+      });
+
+      recalc();
+      renderAll();
+    })();
+  </script>
+
+  <button type="button" class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter();">批注</button>
+  <script>
+    function initAnnoVersionFilter() {
+      var tags = document.getElementById('annoFilterTags');
+      if (!document.body.classList.contains('annotation-mode')) return;
+      var versions = [];
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) {
+        var v = a.getAttribute('data-version');
+        if (v && versions.indexOf(v) === -1) versions.push(v);
+      });
+      versions.sort(function (a, b) {
+        var na = a.replace(/[^0-9.]/g, '').split('.').map(Number), nb = b.replace(/[^0-9.]/g, '').split('.').map(Number);
+        for (var i = 0; i < Math.max(na.length, nb.length); i++) { if ((nb[i] || 0) !== (na[i] || 0)) return (nb[i] || 0) - (na[i] || 0); }
+        return 0;
+      });
+      tags.innerHTML = '';
+      var allBtn = document.createElement('span');
+      allBtn.className = 'anno-filter-tag active'; allBtn.textContent = '全部';
+      allBtn.onclick = function () { filterAnno('all', versions[0]); setActive(this); };
+      tags.appendChild(allBtn);
+      versions.forEach(function (v) {
+        var btn = document.createElement('span');
+        btn.className = 'anno-filter-tag'; btn.textContent = v;
+        btn.onclick = function () { filterAnno(v, versions[0]); setActive(this); };
+        tags.appendChild(btn);
+      });
+      if (versions.length > 0) filterAnno('all', versions[0]);
+    }
+    function filterAnno(version, latest) {
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) {
+        var v = a.getAttribute('data-version');
+        if (version === 'all') { a.style.display = ''; a.style.opacity = (v === latest) ? '1' : '0.6'; }
+        else { a.style.display = (v === version) ? '' : 'none'; a.style.opacity = '1'; }
+      });
+    }
+    function setActive(el) {
+      el.parentElement.querySelectorAll('.anno-filter-tag').forEach(function (t) { t.classList.remove('active'); });
+      el.classList.add('active');
+    }
+  </script>
+</body>
+</html>
