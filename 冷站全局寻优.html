@@ -1132,9 +1132,9 @@
         <span class="anno-source">需求文档</span>
         <div class="anno-body">
           <p><b>当前版本：</b>v3.0</p>
-          <p><b>更新日期：</b>2026-12-04</p>
-          <p><b>变更概述：</b>模拟量可按设备逐台给值（需求 7）：模拟量寻优规则表加「输出方式」「最大偏差」并补齐二次泵、风机开机数行。</p>
-          <p><b>本页说明：</b>只改规则配置弹窗的模拟量寻优规则表，其余沿用 v2.9。需求依据：《冷站寻优模拟量输出方式需求文档》。</p>
+          <p><b>更新日期：</b>2026-12-15</p>
+          <p><b>变更概述：</b>模拟量可按设备逐台给值（需求 7）：模拟量寻优规则表加「输出方式」「最大偏差」并补齐二次泵、风机开机数行。寻优周期按分钟填写，新增「组合变更最短保持时长」（需求 15）。</p>
+          <p><b>本页说明：</b>只改规则配置弹窗的寻优周期、组合变更最短保持时长、模拟量寻优规则表，以及本轮搜索结果的保持提示，其余沿用 v2.9。需求依据：《冷站寻优模拟量输出方式需求文档》《冷站全局寻优周期与组合保持时长需求文档》。</p>
         </div>
       </div>
 
@@ -1270,7 +1270,7 @@
             <div class="module-status-row">
               <div class="status-item">
                 <span class="label">当前寻优周期</span>
-                <span class="value">12小时 <span class="status-tag muted" id="optStatusTag">未寻优</span></span>
+                <span class="value"><span id="optPeriodText">12小时</span> <span class="status-tag muted" id="optStatusTag">未寻优</span></span>
               </div>
               <div class="status-item">
                 <span class="label">最新寻优时间</span>
@@ -1575,6 +1575,20 @@
           <div class="anno-body">
             <p><b>关联模块：</b>本轮搜索结果</p>
             <p>位于策略卡与寻优记录导航之下。回答：本轮比过哪些开机组合、各自最优功率/COP。点击可行组合后，下方切换展示该组合的最优指标与控制策略；默认选中「本轮推荐」。不合规行不可切换。进行中：主动刷新更新进度；仅展示到本模块，下方指标/策略/明细隐藏，结束后再展开。</p>
+          </div>
+        </div>
+
+        <div class="anno anno-ux" data-version="v3.0">
+          <span class="anno-tag">交互说明</span>
+          <span class="anno-version">v3.0</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>本轮搜索结果 — 组合保持</p>
+            <ul>
+              <li><b>保持期内：</b>表中只列现场当前组合一行；标题右侧在仿真次数、耗时前写「组合保持中：已保持 2小时10分钟，未满 6小时」。本轮只下发模拟量，不下发启停。</li>
+              <li><b>提前换组合：</b>照常列出全部候选组合，标题右侧写「当前组合不满足安全边界，已提前换组合」。</li>
+              <li>其他轮次不显示以上文字。</li>
+            </ul>
           </div>
         </div>
 
@@ -3943,8 +3957,32 @@
       <div class="form-group">
         <div class="form-label"><span class="required">*</span> 寻优周期</div>
         <div class="form-row">
-          <input type="number" class="form-control" value="12">
-          <span class="form-suffix">小时</span>
+          <input type="number" class="form-control" id="globalOptPeriod" value="720" min="1" max="4320" step="1" placeholder="请输入" onchange="normalizeMinutes('globalOptPeriod')">
+          <span class="form-suffix">分钟</span>
+        </div>
+        <div id="globalOptPeriodErr" style="display:none;margin-top:4px;font-size:12px;color:var(--danger);">请输入寻优周期</div>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label"><span class="required">*</span> 组合变更最短保持时长</div>
+        <div class="form-row">
+          <input type="number" class="form-control" id="globalHoldMinutes" value="360" min="0" max="4320" step="1" placeholder="请输入" onchange="normalizeMinutes('globalHoldMinutes')">
+          <span class="form-suffix">分钟</span>
+        </div>
+        <div id="globalHoldMinutesErr" style="display:none;margin-top:4px;font-size:12px;color:var(--danger);">请输入组合变更最短保持时长</div>
+      </div>
+      <div class="anno anno-field" data-version="v3.0" style="margin-bottom:12px;">
+        <span class="anno-tag">字段说明</span>
+        <span class="anno-version">v3.0</span>
+        <span class="anno-source">需求文档</span>
+        <div class="anno-body">
+          <p><b>关联模块：</b>规则配置弹窗 —「寻优周期」「组合变更最短保持时长」</p>
+          <ul>
+            <li><b>寻优周期：</b>整数分钟，1～4320，新建缺省 720。已有配置时长不变，12 小时显示 720。</li>
+            <li><b>组合变更最短保持时长：</b>整数分钟，0～4320，缺省 360，0 表示不限制；已有配置升级后为 360。开关机组合变化后未满该时长，本轮不换组合、只调模拟量；现场组合满足不了安全边界时，本轮可以提前换。</li>
+            <li><b>校验：</b>填小数取整，超出范围取最近的边界值，留空不能保存。</li>
+            <li><b>寻优策略卡：</b>「当前寻优周期」按天、小时、分钟显示，例如 720 显示「12小时」，90 显示「1小时30分钟」。</li>
+          </ul>
         </div>
       </div>
 
@@ -4270,8 +4308,32 @@
   window.closeRuleModal = function () {
     document.getElementById('modalRuleConfig').classList.remove('show');
   };
+  /* v3.0 需求 15：寻优周期（1～4320）、组合变更最短保持时长（0～4320）按整数分钟填写，上下限取输入框 min / max */
+  window.normalizeMinutes = function (id) {
+    var inp = document.getElementById(id);
+    var n = Math.round(parseFloat(inp.value));
+    if (isNaN(n)) { inp.value = ''; return null; }
+    n = Math.min(Number(inp.max), Math.max(Number(inp.min), n));
+    inp.value = n;
+    document.getElementById(id + 'Err').style.display = 'none';
+    return n;
+  };
+  function formatPeriod(min) {
+    var d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+    return (d ? d + '天' : '') + (h ? h + '小时' : '') + (m ? m + '分钟' : '');
+  }
   window.saveGlobalRuleModal = function () {
+    var period = normalizeMinutes('globalOptPeriod');
+    var hold = normalizeMinutes('globalHoldMinutes');
+    if (period === null || hold === null) {
+      if (period === null) document.getElementById('globalOptPeriodErr').style.display = 'block';
+      if (hold === null) document.getElementById('globalHoldMinutesErr').style.display = 'block';
+      switchModalTab(document.querySelector('#modalRuleConfig [data-mtab="planConfig"]'));
+      document.getElementById(period === null ? 'globalOptPeriod' : 'globalHoldMinutes').focus();
+      return;
+    }
     if (window.AnalogRuleTable && !AnalogRuleTable.validate(document.getElementById('globalAnalogRuleTable'))) return;
+    document.getElementById('optPeriodText').textContent = formatPeriod(period);
     closeRuleModal();
   };
   window.switchModalTab = function (el) {
