@@ -50,6 +50,11 @@
     }
     .page-nav-item:hover { color: var(--primary); }
     .page-nav-item.active { color: var(--primary); font-weight: 600; border-bottom-color: var(--primary); }
+    .page-header-nav { margin-left: auto; }
+    .refresh { display: inline-flex; align-items: center; flex: 0 0 auto; height: 30px; margin-left: 16px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 100px; background: #fff; color: var(--primary); font-weight: 500; }
+    .refresh:hover { background: var(--primary); color: #fff; }
+    .refresh svg { width: 16px; height: 16px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+    .refresh.busy svg { animation: spin .8s linear infinite; }
     .cold-station-selector {
       position: relative; display: inline-flex; align-items: center; min-width: 248px; overflow: hidden;
       border: 1px solid #E2E8F0; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 500;
@@ -141,7 +146,7 @@
     .ov .units i.on{background:#DDF3E7;color:#0B7A41}
     .ov .help{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid currentColor;border-radius:50%;font:10px/1 Arial;color:var(--text2);cursor:help}
     .ov .help:hover,.ov .help:focus-visible{color:var(--link)}
-    .ov .tip{position:fixed;z-index:999;max-width:280px;padding:8px 10px;border-radius:4px;background:#0B2138;color:#fff;font-size:12px;line-height:1.6;pointer-events:none}
+    .metric-tooltip{position:fixed;z-index:999;max-width:280px;padding:8px 10px;border-radius:4px;background:#0B2138;color:#fff;font-size:12px;line-height:1.6;pointer-events:none}
     .ov #today{height:236px;margin:8px -8px -6px}
     /* AI 优化 */
     .ov .cnt{display:grid;grid-template-columns:repeat(3,1fr);min-height:56px;margin:12px 0 14px;font-size:12px;color:var(--text2)}
@@ -212,7 +217,6 @@
     .ov .grid>.card:nth-child(5){animation-delay:.17s}
     .ov .mask{animation:fade .16s}
     .ov .modal{animation:zoom .24s var(--ease)}
-    .ov .refresh.busy svg{animation:spin .8s linear infinite}
     }
     @media(prefers-reduced-motion:reduce){
     .ov *{transition:none!important}
@@ -262,7 +266,10 @@
     .chart-legend { display: flex; align-items: center; justify-content: center; gap: 24px; padding: 8px 24px 18px; font-size: 12px; color: var(--text-secondary); }
     .chart-legend .leg { display: flex; align-items: center; gap: 6px; }
     .chart-legend .leg-line { width: 20px; height: 2px; border-radius: 1px; }
-    .chart-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--border-light); }
+    .chart-sum { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 24px 10px; border: 1px solid var(--border-light); border-radius: 4px; background: #FAFBFC; }
+    .chart-sum div { padding: 8px 12px; border-left: 1px solid var(--border-light); font-size: 12px; color: var(--text-secondary); }
+    .chart-sum div:first-child { border-left: 0; }
+    .chart-sum b { display: block; margin-top: 3px; font-size: 13px; color: var(--text-primary); }
 
     .is-hidden { display: none !important; }
     .anno-filter-bar { margin: 0 16px; border-radius: 0 0 6px 6px; }
@@ -286,9 +293,10 @@
           <div class="anno-body">
             <p><b>关联模块：</b>顶部栏</p>
             <ul>
-              <li>与冷站仿真对比、冷站柔性 / 全局 / 长周期寻优共用同一顶部栏：左侧选冷水系统，右侧 Tab 切页，「冷站总览」为第一个 Tab。GU 版没有长周期寻优，不显示「冷站长周期寻优」Tab。</li>
+              <li>与冷站仿真对比、冷站柔性 / 全局 / 长周期寻优共用同一顶部栏：左侧选冷水系统，右侧 Tab 切页，「冷站总览」为第一个 Tab，最右是「刷新」，点击后整页重新查询，原有数据不清空。GU 版没有长周期寻优。「冷站长周期寻优」Tab 确认不是 GU 版才显示，正在取和没取到平台版本时都不显示。</li>
               <li>冷水系统下拉列出冷站配置里的全部冷水系统；各页共用同一个已选冷水系统，切 Tab 时带过去。切换后整页按该系统刷新。</li>
               <li>没有冷水系统时显示空态「暂无冷水系统，请先在冷站配置里新建」，并给跳转冷站配置的链接。</li>
+              <li>某个区块没取到数时，只在这个区块写「数据加载失败」，其余区块照常；没有权限写「当前账号没有权限」；登录失效写「登录已失效，请重新登录平台」，并停止自动刷新。</li>
             </ul>
           </div>
         </div>
@@ -313,6 +321,7 @@
             <div class="page-nav-item" data-target-page="冷站全局寻优.html">冷站全局寻优</div>
             <div class="page-nav-item" data-target-page="冷站长周期寻优.html">冷站长周期寻优</div>
           </div>
+          <button class="refresh" type="button" id="btnRefresh"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 11-1.5-3.6M13 2.4V5h-2.6"/></svg>刷新</button>
         </div>
         <div class="page-shell">
           <div class="anno anno-version-header" data-version="v3.1">
@@ -328,7 +337,7 @@
           <div class="ov"><div class="grid" id="main">
           <div class="anno anno-data" data-version="v3.1" style="margin:0 0 12px;grid-column:1/-1">
             <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
-            <div class="anno-body"><p><b>关联模块：</b>能效指标</p><ul><li>今日 / 本月 / 本年切换，缺省今日；冷站 COP 为主数字，制冷量、用电量次之。冷站 COP = 制冷量 ÷ 用电量，只算两者都有数据的小时，由前端按小时用量计算（取数见需求文档 2.3、2.9）。</li><li>制冷量、用电量都接了计量才有冷站 COP。缺一项时换布局：主数字改为实时 COP、实时制冷量、实时总功率（点开看历史趋势），不显示时间切换和能效日历；只接了一项时，这一项的今日、本月、本年用量放到下面一行。演示：G1栋B路（只接电表）、C路（都没接）。</li><li>用电量只取冷水系统总表，和设备分项无关。指标下方不显示数据缺失、人工修正或计算口径的提示。</li><li>右侧为当前冷水系统 3D 组态的静态图，不带设备名和运行状态；没有组态时不放图（演示：C路冷水系统）。切换时间范围时数字滚动过渡。</li></ul></div>
+            <div class="anno-body"><p><b>关联模块：</b>能效指标</p><ul><li>今日 / 本月 / 本年切换，缺省今日；冷站 COP 为主数字，制冷量、用电量次之。冷站 COP = 制冷量 ÷ 用电量，只算两者都有数据的小时，由前端按小时用量计算（取数见需求文档 2.3、2.9）。</li><li>制冷量、用电量都接了计量才有冷站 COP。缺一项时换布局：主数字改为实时 COP、实时制冷量、实时总功率（点开看历史趋势），不显示时间切换和能效日历；只接了一项时，这一项的今日、本月、本年用量放到下面一行。演示：G1栋B路（只接电表）、C路（都没接）。</li><li>用电量只取冷水系统总表，和设备分项无关。指标下方不显示数据缺失、人工修正或计算口径的提示。</li><li>右侧冷站图由页面用当前冷水系统的 3D 组态自动生成，不带设备名和运行状态；第一次打开在后台生成，之后直接显示；设备增减、组态升级或满 30 天后自动重新生成，生成好之前先显示旧图；没有配设备或图没生成出来时留白（演示：C路冷水系统）。切换时间范围时数字滚动过渡。</li></ul></div>
           </div>
           <div class="anno anno-data" data-version="v3.1" style="margin:0 0 12px;grid-column:1/-1">
             <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
@@ -419,22 +428,24 @@
           <div class="time-tab" data-t="seg">段</div>
         </div>
         <input type="date" class="chart-date" id="trendDate" value="2026-12-10" max="2026-12-10" aria-label="日期">
+        <input type="date" class="chart-date" id="trendDateB" value="2026-12-10" max="2026-12-10" aria-label="结束日期" hidden>
       </div>
       <div class="anno anno-ux" data-version="v3.1" style="margin:0 20px 8px">
         <span class="anno-tag">交互说明</span>
         <span class="anno-version">v3.1</span>
         <span class="anno-source">需求文档</span>
         <div class="anno-body">
-          <p><b>关联模块：</b>历史趋势弹窗；入口：实时运行的两个仪表和各指标格</p>
+          <p><b>关联模块：</b>历史趋势弹窗；入口：实时运行各格；没接冷量表或电表时，还有上方的实时 COP、实时制冷量、实时总功率</p>
           <ul>
-            <li>复用冷站寻优页的历史趋势弹窗，月 / 日 / 段和日期选择沿用；打开缺省「日」、当天。标题为指标名，副标题为当前冷水系统。</li>
+            <li>复用冷站寻优页的历史趋势弹窗，月 / 日 / 段和日期选择沿用；打开缺省「日」、当天；「段」选起止日期，缺省近 7 天。标题为指标名，副标题为当前冷水系统。图上方一行显示最新时间、最新值、区间、记录数。</li>
+            <li>时间跨度 2 天以内 5 分钟一个点，超过 2 天一小时一个点。</li>
             <li>只画实际值，没有「AI 寻优值」。冷冻水供 / 回水温度、冷却塔进 / 出水温度在一张图里各画两条线。</li>
           </ul>
         </div>
       </div>
+      <div class="chart-sum" id="trendSum"></div>
       <div id="trendChart"></div>
       <div class="chart-legend" id="trendLegend"></div>
-      <div class="chart-foot"><button class="btn btn-default btn-lg" data-close>取消</button><button class="btn btn-primary" data-close>确定</button></div>
     </div>
   </div>
 
@@ -615,31 +626,35 @@
       const trendChart = echarts.init($('trendChart'));
       let trendKey = 'cop', trendTab = 'day';
       function trendPoints() {
-        const base = new Date($('trendDate').value + 'T00:00:00'), ago = Math.round((TODAY - base) / 86400000), pts = [];
-        const md = d => `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-        if (trendTab === 'day') for (let i = 0; i < 288 && (ago || i <= NOW_IDX); i++) pts.push([hhmm(i), sampleAt(i, ago)]);
-        if (trendTab === 'seg') for (let k = 2; k >= 0; k--) for (let i = 0; i < 288 && (ago + k || i <= NOW_IDX); i += 12) pts.push([`${md(new Date(base - k * 86400000))} ${hhmm(i)}`, sampleAt(i, ago + k)]);
-        if (trendTab === 'month') for (let d = 1; d <= new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate(); d++) {
-          const date = new Date(base.getFullYear(), base.getMonth(), d); if (date > TODAY) break;
-          const n = Math.round((TODAY - date) / 86400000), arr = Array.from({ length: n ? 24 : 15 }, (_, h) => sampleAt(h * 12, n));
-          pts.push([md(date), Object.fromEntries(Object.keys(arr[0]).map(k => [k, arr.reduce((t, x) => t + x[k], 0) / arr.length]))]);
+        const D = s => { const [y, m, d = 1] = s.split('-').map(Number); return new Date(y, m - 1, d); }, a = D($('trendDate').value), pts = [];
+        const end = trendTab === 'month' ? new Date(a.getFullYear(), a.getMonth() + 1, 0) : trendTab === 'day' ? a : D($('trendDateB').value);
+        const step = (end - a) / 86400000 > 1 ? 12 : 1; // 超过 2 天一小时一个点
+        for (let d = new Date(a); d <= end && d <= TODAY; d.setDate(d.getDate() + 1)) {
+          const ago = Math.round((TODAY - d) / 86400000), md = trendTab === 'day' ? '' : `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} `;
+          for (let i = 0; i < 288 && (ago || i <= NOW_IDX); i += step) pts.push([md + hhmm(i), sampleAt(i, ago)]);
         }
         return pts;
       }
       function renderTrend() {
-        const t = trendDef(trendKey), pts = trendPoints();
+        const t = trendDef(trendKey), pts = trendPoints(), u = t.unit ? ` ${t.unit}` : '', each = f => t.lines.map(([k]) => f(pts.map(p => p[1][k]))).join(' / ');
+        $('trendSum').innerHTML = pts.length ? [['最新时间', pts[pts.length - 1][0]], ['最新值', each(v => num(v[v.length - 1], t.digits)) + u], ['区间', each(v => `${num(Math.min(...v), t.digits)} ~ ${num(Math.max(...v), t.digits)}`) + u], ['记录数', fmt(pts.length)]].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('') : '<div style="grid-column:1/-1">结束日期不能早于开始日期</div>';
         trendChart.setOption({
           tooltip: { trigger: 'axis', valueFormatter: v => `${Number(v).toFixed(t.digits)}${t.unit === '%' ? '%' : t.unit ? ' ' + t.unit : ''}` },
           grid: { left: 8, right: 16, bottom: 8, top: 28, containLabel: true },
-          xAxis: { type: 'category', data: pts.map(p => p[0]), boundaryGap: false, axisTick: { show: false }, axisLabel: { color: '#999', fontSize: 11, interval: { day: 23, seg: 11 }[trendTab] || 'auto' }, axisLine: { lineStyle: { color: '#E8E8E8' } } },
+          xAxis: { type: 'category', data: pts.map(p => p[0]), boundaryGap: false, axisTick: { show: false }, axisLabel: { color: '#999', fontSize: 11, interval: trendTab === 'day' ? 23 : 'auto' }, axisLine: { lineStyle: { color: '#E8E8E8' } } },
           yAxis: { type: 'value', name: t.unit, scale: trendKey !== 'load', min: trendKey === 'load' ? 0 : null, nameTextStyle: { color: '#999' }, axisLabel: { color: '#999', fontSize: 11 }, splitLine: { lineStyle: { color: '#E8E8E8' } } },
           series: t.lines.map(([k, name], i) => ({ name: t.lines.length > 1 ? name : t.title, type: 'line', symbol: 'none', lineStyle: { width: 2, color: TREND_COLORS[i] }, itemStyle: { color: TREND_COLORS[i] }, data: pts.map(p => Number(p[1][k].toFixed(t.digits))) }))
         }, true);
         $('trendLegend').innerHTML = t.lines.map(([, name], i) => `<div class="leg"><div class="leg-line" style="background:${TREND_COLORS[i]}"></div>${name}</div>`).join('');
       }
+      function setTrendTab(k) {
+        const A = $('trendDate'), B = $('trendDateB'), month = k === 'month'; trendTab = k;
+        document.querySelectorAll('#trendTabs .time-tab').forEach(t => t.classList.toggle('active', t.dataset.t === k));
+        A.type = month ? 'month' : 'date'; A.max = month ? '2026-12' : '2026-12-10'; B.hidden = k !== 'seg';
+        A.value = month ? '2026-12' : k === 'day' ? '2026-12-10' : '2026-12-04'; B.value = '2026-12-10';
+      }
       function openTrend(key) {
-        trendKey = key; trendTab = 'day'; $('trendDate').value = '2026-12-10';
-        document.querySelectorAll('#trendTabs .time-tab').forEach(t => t.classList.toggle('active', t.dataset.t === 'day'));
+        trendKey = key; setTrendTab('day');
         $('trendTitle').textContent = trendDef(key).title; $('trendSub').textContent = select.value;
         $('trendModal').classList.add('show');
         setTimeout(() => { trendChart.resize(); renderTrend(); }, 60);
@@ -652,10 +667,9 @@
       });
       $('trendTabs').addEventListener('click', e => {
         const tab = e.target.closest('.time-tab'); if (!tab) return;
-        document.querySelectorAll('#trendTabs .time-tab').forEach(t => t.classList.toggle('active', t === tab));
-        trendTab = tab.dataset.t; renderTrend();
+        setTrendTab(tab.dataset.t); renderTrend();
       });
-      $('trendDate').addEventListener('change', e => { if (!e.target.value || e.target.value > '2026-12-10') e.target.value = '2026-12-10'; renderTrend(); });
+      ['trendDate', 'trendDateB'].forEach(id => $(id).addEventListener('change', e => { if (!e.target.value || e.target.value > e.target.max) e.target.value = e.target.max; renderTrend(); }));
 
       // ---------- 指标说明
       const hideTip = () => { $('loadTip').hidden = true; };
@@ -775,6 +789,7 @@
         });
       });
       seg('rangeTabs', k => { range = k; renderEff(); });
+      $('btnRefresh').addEventListener('click', () => { const b = $('btnRefresh'); b.classList.add('busy'); renderAll(); setTimeout(() => b.classList.remove('busy'), 800); });
       window.addEventListener('resize', () => { ['rangeTabs', 'curveTabs'].forEach(thumb); dayChart.resize(); todayChart.resize(); trendChart.resize(); });
 
       function renderAll() { renderEff(); renderRt(); renderToday(); renderSub(); renderAi(); renderCal(); todayChart.resize(); }

@@ -45,7 +45,7 @@
 .diag .cal{width:100%;border-collapse:separate;border-spacing:3px 2px;table-layout:fixed}
 .diag .cal th{padding:0;font-weight:400;font-size:12px;color:var(--ink2);text-align:center;white-space:nowrap}
 .diag .cal thead th.td{color:var(--ink);font-weight:600}
-.diag .cal th:first-child{width:112px;text-align:left}
+.diag .cal th:first-child{width:max(112px,var(--name,0px));text-align:left}
 .diag .cal tr.g th{padding-top:5px}
 .diag .cal th button{display:block;width:100%;height:20px;line-height:20px;padding:0 6px;margin-left:-6px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;text-align:left;font-size:13px;font-weight:500;color:var(--ink)}
 .diag .cal th button:hover{color:var(--link);text-decoration:underline}.diag .cal th button.on{background:#EEF5FF;color:var(--link)}
@@ -80,7 +80,7 @@
 .diag .sk{display:block;border-radius:4px;background:#E8ECF1;animation:diag-sk 1.4s ease-in-out infinite}.diag .sk+.sk{margin-top:12px}
 @keyframes diag-sk{50%{opacity:.5}}
 @media(prefers-reduced-motion:reduce){.diag .sk,.diag .cal td.wait{animation:none}}
-@media(max-width:1320px){.diag .bar{column-gap:18px}.diag .wide{display:none}.diag .cols{grid-template-columns:minmax(0,1fr) 380px}.diag .grid{padding:16px 14px 12px}.diag .right{padding:18px 18px 20px}.diag .cal th:first-child{width:96px}}
+@media(max-width:1320px){.diag .bar{column-gap:18px}.diag .wide{display:none}.diag .cols{grid-template-columns:minmax(0,1fr) 380px}.diag .grid{padding:16px 14px 12px}.diag .right{padding:18px 18px 20px}.diag .cal th:first-child{width:max(96px,var(--name,0px))}}
 @media(max-width:1120px){.diag .cols{grid-template-columns:1fr}}
 @media(max-width:760px){.diag .cal{min-width:640px}.diag .grid{overflow-x:auto}.diag .end{margin-left:0}}
   </style>
@@ -106,16 +106,16 @@
       <div class="anno-body">
         <p><b>当前版本：</b>v3.1</p>
         <p><b>更新日期：</b>2026-12-16</p>
-        <p><b>变更概述：</b>页面改成设备日历。</p>
-        <p><b>本页说明：</b>按冷水系统看每台设备近 14 天的诊断结果，点格子看原因和处理办法。侧栏「冷站能效优化 / 智能诊断」进入。演示：3#数据中心是现场真实数据；A路冷水系统正在异常；C路冷水系统没有关联设备。</p>
+        <p><b>变更概述：</b>页面改成设备日历；诊断规则增加到 27 条，坏读数和正常调节不再报异常。</p>
+        <p><b>本页说明：</b>按冷水系统看每台设备近 14 天的诊断结果，点格子看原因和处理办法。侧栏「冷站能效优化 / 智能诊断」进入。演示：3#数据中心是现场真实数据；A路冷水系统正在异常；C路冷水系统没有关联设备。演示数据只有原来 15 条规则的结果，没有做过滤，流量波动上限仍是 100 m³/h。</p>
       </div>
     </div>
     <div class="anno anno-data" data-version="v3.1" data-at="bar">
       <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
       <div class="anno-body"><p><b>关联模块：</b>状态条</p><ul>
-        <li>从上往下，先满足先用：连续 2 次更新失败写「结果停在 月-日 时:分，正在重试」；最近一轮没有读到；没读完写「正在读取」；近 14 天没有数据；最近一轮之前超过 1 小时没有新数据写「数据停在 月-日 时:分」；最近一轮有超限写「设备名 正在异常」；没有超限但缺数据过半；其他写「现在没有异常」。</li>
+        <li>从上往下，先满足先用：最近一轮没有读到写「最近一轮没有读到，正在重试」；连续 2 次更新失败写「结果停在 月-日 时:分，正在重试」；没读完写「正在读取」；近 14 天没有数据；最近一轮之前超过 1 小时没有新数据写「数据停在 月-日 时:分」；最近一轮有超限写「设备名 正在异常」；没有超限但缺数据过半；其他写「现在没有异常」。</li>
         <li>问题数按诊断规则计：同一条规则查出多台设备，算 1 个问题。</li>
-        <li>规则没有全开时，右侧显示「规则开了 N 条，共 15 条」。</li>
+        <li>规则没有全开时，右侧显示「规则开了 N 条，共 M 条」，M 是规则总数。</li>
       </ul></div>
     </div>
     <div class="anno anno-state" data-version="v3.1" data-at="state">
@@ -130,10 +130,12 @@
     <div class="anno anno-data" data-version="v3.1" data-at="grid">
       <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
       <div class="anno-body"><p><b>关联模块：</b>设备日历</p><ul>
-        <li>只按已启用的规则和它的上限判断。每小时算一轮；热不平衡每天 0 点算前一天，标在前一天。任意一轮超限就标红，最近一轮超限标深红。</li>
+        <li>只按已启用的规则和它的上限判断。任意一轮超限就标红，最近一轮超限标深红。</li>
+        <li>每小时算一轮；热不平衡、水温对不上、停泵流量和压差不归零、加减机过于频繁，每天 0 点算前一天，标在前一天。</li>
         <li>「正常」要至少有一项真正算出结果；一项都没算出来的是「没有结果」。</li>
-        <li>波动超限，且这一小时内或之前半小时内有冷机启停、或这台水泵自己启停，格子写「波动」，白底灰框，不算问题。</li>
-        <li>一格里有多种问题，显示「N 项」。投出的设备不检查、不列出。</li>
+        <li>波动超限，且这一小时内或之前半小时内有相关的冷机或水泵启停，格子写「波动」，白底灰框，不算问题。</li>
+        <li>格子里写简称：启停、过载、换热、波动、不平衡、不准、不足、加减机、不变；有多种问题写「N 项」。投出的设备不列出。</li>
+        <li>设备名去掉全站共有的前缀，例「某厂冷站_1#冷水机组」写「1#冷水机组」；鼠标移上去显示全名。</li>
       </ul></div>
     </div>
     <div class="anno anno-ux" data-version="v3.1" data-at="grid">
@@ -141,18 +143,20 @@
       <div class="anno-body"><p><b>关联模块：</b>设备日历</p><ul>
         <li>点格子，右侧看这一天的问题；点设备名，右侧看这台设备的全部检查项。正常的格子不能点。</li>
         <li>打开页面时先选中正在异常的；没有就选最近一次出现的问题；都没有就选第一台设备。</li>
-        <li>点「N 项缺数据，没法检查」，右侧列出检查项、对象和原因。</li>
+        <li>点「N 项缺数据，没法检查」，右侧列出检查项、对象和原因，例「功率读数超过额定功率的 2 倍，核对额定功率和测点」。修好后自动恢复判断，不再列出。</li>
+        <li>检查项有数据但没遇到判断条件的，例如水泵一直没停过，写「没到判断条件」，不算缺数据。水泵状态是开机、频率和功率都是 0 的，写「状态是开机，但没有转」。</li>
         <li>整点过 1～5 分钟自动更新，选中的内容不变；选中的那天移出 14 天时重新选。</li>
       </ul></div>
     </div>
     <div class="anno anno-ux" data-version="v3.1" data-at="right">
       <span class="anno-tag">交互说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
       <div class="anno-body"><p><b>关联模块：</b>问题详情（点格子打开）</p><ul>
-        <li>标题旁按最近一轮写：正在异常、已恢复、已停机、最近一轮没有数据。</li>
+        <li>标题旁按最近一轮写：正在异常、已恢复、已停机、没到判断条件、最近一轮没有数据。</li>
         <li>一句话写清时间、数值、上限和近 14 天出现几天；当天多个小时超限时，写小时数和最高的那一小时。</li>
-        <li>曲线从第一次超限前 1 小时，到最后一次超限后 1 小时；超限的小时标浅红底和数值。负载率加额定功率线，小温差和热不平衡率加上限线，启停画阶梯线。</li>
-        <li>「怎么处理」「不处理会怎样」取自这条诊断规则。「启停时波动」不显示这两块，改写当时哪些设备启停。</li>
-        <li>一格里有多种问题时，标题下方可以切换，先显示正在异常的。</li>
+        <li>曲线从第一次超限前 1 小时，到最后一次超限后 1 小时；按天统计的画当天。超限的小时标浅红底和数值。</li>
+        <li>坏读数不画，下方写「N 个无效读数没有画」。水温对不上画总管和冷机两条线；启停、台数画阶梯线；其他加上限、额定或目标线，冷却塔用整塔额定功率。</li>
+        <li>「可能原因」「怎么处理」「不处理会怎样」取自这条诊断规则，没有写的不显示。「启停时波动」改写当时哪些设备启停。</li>
+        <li>一格里有多种问题时，标题下方可以切换，先显示这一天里正在异常的，其次是最近一次出现的。</li>
       </ul></div>
     </div>
   </div>
@@ -184,8 +188,16 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
   const num = v => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
   const pad = n => String(n).padStart(2, '0');
   const fixed = (v, d) => { const t = v.toFixed(d); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; };
+  const plainName = s => String(s || '').replace(/\s*\(0_\w+\)\s*$/, '').trim();
   // 分组名已经写了是什么设备，行里只留编号：「冷冻水泵-CHWP1」→「CHWP1」
-  const shortName = s => { const t = String(s || '').replace(/\s*\(0_\w+\)\s*$/, '').trim(), m = t.match(/^[一-龥]+[-_\s]*([A-Za-z].+)$/); return m ? m[1] : t; };
+  const shortName = s => { const t = plainName(s), m = t.match(/^[一-龥]+[-_\s]*([A-Za-z].+)$/); return m ? m[1] : t; };
+  // 全站设备共有的前缀，如「某厂冷站_」：只在分隔符处截断，去掉后只剩编号的不去。和三维组态设备列表的做法一致
+  function sitePrefix(names) {
+    let p = names.length >= 3 ? names[0] : '';
+    for (const n of names) while (!n.startsWith(p)) p = p.slice(0, -1);
+    for (; p.length >= 3; p = p.slice(0, -1)) if (/[-_\s/·.:：]$/.test(p) && names.every(n => /[A-Za-z一-龥]/.test(n.slice(p.length)))) return p;
+    return '';
+  }
   const pipeName = s => String(s || '').replace(/^并联/, '').replace(/_(\d+)$/, ' $1');
 
   function parseRule(d) {
@@ -293,7 +305,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
   function rowsOf(p, devs) {
     const out = [], used = new Set(p.checks.map(rowKey)), pipes = devs.filter(d => d.model === 'dtdl:collection:CoolTowerPipeline' && used.has(d.key));
     for (const [title, model] of GROUPS) {
-      const rows = model !== 'pipe' ? devs.filter(d => d.model === model && used.has(d.key)).map(d => ({ key: d.key, name: d.name }))
+      const rows = model !== 'pipe' ? devs.filter(d => d.model === model && used.has(d.key)).map(d => ({ key: d.key, name: d.name, full: d.full }))
         : [...devs.filter(d => used.has(`${d.key}:chw`)).map(d => ({ key: `${d.key}:chw`, name: '冷冻水母管' })), ...pipes.map(d => ({ key: d.key, name: pipes.length > 1 ? d.name : '冷却水母管' })), ...devs.filter(d => used.has(`${d.key}:sys`)).map(d => ({ key: `${d.key}:sys`, name: '整个系统' }))];
       if (rows.length) out.push({ title, rows: model === 'pipe' ? rows : rows.sort((a, b) => a.name.localeCompare(b.name, 'zh', { numeric: true })) });
     }
@@ -319,7 +331,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
     return h.map(v => [0, 8, 16, 24].map(k => (v >>> k & 255).toString(16).padStart(2, '0')).join('')).join('');
   }
 
-  root.DiagCore = { STEP, HOUR, DAY, DAYS, BEFORE, RUN, POWER, FREQ, CHILLER, KIND, GROUPS, num, pad, fixed, shortName, pipeName, parseRule, lines, grid, states, stat, plan, rangeOf, runDay, build, rowKey, md5 };
+  root.DiagCore = { STEP, HOUR, DAY, DAYS, BEFORE, RUN, POWER, FREQ, CHILLER, KIND, GROUPS, num, pad, fixed, plainName, shortName, sitePrefix, pipeName, parseRule, lines, grid, states, stat, plan, rangeOf, runDay, build, rowKey, md5 };
   if (typeof module !== 'undefined') module.exports = root.DiagCore;
 })(typeof window === 'undefined' ? globalThis : window);
   </script>
@@ -345,7 +357,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
     const now = (cls, t, role = 'status') => `<div class="now ${cls}" role="${role}"><i></i>${t}</div>`;
     const link = `<button type="button" class="link" data-go="rules">诊断规则</button>`;
     if (V.state === 'load') h = now('wait', '正在读取诊断结果');
-    else if (V.state === 'err') h = now('bad', V.login ? '登录已失效' : '诊断结果读取失败', 'alert');
+    else if (V.state === 'err') h = now('bad', V.login ? '登录已失效' : V.denied ? '当前账号没有权限' : '诊断结果读取失败', 'alert');
     else if (V.state === 'off') h = now('bad', '诊断没有开启');
     else if (V.state === 'none') h = now('wait', '没有可检查的设备');
     else if (V.state === 'nomatch') h = now('wait', '没有适用的诊断规则');
@@ -375,7 +387,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
     const isNow = (k, i) => m.now.some(h => h.row === k && h.i === i);
     const body = m.rows.map(g => `<tr class="g"><th colspan="${V.days.length + 1}">${g.title}</th></tr>` + g.rows.map(r => {
       const own = V.checks.filter(c => C.rowKey(c) === r.key);
-      return `<tr><th scope="row"><button type="button" data-dev="${esc(r.key)}" title="${esc(r.name)}"${sel.t === 'dev' && sel.row === r.key ? ' class="on"' : ''}>${esc(r.name)}</button></th>` + V.days.map((d, i) => {
+      return `<tr><th scope="row"><button type="button" data-dev="${esc(r.key)}" title="${esc(r.full || r.name)}"${sel.t === 'dev' && sel.row === r.key ? ' class="on"' : ''}>${esc(r.name)}</button></th>` + V.days.map((d, i) => {
         if (V.wait.has(i)) return '<td class="wait"></td>';
         const cell = m.cells[`${r.key}|${i}`];
         if (!cell) { const rd = V.res[i], has = rd && own.some(c => rd.got && rd.got[c.id] && !lack.has(c.id)); if (!has) nil = true; return has ? '<td></td>' : '<td class="nil"></td>'; }
@@ -385,8 +397,10 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
         return `<td><button type="button" data-cell="${esc(r.key)}|${i}"${cls ? ` class="${cls}"` : ''} aria-label="${esc(`${r.name} ${md(d)} ${kinds.join('、')}${bad.length ? '' : '，启停引起'}`)}">${!bad.length ? '波动' : kinds.length > 1 ? `${kinds.length} 项` : show[0].c.rule.kind.short}</button></td>`;
       }).join('') + '</tr>';
     }).join('')).join('');
+    // 设备名那一列按最长的名字留宽度，编号在末尾也看得到
+    const wide = s => [...s].reduce((n, c) => n + (c > '\u00ff' ? 13 : 8.5), 14), nameW = Math.ceil(Math.min(176, Math.max(...m.rows.flatMap(g => g.rows.map(r => wide(r.name))), 0)));
     const key = [nw && ['k0', '正在异常'], ['k1', '有问题'], ['k2', '启停时波动'], ['', '正常'], nil && ['k3', '没有结果']].filter(Boolean).map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join('');
-    return `<section class="card grid"><div class="gh"><h2>近 14 天</h2><div class="key">${key}</div></div><table class="cal"><thead><tr><th></th>${V.days.map((d, i) => `<th${i === today ? ' class="td"' : ''}>${md(d)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`
+    return `<section class="card grid"><div class="gh"><h2>近 14 天</h2><div class="key">${key}</div></div><table class="cal" style="--name:${nameW}px"><thead><tr><th></th>${V.days.map((d, i) => `<th${i === today ? ' class="td"' : ''}>${md(d)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`
       + (m.lack.length && !V.wait.size ? `<button type="button" class="more${sel.t === 'lack' ? ' on' : ''}" data-lack><b>${m.lack.length} 项</b>缺数据，没法检查</button>` : '') + '</section>';
   }
 
@@ -477,7 +491,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
   function page(V) {
     let b;
     if (V.state === 'load') b = loading();
-    else if (V.state === 'err') b = V.login ? empty('登录已失效', '重新登录平台后再打开这一页。', '<a class="btn" href="/" target="_top">去登录</a>') : empty('现在有没有异常还不知道', '没有读到诊断结果，请重新读取。', '<button type="button" class="btn" data-retry>重新读取</button>');
+    else if (V.state === 'err') b = V.login ? empty('登录已失效', '重新登录平台后再打开这一页。', '<a class="btn" href="/" target="_top">去登录</a>') : empty(V.denied ? '当前账号没有权限' : '现在有没有异常还不知道', V.denied ? '没有读到诊断结果。开通权限后，再点「重新读取」。' : '没有读到诊断结果，请重新读取。', '<button type="button" class="btn" data-retry>重新读取</button>');
     else if (V.state === 'off') b = empty(`${V.rules.length} 条诊断规则都关着`, `${V.ran ? `最近一轮诊断是 ${md(V.ran)} ${hm(V.ran)}。` : ''}开启后，近 14 天的问题会显示在这里。`, '<button type="button" class="btn" data-go="rules">去开启规则</button>');
     else if (V.state === 'none') b = empty('这个冷水系统没有可检查的设备', '先在冷站配置里关联冷机、水泵和冷却塔。', '<button type="button" class="btn" data-go="config">去冷站配置</button>');
     else if (V.state === 'nomatch') b = empty('开启的规则不适用于这个冷水系统', '这里的设备没有对应的诊断规则。', '<button type="button" class="btn" data-go="rules">去看诊断规则</button>');

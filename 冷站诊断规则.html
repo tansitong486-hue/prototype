@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>冷站诊断规则</title>
+  <link rel="stylesheet" href="annotation-styles.css">
   <style>
     :root {
       --primary: #1E40AF;
@@ -298,6 +299,17 @@
       box-shadow: 0 0 0 2px rgba(30, 64, 175, 0.12);
     }
 
+    .param-input.is-error { border-color: var(--danger); }
+    .param-input.is-error:focus { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12); }
+    .param-error { display: none; margin-left: 8px; font-size: 12px; color: var(--danger); }
+    .param-error.show { display: inline; }
+
+    .anno-filter-bar { margin: 0 20px; border-radius: 0 0 6px 6px; }
+    .page-shell > .anno { margin-bottom: 12px; }
+    .page-card .anno, .modal-body .anno { margin: 0 18px 12px; }
+    .modal-body .anno { margin: 0 0 12px; }
+    .anno p { margin: 4px 0; } .anno ul { margin: 4px 0; padding-left: 18px; }
+
     .modal-foot {
       display: flex;
       justify-content: flex-end;
@@ -338,7 +350,7 @@
     .toast {
       position: fixed;
       right: 24px;
-      bottom: 24px;
+      bottom: 76px;
       min-width: 180px;
       max-width: 320px;
       padding: 12px 14px;
@@ -367,7 +379,20 @@
     <div class="body-wrap">
       <div id="app-sidebar"></div>
       <main class="main">
+        <div class="anno-filter-bar" id="annoFilterBar">
+          <span class="anno-filter-label">批注版本：</span>
+          <div class="anno-filter-tags" id="annoFilterTags"></div>
+        </div>
         <div class="page-shell">
+          <div class="anno anno-version-header" data-version="v3.1">
+            <span class="anno-tag">版本信息</span>
+            <div class="anno-body">
+              <p><b>当前版本：</b>v3.1</p>
+              <p><b>更新日期：</b>2026-12-16</p>
+              <p><b>变更概述：</b>规则由 15 条增加到 27 条；规则配置可以调开停机后等待时间；流量波动上限按水泵大小换算。</p>
+              <p><b>本页说明：</b>维护冷站诊断规则的开关和上限，结果在「冷站能效优化 / 智能诊断」看。侧栏「智控配置 / 冷站诊断规则」进入。</p>
+            </div>
+          </div>
           <section class="page-card">
             <div class="page-head">
               <div class="page-title">诊断规则</div>
@@ -380,6 +405,16 @@
                 </svg>
                 <input class="search-input" id="searchInput" type="text" placeholder="请输入对象类型">
               </label>
+            </div>
+
+            <div class="anno anno-data" data-version="v3.1">
+              <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+              <div class="anno-body"><p><b>关联模块：</b>规则列表</p><ul>
+                <li>全部规则计算前，先去掉坏读数：超出合理范围的、突然跳开又马上回来的。没有开关，规则启用就生效。</li>
+                <li>波动类规则要来回波动才报，一路升降、加减泵的台阶不报。</li>
+                <li>新规则排在同一对象类型的后面。已有规则启用的平台，升级后新规则直接启用；一条都没启用的，保持关闭。</li>
+                <li>启用规则后，近 14 天的结果会补算出来。</li>
+              </ul></div>
             </div>
 
             <div class="table-wrap">
@@ -402,7 +437,7 @@
             <div class="empty-state" id="emptyState">未找到匹配的诊断规则</div>
 
             <div class="page-foot">
-              <div class="pagination-total" id="totalText">共 15 条</div>
+              <div class="pagination-total" id="totalText">共 27 条</div>
               <div class="pagination">
                 <span class="page-arrow">‹</span>
                 <span class="page-item active">1</span>
@@ -422,6 +457,15 @@
         <button type="button" class="modal-close" id="configClose" aria-label="关闭">&times;</button>
       </div>
       <div class="modal-body">
+        <div class="anno anno-field" data-version="v3.1">
+          <span class="anno-tag">字段说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+          <div class="anno-body"><p><b>关联模块：</b>规则配置弹窗（点「规则配置」打开）</p><ul>
+            <li>上限：必填，大于 0。结果大于上限才算超限，等于不算。</li>
+            <li>占最大一台水泵额定流量的上限：按每个冷水系统各自换算成 m³/h。</li>
+            <li>开停机后等待：必填，10～120 的整数，缺省 30。设备开机或停机后这段时间不判断。只有受开停机影响的规则有这一项。</li>
+            <li>填错时输入框标红，不能保存。保存后近 14 天按新参数重新判断；改了设备的额定功率、额定流量也一样。</li>
+          </ul></div>
+        </div>
         <table class="data-table">
           <thead>
             <tr>
@@ -429,12 +473,7 @@
               <th>值</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td id="paramName">负载率阈值</td>
-              <td><input class="param-input" id="paramValue" type="number" value="100"></td>
-            </tr>
-          </tbody>
+          <tbody id="paramTbody"></tbody>
         </table>
       </div>
       <div class="modal-foot">
@@ -449,21 +488,33 @@
   <script>
     (function () {
       var RULES = [
-        { objectType: '冷冻泵', diagnosisType: '电机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与额定功率（属性）比值，即为最大负载率，＞100% 判定为过载。', period: '一小时', enabled: false, paramName: '负载率阈值', paramValue: '100' },
-        { objectType: '冷冻泵', diagnosisType: '频率异常震荡诊断', indicator: '频率平均绝对偏差', rule: '统计 1 小时内开机状态下频率反馈值的平均绝对偏差，若＞5Hz 则判定为异常震荡。', period: '一小时', enabled: false, paramName: 'MAD 阈值(Hz)', paramValue: '5' },
-        { objectType: '冷却塔', diagnosisType: '频繁启停诊断', indicator: '启停次数', rule: '统计 1 小时内启停次数（状态发生变化次数），＞2 次则判定为频繁启停。', period: '一小时', enabled: true, paramName: '启停次数阈值', paramValue: '2' },
-        { objectType: '冷却塔', diagnosisType: '电机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与额定功率（属性）比值，即为最大负载率，＞100% 判定为过载。', period: '一小时', enabled: false, paramName: '负载率阈值', paramValue: '100' },
-        { objectType: '冷却泵', diagnosisType: '电机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与额定功率（属性）比值，即为最大负载率，＞100% 判定为过载。', period: '一小时', enabled: false, paramName: '负载率阈值', paramValue: '100' },
-        { objectType: '冷却泵', diagnosisType: '频率异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内开机状态下频率反馈值的平均绝对偏差，若＞5Hz 则判定为异常震荡。', period: '一小时', enabled: true, paramName: 'MAD 阈值(Hz)', paramValue: '5' },
-        { objectType: '冷水主机', diagnosisType: '频繁启停诊断', indicator: '启停次数', rule: '统计 1 小时内启停次数（状态发生变化次数），＞2 次则判定为频繁启停。', period: '一小时', enabled: false, paramName: '启停次数阈值', paramValue: '2' },
-        { objectType: '冷水主机', diagnosisType: '冷凝器换热效率诊断', indicator: '冷凝器平均小温差', rule: '设备运行状态为 1 时，求冷凝器小温差平均值，若＞3℃ 则判定为换热效率低下。', period: '一小时', enabled: false, paramName: '小温差阈值(℃)', paramValue: '3' },
-        { objectType: '冷水主机', diagnosisType: '压缩机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与额定功率（属性）比值，即为最大负载率，＞100% 判定为过载。', period: '一小时', enabled: true, paramName: '负载率阈值', paramValue: '100' },
-        { objectType: '冷水主机', diagnosisType: '蒸发器换热效率诊断', indicator: '蒸发器平均小温差', rule: '设备运行状态为 1 时，求蒸发器小温差平均值，若＞3℃ 则判定为换热效率低下。', period: '一小时', enabled: false, paramName: '小温差阈值(℃)', paramValue: '3' },
-        { objectType: '并联冷却塔管路', diagnosisType: '冷却侧流量异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷却水总流量值的平均绝对偏差，若＞100m³/h 则判定为异常震荡。', period: '一小时', enabled: false, paramName: '流量 MAD 阈值(m³/h)', paramValue: '100' },
-        { objectType: '并联冷却塔管路', diagnosisType: '冷却水出塔温度异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷却水出塔温度值的平均绝对偏差，若＞1℃ 则判定为异常震荡。', period: '一小时', enabled: false, paramName: '温度 MAD 阈值(℃)', paramValue: '1' },
-        { objectType: '水冷冷水系统', diagnosisType: '热不平衡率诊断', indicator: '热不平衡率平均绝对值', rule: '统计 1 天内热不平衡率平均绝对值＞15%，则判定为异常。', period: '一天', enabled: false, paramName: '热不平衡率阈值(%)', paramValue: '15' },
-        { objectType: '水冷冷水系统', diagnosisType: '冷冻侧流量异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷冻水总流量值的平均绝对偏差，若＞100m³/h 则判定为异常震荡。', period: '一小时', enabled: false, paramName: '流量 MAD 阈值(m³/h)', paramValue: '100' },
-        { objectType: '水冷冷水系统', diagnosisType: '冷冻水供水温度异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷冻水供水温度值的平均绝对偏差，若＞1℃ 则判定为异常震荡。', period: '一小时', enabled: false, paramName: '温度 MAD 阈值(℃)', paramValue: '1' }
+        { objectType: '冷冻泵', diagnosisType: '电机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与额定功率（属性）比值，即为最大负载率，＞100% 判定为过载。', period: '一小时', enabled: false, params: [{ name: '负载率阈值(%)', value: '100' }] },
+        { objectType: '冷冻泵', diagnosisType: '频率异常震荡诊断', indicator: '频率平均绝对偏差', rule: '开机满等待时间后，统计 1 小时内频率反馈值的平均绝对偏差，＞5Hz 且是来回波动，判定为异常震荡。', period: '一小时', enabled: false, params: [{ name: 'MAD 阈值(Hz)', value: '5' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '冷却塔', diagnosisType: '频繁启停诊断', indicator: '启停次数', rule: '统计 1 小时内启停次数（状态发生变化次数），＞2 次则判定为频繁启停。', period: '一小时', enabled: true, params: [{ name: '启停次数阈值', value: '2' }] },
+        { objectType: '冷却塔', diagnosisType: '电机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与整塔额定功率比值，即为最大负载率，＞100% 判定为过载。额定功率按单台风机填的，乘风扇数量。', period: '一小时', enabled: false, params: [{ name: '负载率阈值(%)', value: '100' }] },
+        { objectType: '冷却塔', diagnosisType: '风机满频仍偏热诊断', indicator: '高出允许逼近度', rule: '风机全开并满频时，统计 1 小时内逼近度高出允许逼近度的平均值，＞2℃ 判定为散热不足。允许逼近度按额定逼近度和室外湿球温度算。', period: '一小时', enabled: true, params: [{ name: '高出允许逼近度上限(℃)', value: '2' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '冷却泵', diagnosisType: '电机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与额定功率（属性）比值，即为最大负载率，＞100% 判定为过载。', period: '一小时', enabled: false, params: [{ name: '负载率阈值(%)', value: '100' }] },
+        { objectType: '冷却泵', diagnosisType: '频率异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '开机满等待时间后，统计 1 小时内频率反馈值的平均绝对偏差，＞5Hz 且是来回波动，判定为异常震荡。', period: '一小时', enabled: true, params: [{ name: 'MAD 阈值(Hz)', value: '5' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '冷水主机', diagnosisType: '频繁启停诊断', indicator: '启停次数', rule: '统计 1 小时内启停次数（状态发生变化次数），＞2 次则判定为频繁启停。', period: '一小时', enabled: false, params: [{ name: '启停次数阈值', value: '2' }] },
+        { objectType: '冷水主机', diagnosisType: '冷凝器换热效率诊断', indicator: '冷凝器平均小温差', rule: '开机满等待时间后，求 1 小时内冷凝器小温差平均值，＞3℃ 判定为换热效率低下。', period: '一小时', enabled: false, params: [{ name: '小温差阈值(℃)', value: '3' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '冷水主机', diagnosisType: '压缩机过载诊断', indicator: '最大负载率', rule: '监测上 1/4 分位的功率与额定功率（属性）比值，即为最大负载率，＞100% 判定为过载。', period: '一小时', enabled: true, params: [{ name: '负载率阈值(%)', value: '100' }] },
+        { objectType: '冷水主机', diagnosisType: '蒸发器换热效率诊断', indicator: '蒸发器平均小温差', rule: '开机满等待时间后，求 1 小时内蒸发器小温差平均值，＞3℃ 判定为换热效率低下。', period: '一小时', enabled: false, params: [{ name: '小温差阈值(℃)', value: '3' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '并联冷却塔管路', diagnosisType: '冷却侧流量异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷却水总流量的平均绝对偏差，＞7.5% × 最大一台冷却泵额定流量，且是来回波动，判定为异常震荡。', period: '一小时', enabled: false, params: [{ name: '流量波动上限，占最大一台水泵额定流量(%)', value: '7.5' }] },
+        { objectType: '并联冷却塔管路', diagnosisType: '冷却水出塔温度异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷却水出塔温度的平均绝对偏差，＞1℃ 且是来回波动，判定为异常震荡。', period: '一小时', enabled: false, params: [{ name: '温度 MAD 阈值(℃)', value: '1' }] },
+        { objectType: '并联冷却塔管路', diagnosisType: '冷却侧流量不归零诊断', indicator: '停泵时平均流量', rule: '冷却泵全部停满等待时间后，统计 1 天内冷却水总流量平均值，＞5% × 最大一台冷却泵额定流量，判定为流量计不准。', period: '一天', enabled: true, params: [{ name: '停泵流量上限，占最大一台水泵额定流量(%)', value: '5' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '并联冷却塔管路', diagnosisType: '冷却水供水温度对不上诊断', indicator: '供水温度偏差', rule: '统计 1 天内冷机冷却进水温度（按流量加权）和出塔温度相差多少，取中位数，＞1℃ 判定为温度传感器不准。', period: '一天', enabled: true, params: [{ name: '温度偏差上限(℃)', value: '1' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '并联冷却塔管路', diagnosisType: '冷却水回水温度对不上诊断', indicator: '回水温度偏差', rule: '统计 1 天内冷机冷却出水温度（按流量加权）和进塔温度相差多少，取中位数，＞1℃ 判定为温度传感器不准。', period: '一天', enabled: true, params: [{ name: '温度偏差上限(℃)', value: '1' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '水冷冷水系统', diagnosisType: '热不平衡率诊断', indicator: '热不平衡率平均绝对值', rule: '统计 1 天内热不平衡率平均绝对值＞15%，则判定为异常。', period: '一天', enabled: false, params: [{ name: '热不平衡率阈值(%)', value: '15' }] },
+        { objectType: '水冷冷水系统', diagnosisType: '冷冻侧流量异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷冻水总流量的平均绝对偏差，＞7.5% × 最大一台冷冻泵额定流量，且是来回波动，判定为异常震荡。', period: '一小时', enabled: false, params: [{ name: '流量波动上限，占最大一台水泵额定流量(%)', value: '7.5' }] },
+        { objectType: '水冷冷水系统', diagnosisType: '冷冻水供水温度异常震荡诊断', indicator: '平均绝对偏差（MAD）', rule: '统计 1 小时内冷冻水供水温度的平均绝对偏差，＞1℃ 且是来回波动，判定为异常震荡。', period: '一小时', enabled: false, params: [{ name: '温度 MAD 阈值(℃)', value: '1' }] },
+        { objectType: '水冷冷水系统', diagnosisType: '冷冻侧流量不归零诊断', indicator: '停泵时平均流量', rule: '冷冻泵全部停满等待时间后，统计 1 天内冷冻水总流量平均值，＞5% × 最大一台冷冻泵额定流量，判定为流量计不准。', period: '一天', enabled: true, params: [{ name: '停泵流量上限，占最大一台水泵额定流量(%)', value: '5' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '水冷冷水系统', diagnosisType: '冷冻侧压差不归零诊断', indicator: '停泵时平均压差', rule: '冷冻泵全部停满等待时间后，统计 1 天内总管供回水压差平均值，＞0.1bar 判定为压差传感器不准。', period: '一天', enabled: true, params: [{ name: '停泵压差上限(bar)', value: '0.1' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '水冷冷水系统', diagnosisType: '冷冻水供水温度对不上诊断', indicator: '供水温度偏差', rule: '统计 1 天内冷机出水温度（按流量加权）和总管供水温度相差多少，取中位数，＞0.5℃ 判定为温度传感器不准。', period: '一天', enabled: true, params: [{ name: '温度偏差上限(℃)', value: '0.5' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '水冷冷水系统', diagnosisType: '冷冻水回水温度对不上诊断', indicator: '回水温度偏差', rule: '统计 1 天内冷机进水温度（按流量加权）和总管回水温度相差多少，取中位数，＞0.5℃ 判定为温度传感器不准。', period: '一天', enabled: true, params: [{ name: '温度偏差上限(℃)', value: '0.5' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '水冷冷水系统', diagnosisType: '水泵满频压差不够诊断', indicator: '压差缺口', rule: '运行的冷冻泵全部满频时，统计 1 小时内最不利压差比最小最不利点压差低多少，平均＞10% 判定为出力不足。', period: '一小时', enabled: true, params: [{ name: '压差缺口上限(%)', value: '10' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '水冷冷水系统', diagnosisType: '供水温度偏高诊断', indicator: '高出目标温度', rule: '统计 1 小时内总管供水温度高出冷机出水温度设定的平均值，＞1.5℃ 判定为制冷不足。没有设定值时，平均值超过最高冷冻水供水温度就算。', period: '一小时', enabled: true, params: [{ name: '高出设定温度上限(℃)', value: '1.5' }, { name: '开停机后等待(分钟)', value: '30', wait: true }] },
+        { objectType: '水冷冷水系统', diagnosisType: '加减机过于频繁诊断', indicator: '一天加减机次数', rule: '统计 1 天内冷机开停和运行模式切换的次数，30 分钟内的算 1 次，＞每台冷机 2 次判定为过于频繁，不足 3 台按 3 台算。', period: '一天', enabled: true, params: [{ name: '一天加减机次数上限，每台冷机(次)', value: '2' }] },
+        { objectType: '水冷冷水系统', diagnosisType: '读数长时间不变诊断', indicator: '不变时长', rule: '室外干球、湿球温度和冷冻、冷却总管水温，连续不变＞4 小时，判定为读数卡住。冷机、板换都停时不看水温。', period: '一小时', enabled: true, params: [{ name: '读数不变时长上限(小时)', value: '4' }] }
       ];
 
       var tbody = document.getElementById('ruleTbody');
@@ -471,8 +522,7 @@
       var totalText = document.getElementById('totalText');
       var searchInput = document.getElementById('searchInput');
       var configModal = document.getElementById('configModal');
-      var paramName = document.getElementById('paramName');
-      var paramValue = document.getElementById('paramValue');
+      var paramTbody = document.getElementById('paramTbody');
       var toast = document.getElementById('toast');
       var toastTimer = null;
       var editingIndex = -1;
@@ -516,8 +566,9 @@
         var row = RULES[index];
         if (!row) return;
         editingIndex = index;
-        paramName.textContent = row.paramName;
-        paramValue.value = row.paramValue;
+        paramTbody.innerHTML = row.params.map(function (p) {
+          return '<tr><td>' + p.name + '</td><td><input class="param-input" type="number" aria-label="' + p.name + '" value="' + p.value + '"><span class="param-error"></span></td></tr>';
+        }).join('');
         configModal.classList.add('show');
         configModal.setAttribute('aria-hidden', 'false');
       }
@@ -527,6 +578,27 @@
         configModal.classList.remove('show');
         configModal.setAttribute('aria-hidden', 'true');
       }
+
+      function checkParam(p, value) {
+        var n = Number(value);
+        if (String(value).trim() === '' || !isFinite(n)) return '必填';
+        if (p.wait) return n >= 10 && n <= 120 && Math.floor(n) === n ? '' : '10～120 的整数';
+        return n > 0 ? '' : '要大于 0';
+      }
+
+      function checkInputs() {
+        var ok = true;
+        paramTbody.querySelectorAll('input').forEach(function (input, i) {
+          var message = checkParam(RULES[editingIndex].params[i], input.value);
+          input.classList.toggle('is-error', !!message);
+          input.nextElementSibling.textContent = message;
+          input.nextElementSibling.classList.toggle('show', !!message);
+          if (message) ok = false;
+        });
+        return ok;
+      }
+
+      paramTbody.addEventListener('input', checkInputs);
 
       tbody.addEventListener('click', function (event) {
         var target = event.target.closest('[data-action]');
@@ -557,8 +629,9 @@
 
       document.getElementById('configConfirm').addEventListener('click', function () {
         if (editingIndex < 0) return;
-        RULES[editingIndex].paramValue = paramValue.value;
-        showToast('已保存规则参数：' + RULES[editingIndex].paramName + ' = ' + paramValue.value);
+        if (!checkInputs()) return;
+        paramTbody.querySelectorAll('input').forEach(function (input, i) { RULES[editingIndex].params[i].value = input.value; });
+        showToast('已保存：' + RULES[editingIndex].objectType + ' / ' + RULES[editingIndex].diagnosisType);
         closeConfig();
       });
 
@@ -566,5 +639,23 @@
     })();
   </script>
   <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="冷站诊断规则"></script>
+  <button type="button" class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter();">批注</button>
+  <script>
+    function initAnnoVersionFilter() {
+      var tags = document.getElementById('annoFilterTags');
+      if (!document.body.classList.contains('annotation-mode')) return;
+      var versions = [];
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) { var v = a.getAttribute('data-version'); if (versions.indexOf(v) === -1) versions.push(v); });
+      versions.sort().reverse(); tags.innerHTML = '';
+      ['all'].concat(versions).forEach(function (v, i) {
+        var btn = document.createElement('span'); btn.className = 'anno-filter-tag' + (i ? '' : ' active'); btn.textContent = i ? v : '全部';
+        btn.onclick = function () {
+          tags.querySelectorAll('.anno-filter-tag').forEach(function (t) { t.classList.toggle('active', t === btn); });
+          document.querySelectorAll('.anno[data-version]').forEach(function (a) { a.style.display = v === 'all' || a.getAttribute('data-version') === v ? '' : 'none'; });
+        };
+        tags.appendChild(btn);
+      });
+    }
+  </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /*
  * 冷站寻优 · 模拟量寻优规则表（v3.0 需求 7：输出方式 + 最大偏差）
- * 冷站柔性 / 全局 / 长周期寻优三页共用：三页的行、两列新字段和校验完全一致，
- * 各页只传自己特有的列（柔性：寻优步长 / 寻优粒度；全局：寻优步长 / 寻优精度 / 默认值；长周期：寻优步长 / 默认值）。
+ * 冷站柔性寻优页在用，页面传特有的列（寻优步长 / 寻优粒度）。
+ * 全局寻优页由本页脚本渲染，长周期寻优页由页面代码生成；改行、两列字段或校验时三处都要改。
  *
  * 用法：
  *   AnalogRuleTable.mount(tableEl, {
@@ -124,7 +124,7 @@
       if (raw !== '') {
         var n = Number(raw);
         if (!(n > 0)) {
-          msg = '须大于 0';
+          msg = '最大偏差要大于 0';
         } else {
           var g = tr.querySelector('.ar-grid');
           var unit = tr.getAttribute('data-unit') || '';
@@ -137,7 +137,7 @@
           }
           if (gv > 0) {
             var k = n / gv;
-            if (Math.abs(k - Math.round(k)) > 1e-6) msg = '须为' + glabel + ' ' + gtext + ' ' + unit + ' 的整数倍';
+            if (Math.abs(k - Math.round(k)) > 1e-6) msg = '要是' + glabel + ' ' + gtext + ' 的整数倍';
           }
         }
       }

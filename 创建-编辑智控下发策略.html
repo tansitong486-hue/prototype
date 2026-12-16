@@ -761,6 +761,16 @@
           <div class="anno-filter-tags" id="annoFilterTags"></div>
         </div>
 
+        <div class="anno anno-version-header" data-version="v3.0">
+          <span class="anno-tag">版本信息</span>
+          <span class="anno-version">v3.0</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>当前版本：</b>v3.0</p>
+            <p><b>更新日期：</b>2026-12-16</p>
+            <p><b>变更概述：</b>映射方式选「转写规则」时，新增必填项「主机启停方式」。依据《冷站全局寻优周期与组合保持时长需求文档》15.2。</p>
+          </div>
+        </div>
         <div class="anno anno-version-header" data-version="v2.9">
           <span class="anno-tag">版本信息</span>
           <span class="anno-version">v2.9</span>
@@ -1073,6 +1083,29 @@
                     <div class="mapping-options">
                       <label><input type="radio" name="groupMapWay" value="general" checked>通用映射</label>
                       <label><input type="radio" name="groupMapWay" value="rule">转写规则</label>
+                    </div>
+                  </div>
+                  <div id="startStopPanel" class="hidden">
+                    <div class="mapping-row">
+                      <div class="mapping-title">主机启停方式<span class="required">*</span></div>
+                      <div class="mapping-options">
+                        <label><input type="radio" name="startStopWay" value="step">AI 分步启停</label>
+                        <label><input type="radio" name="startStopWay" value="ba">群控自行加减机</label>
+                      </div>
+                    </div>
+                    <div class="anno anno-field" data-version="v3.0">
+                      <span class="anno-tag">字段说明</span>
+                      <span class="anno-version">v3.0</span>
+                      <span class="anno-source">需求文档</span>
+                      <div class="anno-body">
+                        <p><b>关联模块：</b>冷站群控下发策略 — 主机启停方式</p>
+                        <ul>
+                          <li><b>显示条件：</b>映射方式为「转写规则」时显示，必填，新建时不预选。选「通用映射」时不显示，固定按 AI 分步启停。</li>
+                          <li><b>AI 分步启停：</b>BA 有单台主机的启动、停止点时选。换主机先开后关、一次一台，确认到位并稳定后再走下一步。</li>
+                          <li><b>群控自行加减机：</b>BA 按台数设定或加减机阈值自己决定开关哪台时选。一次下发，等群控执行完。</li>
+                          <li><b>已有策略：</b>升级后为「群控自行加减机」；规则直接写单台主机启停点的项目要改成「AI 分步启停」。</li>
+                        </ul>
+                      </div>
                     </div>
                   </div>
                   <div id="generalMapPanel">
@@ -1842,6 +1875,7 @@
         var ruleMode = currentMapWay() === 'rule';
         document.getElementById('generalMapPanel').classList.toggle('hidden', ruleMode);
         document.getElementById('ruleEditorPanel').classList.toggle('hidden', !ruleMode);
+        document.getElementById('startStopPanel').classList.toggle('hidden', !ruleMode);
         syncConditionBaOptions();
       }
 
@@ -1853,6 +1887,7 @@
         var wayRadio = document.querySelector('input[name="groupMapWay"][value="' + preset.way + '"]');
         if (wayRadio) wayRadio.checked = true;
         if (preset.way === 'rule') {
+          document.querySelector('input[name="startStopWay"][value="ba"]').checked = true; /* v3.0：已有策略为群控自行加减机 */
           var content = editRuleContent();
           document.getElementById('ruleContent').value = content;
           savedRuleContent = content;
@@ -1947,6 +1982,7 @@
       document.getElementById('backBtn').addEventListener('click', goList);
       document.getElementById('saveBtn').addEventListener('click', function () {
         if (isRuleMode()) {
+          if (!document.querySelector('input[name="startStopWay"]:checked')) { showToast('请选择主机启停方式'); return; }
           if (!document.getElementById('ruleContent').value.trim()) {
             showToast('请填写转写规则');
             return;
