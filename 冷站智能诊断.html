@@ -4,375 +4,85 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>冷站智能诊断</title>
+  <link rel="stylesheet" href="annotation-styles.css">
+  <!-- 画面代码和演示环境同一份，由 pages/diagnosis/proto/build.mjs 生成；要改先改那边，再重新生成 -->
   <style>
-    :root {
-      --primary: #1E40AF;
-      --primary-dark: #17358A;
-      --text-primary: #0F172A;
-      --text-secondary: #475569;
-      --text-hint: #94A3B8;
-      --border: #D8E1EB;
-      --border-light: #EAF0F6;
-      --bg-body: #F6F8FB;
-      --bg-card: #FFFFFF;
-      --danger: #DC2626;
-      --warning: #D97706;
-      --success: #16A34A;
-      --blue-link: #1890FF;
-      --radius: 8px;
-      --radius-lg: 12px;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-      --transition: .22s cubic-bezier(.4, 0, .2, 1);
-    }
-
     * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      font-size: 14px;
-      color: var(--text-primary);
-      background: var(--bg-body);
-      -webkit-font-smoothing: antialiased;
-    }
-
-    button { border: none; background: none; font: inherit; cursor: pointer; }
-    select, input { font: inherit; }
-
+    body { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; font-size: 14px; color: #001833; background: #F2F3F5; -webkit-font-smoothing: antialiased; }
     .layout { display: flex; flex-direction: column; min-height: 100vh; }
     .body-wrap { display: flex; flex: 1; min-height: 0; }
-    .main { flex: 1; min-width: 0; overflow-y: auto; background: var(--bg-body); }
-    .page-shell { padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
-
-    .chart-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-
-    .page-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-sm);
-      overflow: hidden;
-    }
-
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 18px 0;
-    }
-
-    .card-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .chart-box {
-      height: 220px;
-      padding: 8px 10px 12px;
-    }
-
-    .list-card .page-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 16px 18px 10px;
-    }
-
-    .page-title {
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 1.4;
-    }
-
-    .tabs {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px;
-      border-radius: 10px;
-      background: #F1F5F9;
-    }
-
-    .tab-btn {
-      height: 30px;
-      padding: 0 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      transition: all var(--transition);
-    }
-
-    .tab-btn:hover { color: var(--primary); }
-    .tab-btn.active {
-      background: #fff;
-      color: var(--primary);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .page-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding: 0 18px 14px;
-    }
-
-    .filter-select {
-      height: 34px;
-      min-width: 180px;
-      padding: 0 12px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: #fff;
-      color: var(--text-primary);
-      outline: none;
-      transition: border-color var(--transition), box-shadow var(--transition);
-    }
-
-    .filter-select:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 2px rgba(30, 64, 175, 0.12);
-    }
-
-    .table-wrap { overflow-x: auto; }
-
-    .data-table {
-      width: 100%;
-      min-width: 1480px;
-      border-collapse: collapse;
-    }
-
-    .data-table thead th {
-      padding: 12px 14px;
-      text-align: left;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      background: #F8FAFC;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }
-
-    .data-table tbody td {
-      padding: 12px 14px;
-      font-size: 13px;
-      color: var(--text-primary);
-      border-bottom: 1px solid var(--border-light);
-      vertical-align: top;
-    }
-
-    .data-table tbody tr:hover { background: #FBFCFE; }
-    .data-table tbody tr.is-hidden { display: none; }
-
-    .cell-clamp {
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      max-width: 280px;
-      line-height: 1.55;
-      white-space: normal;
-      color: var(--text-secondary);
-    }
-
-    .status-tag {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .status-tag.normal {
-      background: #ECFDF3;
-      color: var(--success);
-    }
-
-    .status-tag.abnormal {
-      background: #FEF2F2;
-      color: var(--danger);
-    }
-
-    .status-tag.warning {
-      background: #FFFBEB;
-      color: var(--warning);
-    }
-
-    .action-link {
-      font-size: 13px;
-      color: var(--blue-link);
-      white-space: nowrap;
-    }
-
-    .action-link:hover { opacity: 0.72; }
-
-    .page-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 14px 18px;
-    }
-
-    .pagination-total {
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .pagination {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .page-item,
-    .page-arrow {
-      min-width: 32px;
-      height: 32px;
-      padding: 0 8px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text-secondary);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .page-item.active {
-      color: #fff;
-      border-color: var(--primary);
-      background: var(--primary);
-    }
-
-    .empty-state {
-      display: none;
-      padding: 48px 18px;
-      text-align: center;
-      color: var(--text-hint);
-      font-size: 13px;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 240;
-      padding: 24px;
-    }
-
-    .modal-backdrop.show { display: flex; }
-
-    .modal {
-      width: min(860px, 100%);
-      max-height: min(80vh, 720px);
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border-light);
-    }
-
-    .modal-title { font-size: 16px; font-weight: 700; }
-
-    .modal-close {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      color: var(--text-secondary);
-      font-size: 20px;
-      line-height: 1;
-    }
-
-    .modal-close:hover { background: #F1F5F9; color: var(--text-primary); }
-
-    .modal-body {
-      padding: 16px 20px;
-      overflow: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .modal-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .date-field {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      height: 34px;
-      padding: 0 12px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: #fff;
-      color: var(--text-secondary);
-      font-size: 12px;
-    }
-
-    .date-field input {
-      border: none;
-      outline: none;
-      color: var(--text-primary);
-      width: 132px;
-    }
-
-    .modal .data-table { min-width: 640px; }
-
-    .toast {
-      position: fixed;
-      right: 24px;
-      bottom: 24px;
-      min-width: 180px;
-      max-width: 320px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.92);
-      color: #fff;
-      font-size: 12px;
-      line-height: 1.6;
-      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
-      opacity: 0;
-      transform: translateY(12px);
-      pointer-events: none;
-      transition: all .25s ease;
-      z-index: 260;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    @media (max-width: 1100px) {
-      .chart-row { grid-template-columns: 1fr; }
-    }
+    .main { flex: 1; min-width: 0; overflow-y: auto; background: #F2F3F5; }
+    .page-shell { padding: 16px; }
+    .anno-filter-bar { margin: 0 16px; border-radius: 0 0 6px 6px; }
+    .diag .anno { margin: 0; } .diag .card .anno { margin: 0 0 12px; }
+    .diag .anno p { margin: 4px 0; } .diag .anno ul { margin: 4px 0; padding-left: 18px; }
+    .diag .demo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .diag .demo button { height: 26px; padding: 0 12px; border: 1px solid #0891B2; border-radius: 4px; background: #fff; color: #0E7490; }
+.diag{--primary:#007AFF;--ink:#001833;--ink2:#5C6B7C;--line:#E5EAF0;--line2:#D8DEE8;--soft:#F3F5F8;--link:#0062D6;--ok:#0B7A41;--ok-bg:#E7F6EE;--bad:#B42323;--bad-bg:#FDECEC;--shadow:0 2px 8px rgba(31,37,77,.08);display:flex;flex-direction:column;gap:16px;font-size:14px;line-height:1.5;color:var(--ink)}
+.diag *{box-sizing:border-box}
+.diag h2,.diag h3,.diag p,.diag ol,.diag ul{margin:0;padding:0}
+.diag button,.diag select{font:inherit;color:inherit}
+.diag button{border:0;background:none;cursor:pointer;padding:0}
+.diag button:focus-visible,.diag select:focus-visible,.diag a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.diag .card{background:#fff;border-radius:8px;box-shadow:var(--shadow);min-width:0}
+.diag .num{font-variant-numeric:tabular-nums}
+.diag .link{color:var(--link);font-weight:500;text-decoration:none}.diag .link:hover{text-decoration:underline}
+/* 状态条 */
+.diag .bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 24px;min-height:56px;padding:8px 20px 8px 12px}
+.diag .bar select{height:36px;max-width:min(280px,100%);padding:0 30px 0 12px;border:1px solid var(--line2);border-radius:6px;background:#fff;font-weight:600}
+.diag .now{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}
+.diag .now i{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}
+.diag .now.bad i{background:var(--bad)}.diag .now.wait{color:var(--ink2)}.diag .now.wait i{background:#9AA7B5}
+.diag .sum{color:var(--ink2)}.diag .sum b{color:var(--ink);font-weight:600}
+.diag .end{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--ink2)}
+/* 日历 */
+.diag .cols{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:16px;align-items:start}
+.diag .grid{padding:16px 20px 12px}
+.diag .gh{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:10px}
+.diag .gh h2{font-size:16px;font-weight:600}
+.diag .key{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--ink2);font-size:13px}
+.diag .key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:var(--soft)}
+.diag .key .k1{background:var(--bad-bg);box-shadow:inset 0 0 0 1px var(--bad)}.diag .key .k0{background:var(--bad)}.diag .key .k2{background:#fff;box-shadow:inset 0 0 0 1px #9AA7B5}.diag .key .k3{background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.diag .cal{width:100%;border-collapse:separate;border-spacing:3px 2px;table-layout:fixed}
+.diag .cal th{padding:0;font-weight:400;font-size:12px;color:var(--ink2);text-align:center;white-space:nowrap}
+.diag .cal thead th.td{color:var(--ink);font-weight:600}
+.diag .cal th:first-child{width:112px;text-align:left}
+.diag .cal tr.g th{padding-top:5px}
+.diag .cal th button{display:block;width:100%;height:20px;line-height:20px;padding:0 6px;margin-left:-6px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;text-align:left;font-size:13px;font-weight:500;color:var(--ink)}
+.diag .cal th button:hover{color:var(--link);text-decoration:underline}.diag .cal th button.on{background:#EEF5FF;color:var(--link)}
+.diag .cal td{height:20px;padding:0;border-radius:4px;background:var(--soft)}
+.diag .cal td.nil{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.diag .cal td.wait{animation:diag-sk 1.4s ease-in-out infinite;background:#E8ECF1}
+.diag .cal td button{display:block;width:100%;height:20px;line-height:20px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+.diag .cal td button:hover{background:#F9D5D5}
+.diag .cal td button.nw{background:var(--bad);color:#fff}
+.diag .cal td button.sw{background:#fff;box-shadow:inset 0 0 0 1px #9AA7B5;color:var(--ink2);font-weight:400}.diag .cal td button.sw:hover{background:var(--soft)}
+.diag .cal td button.on{outline:2px solid var(--primary);outline-offset:0}
+.diag .more{margin:8px 0 0 -8px;padding:6px 8px;border-radius:6px;color:var(--ink2)}.diag .more:hover{background:var(--soft)}.diag .more.on{background:#EEF5FF;color:var(--ink)}.diag .more b{color:var(--ink);font-weight:600}
+/* 详情 */
+.diag .right{padding:20px 24px 24px}
+.diag .rt{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}.diag .rt h2{font-size:20px;line-height:28px;font-weight:600}
+.diag .tag{padding:2px 8px;border-radius:4px;font-size:13px;font-weight:500;background:var(--ok-bg);color:var(--ok)}.diag .tag.bad{background:var(--bad-bg);color:var(--bad)}.diag .tag.off{background:var(--soft);color:var(--ink2)}
+.diag .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.diag .tabs button{height:28px;padding:0 12px;border-radius:6px;background:var(--soft);font-size:13px}.diag .tabs button.on{background:#E3EFFF;color:var(--link);font-weight:600}
+.diag .say{margin-top:6px;font-size:15px;text-wrap:pretty}
+.diag .sec{margin-top:22px}.diag .sec h3{font-size:14px;font-weight:600;margin-bottom:8px}
+.diag .sec ol,.diag .sec ul{padding-left:18px;display:flex;flex-direction:column;gap:6px}.diag .sec li{text-wrap:pretty}
+.diag .chart{position:relative;height:188px}.diag .chart.low{height:120px}
+.diag .chart svg{display:block;width:100%;height:100%;font-size:12px}
+.diag .chart .hint{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2)}
+.diag .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line2);box-shadow:var(--shadow);border-radius:6px;padding:6px 10px;font-size:13px;white-space:nowrap;display:none;z-index:2}.diag .tip b{font-weight:600;margin-right:6px}
+.diag .list{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+.diag .list th,.diag .list td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.diag .list th{font-weight:500;color:var(--ink2);background:var(--soft);white-space:nowrap}
+.diag .list .r{text-align:right;white-space:nowrap}.diag .list .w{color:var(--bad);font-weight:600}.diag .list .q{color:var(--ink2)}
+/* 空态、加载 */
+.diag .empty{padding:72px 24px;text-align:center}.diag .empty h2{font-size:20px;font-weight:600}.diag .empty p{color:var(--ink2);margin:8px 0 20px}
+.diag .btn{display:inline-block;height:36px;line-height:36px;padding:0 20px;border-radius:6px;background:var(--primary);color:#fff;font-weight:500;text-decoration:none}.diag .btn:hover{background:#0068DB}
+.diag .sk{display:block;border-radius:4px;background:#E8ECF1;animation:diag-sk 1.4s ease-in-out infinite}.diag .sk+.sk{margin-top:12px}
+@keyframes diag-sk{50%{opacity:.5}}
+@media(prefers-reduced-motion:reduce){.diag .sk,.diag .cal td.wait{animation:none}}
+@media(max-width:1320px){.diag .bar{column-gap:18px}.diag .wide{display:none}.diag .cols{grid-template-columns:minmax(0,1fr) 380px}.diag .grid{padding:16px 14px 12px}.diag .right{padding:18px 18px 20px}.diag .cal th:first-child{width:96px}}
+@media(max-width:1120px){.diag .cols{grid-template-columns:1fr}}
+@media(max-width:760px){.diag .cal{min-width:640px}.diag .grid{overflow-x:auto}.diag .end{margin-left:0}}
   </style>
 </head>
 <body>
@@ -381,405 +91,483 @@
     <div class="body-wrap">
       <div id="app-sidebar"></div>
       <main class="main">
-        <div class="page-shell">
-          <div class="chart-row">
-            <section class="page-card">
-              <div class="card-head">
-                <div class="card-title">待处理诊断</div>
-              </div>
-              <div class="chart-box" id="pendingChart"></div>
-            </section>
-            <section class="page-card">
-              <div class="card-head">
-                <div class="card-title">诊断类型 TOP5</div>
-              </div>
-              <div class="chart-box" id="top5Chart"></div>
-            </section>
-          </div>
-
-          <section class="page-card list-card">
-            <div class="page-head">
-              <div class="page-title">智能诊断</div>
-              <div class="tabs" role="tablist">
-                <button type="button" class="tab-btn" data-tab="pending" role="tab">待处理</button>
-                <button type="button" class="tab-btn active" data-tab="all" role="tab">全部</button>
-              </div>
-            </div>
-
-            <div class="page-toolbar">
-              <select class="filter-select" id="objectTypeFilter" aria-label="对象类型">
-                <option value="">请选择对象类型</option>
-                <option value="冷却塔">冷却塔</option>
-                <option value="冷水主机">冷水主机</option>
-                <option value="冷却泵">冷却泵</option>
-                <option value="冷冻泵">冷冻泵</option>
-                <option value="并联冷却塔管路">并联冷却塔管路</option>
-                <option value="水冷冷水系统">水冷冷水系统</option>
-              </select>
-              <select class="filter-select" id="diagnosisTypeFilter" aria-label="诊断类型">
-                <option value="">请选择诊断类型</option>
-                <option value="频繁启停诊断">频繁启停诊断</option>
-                <option value="电机过载诊断">电机过载诊断</option>
-                <option value="压缩机过载诊断">压缩机过载诊断</option>
-                <option value="频率异常震荡诊断">频率异常震荡诊断</option>
-                <option value="冷却水出塔温度异常震荡诊断">冷却水出塔温度异常震荡诊断</option>
-                <option value="冷冻水供水温度异常震荡诊断">冷冻水供水温度异常震荡诊断</option>
-                <option value="冷冻侧流量异常震荡诊断">冷冻侧流量异常震荡诊断</option>
-              </select>
-            </div>
-
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>对象名称</th>
-                    <th>对象类型</th>
-                    <th>诊断类型</th>
-                    <th>最新诊断指标</th>
-                    <th>最新诊断值</th>
-                    <th>最新诊断状态</th>
-                    <th>诊断时间</th>
-                    <th>问题影响</th>
-                    <th>优化建议</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody id="diagnosisTbody"></tbody>
-              </table>
-            </div>
-            <div class="empty-state" id="emptyState">当前筛选条件下暂无诊断记录</div>
-
-            <div class="page-foot">
-              <div class="pagination-total" id="totalText">共 0 条</div>
-              <div class="pagination">
-                <span class="page-arrow">‹</span>
-                <span class="page-item active">1</span>
-                <span class="page-item">2</span>
-                <span class="page-arrow">›</span>
-              </div>
-            </div>
-          </section>
+        <div class="anno-filter-bar" id="annoFilterBar">
+          <span class="anno-filter-label">批注版本：</span>
+          <div class="anno-filter-tags" id="annoFilterTags"></div>
         </div>
+        <div class="page-shell"><div class="diag" id="app"></div></div>
       </main>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="historyModal" aria-hidden="true">
-    <div class="modal" role="dialog" aria-labelledby="historyTitle">
-      <div class="modal-head">
-        <div class="modal-title" id="historyTitle">历史诊断</div>
-        <button type="button" class="modal-close" id="historyClose" aria-label="关闭">&times;</button>
+  <div id="annoStore" hidden>
+    <div class="anno anno-version-header" data-version="v3.1" data-at="top">
+      <span class="anno-tag">版本信息</span>
+      <div class="anno-body">
+        <p><b>当前版本：</b>v3.1</p>
+        <p><b>更新日期：</b>2026-12-16</p>
+        <p><b>变更概述：</b>页面改成设备日历。</p>
+        <p><b>本页说明：</b>按冷水系统看每台设备近 14 天的诊断结果，点格子看原因和处理办法。侧栏「冷站能效优化 / 智能诊断」进入。演示：3#数据中心是现场真实数据；A路冷水系统正在异常；C路冷水系统没有关联设备。</p>
       </div>
-      <div class="modal-body">
-        <div class="modal-toolbar">
-          <label class="date-field">
-            时间范围
-            <input type="date" id="histStart" value="2026-05-25">
-            <span>-</span>
-            <input type="date" id="histEnd" value="2026-05-26">
-          </label>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>诊断指标</th>
-                <th>诊断值</th>
-                <th>诊断状态</th>
-                <th>诊断时间</th>
-              </tr>
-            </thead>
-            <tbody id="historyTbody"></tbody>
-          </table>
-        </div>
-        <div class="pagination-total" id="historyTotal">共 0 条</div>
-      </div>
+    </div>
+    <div class="anno anno-data" data-version="v3.1" data-at="bar">
+      <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+      <div class="anno-body"><p><b>关联模块：</b>状态条</p><ul>
+        <li>从上往下，先满足先用：连续 2 次更新失败写「结果停在 月-日 时:分，正在重试」；最近一轮没有读到；没读完写「正在读取」；近 14 天没有数据；最近一轮之前超过 1 小时没有新数据写「数据停在 月-日 时:分」；最近一轮有超限写「设备名 正在异常」；没有超限但缺数据过半；其他写「现在没有异常」。</li>
+        <li>问题数按诊断规则计：同一条规则查出多台设备，算 1 个问题。</li>
+        <li>规则没有全开时，右侧显示「规则开了 N 条，共 15 条」。</li>
+      </ul></div>
+    </div>
+    <div class="anno anno-state" data-version="v3.1" data-at="state">
+      <span class="anno-tag">状态说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+      <div class="anno-body"><p><b>关联模块：</b>状态条以下的整块内容</p><ul>
+        <li>诊断没有开启：全部规则都关着时显示，给「去开启规则」。</li>
+        <li>没有可检查的设备：给「去冷站配置」；有设备但开启的规则都不适用：给「去看诊断规则」。</li>
+        <li>全部读取失败：给「重新读取」；登录失效：给「去登录」。只有几天失败时，照常显示其余的天。</li>
+        <li>加载中：先出占位，读完一天显示一天，最近的先出。</li>
+      </ul><div class="demo"><button type="button" data-demo="ok">正常</button><button type="button" data-demo="load">加载中</button><button type="button" data-demo="err">读取失败</button><button type="button" data-demo="login">登录失效</button><button type="button" data-demo="off">诊断没有开启</button><button type="button" data-demo="none">没有设备</button><button type="button" data-demo="nomatch">规则不适用</button><button type="button" data-demo="fail">更新失败</button></div></div>
+    </div>
+    <div class="anno anno-data" data-version="v3.1" data-at="grid">
+      <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+      <div class="anno-body"><p><b>关联模块：</b>设备日历</p><ul>
+        <li>只按已启用的规则和它的上限判断。每小时算一轮；热不平衡每天 0 点算前一天，标在前一天。任意一轮超限就标红，最近一轮超限标深红。</li>
+        <li>「正常」要至少有一项真正算出结果；一项都没算出来的是「没有结果」。</li>
+        <li>波动超限，且这一小时内或之前半小时内有冷机启停、或这台水泵自己启停，格子写「波动」，白底灰框，不算问题。</li>
+        <li>一格里有多种问题，显示「N 项」。投出的设备不检查、不列出。</li>
+      </ul></div>
+    </div>
+    <div class="anno anno-ux" data-version="v3.1" data-at="grid">
+      <span class="anno-tag">交互说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+      <div class="anno-body"><p><b>关联模块：</b>设备日历</p><ul>
+        <li>点格子，右侧看这一天的问题；点设备名，右侧看这台设备的全部检查项。正常的格子不能点。</li>
+        <li>打开页面时先选中正在异常的；没有就选最近一次出现的问题；都没有就选第一台设备。</li>
+        <li>点「N 项缺数据，没法检查」，右侧列出检查项、对象和原因。</li>
+        <li>整点过 1～5 分钟自动更新，选中的内容不变；选中的那天移出 14 天时重新选。</li>
+      </ul></div>
+    </div>
+    <div class="anno anno-ux" data-version="v3.1" data-at="right">
+      <span class="anno-tag">交互说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+      <div class="anno-body"><p><b>关联模块：</b>问题详情（点格子打开）</p><ul>
+        <li>标题旁按最近一轮写：正在异常、已恢复、已停机、最近一轮没有数据。</li>
+        <li>一句话写清时间、数值、上限和近 14 天出现几天；当天多个小时超限时，写小时数和最高的那一小时。</li>
+        <li>曲线从第一次超限前 1 小时，到最后一次超限后 1 小时；超限的小时标浅红底和数值。负载率加额定功率线，小温差和热不平衡率加上限线，启停画阶梯线。</li>
+        <li>「怎么处理」「不处理会怎样」取自这条诊断规则。「启停时波动」不显示这两块，改写当时哪些设备启停。</li>
+        <li>一格里有多种问题时，标题下方可以切换，先显示正在异常的。</li>
+      </ul></div>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
-
-  <script src="assets/echarts.min.js"></script>
   <script>
-    (function () {
-      var ROWS = [
-        {
-          name: '冷却塔 CT-01-01', objectType: '冷却塔', diagnosisType: '频繁启停诊断',
-          indicator: '启停次数', value: '3.00', status: '异常', pending: true,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：风机电机、轴承及传动部件磨损加剧，机械密封老化，缩短设备寿命；系统层面：冷却水出口温度波动过大，主机冷凝器换热效率下降；能耗层面：启停瞬间电流峰值高，额外能耗增加 20%-30%。',
-          suggestion: '1. 调整冷却水出口温度设定死区（从 ±0.5℃ 增至 ±1℃）；2. 校准温度传感器；3. 低负荷时维持低频运行，替代频繁启停。'
-        },
-        {
-          name: 'A路02#制冷单元', objectType: '冷水主机', diagnosisType: '频繁启停诊断',
-          indicator: '启停次数', value: '0.00', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：压缩机频繁启停冲击，轴承磨损加剧；系统层面：冷冻水温度波动过大；能耗层面：启停瞬间额外能耗增加。',
-          suggestion: '1. 优化启停逻辑；2. 优化主机群控与轮巡策略，避免多台主机交替启停。'
-        },
-        {
-          name: '冷却塔 CT-01-02', objectType: '冷却塔', diagnosisType: '频繁启停诊断',
-          indicator: '启停次数', value: '0.00', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：风机部件磨损加剧；系统层面：冷却水出口温度波动过大；能耗层面：启停瞬间额外能耗增加。',
-          suggestion: '1. 调整温度设定死区；2. 校准温度传感器；3. 优化风机变频控制策略。'
-        },
-        {
-          name: 'A路01#制冷单元', objectType: '冷水主机', diagnosisType: '压缩机过载诊断',
-          indicator: '最大负载率', value: '108.40', status: '异常', pending: true,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：电机绕组过热烧毁，压缩机卡滞损坏；安全层面：电气线路发热存在短路隐患；系统层面：主机突发停机影响末端供冷。',
-          suggestion: '1. 立即降低主机负载并排查机械卡滞；2. 检查供电电压与变频器；3. 检修轴承/绕组，确保负载率稳定在 90% 以下。'
-        },
-        {
-          name: '冷却水泵 CP-01-04', objectType: '冷却泵', diagnosisType: '电机过载诊断',
-          indicator: '最大负载率', value: '39.22', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：电机烧毁、泵体损坏；系统层面：冷却水流量不足；安全层面：电气过载发热。',
-          suggestion: '1. 调整出口阀门或变频频率控制负载；2. 检修叶轮与轴承；3. 检查供电系统稳定性。'
-        },
-        {
-          name: '冷冻水泵 PCWP-01-04', objectType: '冷冻泵', diagnosisType: '电机过载诊断',
-          indicator: '最大负载率', value: '21.64', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：电机过热烧毁；系统层面：冷冻水流量骤降；安全层面：电气过载发热。',
-          suggestion: '1. 降低变频频率或关小出口阀门；2. 检修泵体并清理堵塞；3. 检查供电电压波动。'
-        },
-        {
-          name: '冷却水泵 CP-01-04', objectType: '冷却泵', diagnosisType: '频率异常震荡诊断',
-          indicator: '平均绝对偏差（MAD）', value: '6.20', status: '异常', pending: true,
-          time: '2026-05-26 16:00:00',
-          impact: '设备层面：泵体叶轮受力不均、轴承磨损加剧；系统层面：冷却水流量/压力同步波动；安全层面：易引发电气回路发热与变频器跳闸。',
-          suggestion: '1. 优化变频器 PID 参数抑制震荡；2. 联动压差数据稳定系统阻力；3. 检查叶轮磨损或堵塞；4. 优化多泵并联联动策略。'
-        },
-        {
-          name: '并联冷却塔管路_4', objectType: '并联冷却塔管路', diagnosisType: '冷却水出塔温度异常震荡诊断',
-          indicator: '平均绝对偏差（MAD）', value: '0.00', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：冷却塔风机与温控部件磨损加剧；系统层面：冷却水温度不稳定；能耗层面：系统调节频繁。',
-          suggestion: '1. 校准出塔温度传感器并增大温度调节死区；2. 稳定冷却水流量；3. 优化风机运行参数。'
-        },
-        {
-          name: 'A路冷水系统', objectType: '水冷冷水系统', diagnosisType: '冷冻水供水温度异常震荡诊断',
-          indicator: '平均绝对偏差（MAD）', value: '0.00', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：主机温控阀频繁动作；系统层面：末端供冷不稳定；能耗层面：温控系统频繁调节。',
-          suggestion: '1. 校准供水温度传感器；2. 增大温度调节死区；3. 稳定冷冻水流量。'
-        },
-        {
-          name: 'A路冷水系统', objectType: '水冷冷水系统', diagnosisType: '冷冻侧流量异常震荡诊断',
-          indicator: '平均绝对偏差（MAD）', value: '0.00', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：管道水锤冲击导致阀门/泵体损坏；系统层面：主机换热效率下降；能耗层面：设备低效运行。',
-          suggestion: '1. 优化冷冻泵变频器 PID；2. 协调多主机启停同步性；3. 调整阀门开度并校准流量/压差传感器。'
-        },
-        {
-          name: '冷却塔 CT-01-04', objectType: '冷却塔', diagnosisType: '电机过载诊断',
-          indicator: '最大负载率', value: '48.89', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：风机电机烧毁、叶轮损坏；系统层面：冷却水温度升高、主机 COP 下降；安全层面：电机过载发热。',
-          suggestion: '1. 降低变频频率或关闭部分风机；2. 检修风机并清理堵塞；3. 检查供电系统。'
-        },
-        {
-          name: 'A路04#制冷单元', objectType: '冷水主机', diagnosisType: '压缩机过载诊断',
-          indicator: '最大负载率', value: '48.20', status: '正常', pending: false,
-          time: '2026-05-26 17:00:00',
-          impact: '设备层面：电机绕组过热风险；系统层面：主机突发停机影响供冷；安全层面：电气线路发热。',
-          suggestion: '1. 降低主机负载；2. 检查供电电压稳定性；3. 检修轴承与绕组。'
+const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Overload","enabled":true,"description":"{\"优化建议\":\"1. 立即降低主机负载，通过实时功率监测确认负载下降趋势，排查负荷过大或机械卡滞问题；\\n2. 检查电机供电电压稳定性，结合实时功率数据排查电气回路接触不良、变频器故障等问题；\\n3. 检修电机轴承、绕组，必要时更换部件，确保负载率稳定在90%以下\",\"问题影响\":\"设备层面：电机绕组过热烧毁，压缩机卡滞损坏，引发主机停机故障；\\n安全层面：过载可能导致电气线路发热，存在短路、火灾隐患；\\n系统层面：主机突发停机，冷冻水系统断供，影响末端正常供冷\"}","thresholds":[{"value":"100"}]},{"name":"dtdl:collection:WaterCoolSystem/NULL/ThermalImbalanceRate","enabled":true,"description":"{\"优化建议\":\"1. 校准温度、流量传感器，确保热不平衡率计算精准；\\n2. 检查管道保温及末端密封，排查冷量泄漏问题；\\n3. 平衡各冷却塔负荷，调整风机运行状态，将热不平衡率控制在15%以内\",\"问题影响\":\"传感器采集数据失真：\\n-温度传感器：校准偏差大、安装位置不当（如处于死水区），会导致冷冻水 / 冷却水供回水温差测量不准\\n-流量传感器：堵塞或故障会引发流量数据异常（如实际流量偏小但显示偏大），最终导致热不平衡率虚高。\\n系统层面：系统核心换热部件效率下降;\\n-蒸发器结垢、油污附着 → 冷冻侧吸冷能力下降，冷却侧散热负荷未同步降低\\n-冷凝器结垢、冷却塔填料堵塞 → 冷却侧散热能力不足，冷冻侧吸冷量维持不变\"}","thresholds":[{"value":"15"}]},{"name":"dtdl:asset:ChilledWaterPump/Frequency/AbnormalOscillation","enabled":true,"description":"{\"优化建议\":\"1. 优化变频器PID调节参数，增大比例带，降低积分时间，抑制震荡；\\n2. 检查冷冻水系统是否存在水锤现象，调整阀门开度，避免流量突变；\\n3. 检查泵体叶轮是否存在磨损或堵塞，导致运行不稳定；\\n4. 若为多泵并联运行，优化泵组联动控制策略\",\"问题影响\":\"设备层面：频率震荡导致泵体叶轮受力不均，轴承磨损加剧，变频器内部模块过热损坏，机械密封件老化泄漏风险升高；\\n系统层面：冷冻水流量、压力同步波动，主机蒸发器换热效率骤降，制冷量不稳定；\\n安全层面：持续震荡易引发电气回路接触不良、线路发热，增加短路、变频器故障跳闸风险，可能导致冷冻系统断供\"}","thresholds":[{"value":"5"}]},{"name":"dtdl:asset:WaterCooledChillerUnit/Evaporator/HeatExchangeEfficiency","enabled":true,"description":"{\"优化建议\":\"1. 参考蒸发器小温差数据，针对性选择清洗方式（油污用碱性清洗剂，水垢用酸性清洗剂）；\\n2. 定期监测冷冻水水质，控制浊度≤5NTU，避免杂质附着影响换热；\",\"问题影响\":\"设备层面：蒸发器管内油污、水垢附着，换热能力下降，压缩机启停频繁；\\n系统层面：冷冻水供回温差异常，末端空调效果不佳；\\n能耗层面：主机低效运行，单位制冷量能耗显著上升\"}","thresholds":[{"value":"3"}]},{"name":"dtdl:asset:CoolingWaterPump/Frequency/AbnormalOscillation","enabled":true,"description":"{\"优化建议\":\"1. 优化变频器PID调节参数，增大比例带，降低积分时间，抑制震荡；\\n2.  联动冷却水供回水压差数据，调整阀门开度稳定系统阻力，减少压差波动对频率调节的干扰，确保频率反馈信号稳定\\n3. 检查泵体叶轮是否存在磨损或堵塞，导致运行不稳定；\\n4. 若为多泵并联运行，优化泵组联动控制策略\",\"问题影响\":\"设备层面：频率震荡导致泵体叶轮受力不均，轴承磨损加剧，变频器内部模块过热损坏，机械密封件老化泄漏风险升高；\\n系统层面：冷却水流量、压力同步波动，主机冷凝器换热效率骤降，制冷量不稳定；\\n安全层面：持续震荡易引发电气回路接触不良、线路发热，增加短路、变频器故障跳闸风险，可能导致冷却系统断供\"}","thresholds":[{"value":"5"}]},{"name":"dtdl:collection:WaterCoolSystem/ChilledWaterSupplyTemperature/AbnormalOscillation","enabled":true,"description":"{\"优化建议\":\"1. 校准冷冻水供水温度传感器，确保测量精度，调整温控阀动作灵敏度；\\n2. 结合主机运行状态优化温控逻辑，增大温度调节死区（从±0.3℃调至±0.5℃）；\\n3. 稳定冷冻水流量，避免流量波动引发温度震荡\",\"问题影响\":\"设备层面：主机温控阀频繁动作，磨损加剧，温度传感器精度下降；\\n系统层面：末端供冷效果不稳定，舒适度下降；能耗层面：\\n温控系统频繁调节，额外能耗增加，主机运行效率降低\"}","thresholds":[{"value":"1"}]},{"name":"dtdl:asset:WaterCooledChillerUnit/Condenser/HeatExchangeEfficiency","enabled":true,"description":"{\"优化建议\":\"1. 结合运行状态数据，在主机低负荷时段对冷凝器进行化学清洗（结垢严重时）或物理冲洗（杂质堵塞时）；\\n2. 依据冷凝器小温差变化趋势，调整水质稳定剂投加量，控制水质硬度≤50mg/L；\",\"问题影响\":\"设备层面：冷凝器结垢或堵塞加剧，压缩机负荷升高，易导致电机过载；\\n系统层面：制冷量衰减，主机COP下降，能耗激增；\"}","thresholds":[{"value":"3"}]},{"name":"dtdl:asset:ChilledWaterPump/Motor/Overload","enabled":true,"description":"{\"优化建议\":\"1. 降低变频器频率或关小出口阀门，通过实时功率监测确认负载降至额定功率80%以下；\\n2. 检修泵体，清理叶轮堵塞物，排查机械卡滞问题；\\n3. 检查供电电压，确保波动范围≤±5%，排查电气回路故障，必要时更换大功率泵体匹配负荷\",\"问题影响\":\"设备层面：电机过热烧毁，泵体卡滞损坏，需停机检修；\\n系统层面：冷冻水流量骤降，主机蒸发器侧换热不足，制冷效果衰减；\\n安全层面：电气过载发热，可能引发线路短路、火灾隐患\"}","thresholds":[{"value":"100"}]},{"name":"dtdl:collection:WaterCoolSystem/ChilledSideFlow/AbnormalOscillation","enabled":true,"description":"{\"优化建议\":\"1. 基于流量、压差数据优化冷冻泵变频器PID参数，抑制震荡；\\n2. 检查主机运行状态，协调多主机启停同步性，避免流量突变；\\n3. 调整管道阀门开度，减小水锤效应，校准流量、压差传感器确保数据准确\",\"问题影响\":\"设备层面：管道水锤冲击，阀门、泵体损坏，传感器测量失真；\\n系统层面：主机换热效率下降，冷冻水温度波动，末端供冷不均；\\n能耗层面：设备低效运行，能耗增加，系统稳定性大幅降低\"}","thresholds":[{"value":"100"}]},{"name":"dtdl:collection:CoolTowerPipeline/CoolingSideFlow/AbnormalOscillation","enabled":true,"description":"{\"优化建议\":\"1. 基于流量、压差数据优化冷却泵变频器参数，稳定输出；\\n2. 协调冷却泵与冷却塔风机运行逻辑，避免控制冲突；\\n3. 调整管道阀门开度，减小水锤效应，校准传感器确保数据可靠\",\"问题影响\":\"设备层面：管道、阀门受水锤冲击损坏，冷却塔填料脱落；\\n系统层面：冷却水散热不均，主机冷凝器换热不良，系统能效下降；\\n能耗层面：冷却泵、风机频繁调节，能耗增加，运行稳定性差\"}","thresholds":[{"value":"100"}]},{"name":"dtdl:asset:WaterCooledChillerUnit/NULL/FrequentStartStop","enabled":true,"description":"{\"优化建议\":\"1. 优化启停逻辑，\\n2.优化主机群控策略，合理分配负荷，检查轮巡策略，避免多台主机交替启停\",\"问题影响\":\"设备层面：压缩机频繁启停冲击，轴承磨损加剧，电机绝缘性能下降，设备寿命缩短；\\n系统层面：冷冻水温度波动过大，系统稳定性差；\\n能耗层面：启停瞬间电流峰值高，额外能耗增加20%-30%\"}","thresholds":[{"value":"2"}]},{"name":"dtdl:collection:CoolTowerPipeline/CoolingWaterTowerOutletTemperature/AbnormalOscillation","enabled":true,"description":"{\"优化建议\":\"1. 校准冷却水出塔温度传感器，调整风机变频调节逻辑，增大温度调节死区；\\n2. 稳定冷却水流量，避免流量波动引发温度震荡；\\n3. 结合主机运行状态，优化冷却塔风机运行参数，维持出塔温度稳定\",\"问题影响\":\"设备层面：冷却塔风机、温控部件磨损加剧，主机压缩机运行负荷波动；\\n系统层面：冷却水温度不稳定，主机换热效率下降，制冷量波动；\\n能耗层面：系统调节频繁，额外能耗增加，整体能效降低\"}","thresholds":[{"value":"1"}]},{"name":"dtdl:asset:CoolingTower/NULL/FrequentStartStop","enabled":true,"description":"{\"优化建议\":\"1. 结合运行状态与温度数据，调整冷却水出口温度设定死区（从±0.5℃增至±1℃），减少微小温差触发的启停；\\n2. 校准温度传感器，确保信号精准，避免误触发启停指令；\\n3. 优化风机变频控制策略，低负荷时维持低频运行，替代频繁启停\",\"问题影响\":\"设备层面：风机电机、轴承及传动部件磨损加剧，机械密封老化，缩短设备寿命；\\n系统层面：冷却水出口温度波动过大，主机冷凝器换热效率下降，制冷量不稳定；\\n能耗层面：启停瞬间电流峰值高，额外能耗增加20%-30%\"}","thresholds":[{"value":"2"}]},{"name":"dtdl:asset:CoolingTower/Motor/Overload","enabled":true,"description":"{\"优化建议\":\"1. 降低变频器频率或关闭部分风机，通过实时功率监测控制负载在额定范围；\\n2. 检修风机，清理叶轮堵塞物或结冰，排查机械卡滞问题；\\n3. 检查供电系统，确保电压稳定，评估风机选型，必要时更换适配型号\",\"问题影响\":\"设备层面：风机电机烧毁、叶轮损坏，冷却塔散热能力丧失；\\n系统层面：冷却水温度升高，主机COP下降，制冷量不足；\\n安全层面：电机过载发热可能引发火灾，叶轮损坏可能导致部件飞溅伤人\"}","thresholds":[{"value":"100"}]},{"name":"dtdl:asset:CoolingWaterPump/Motor/Overload","enabled":true,"description":"{\"优化建议\":\"1. 降低泵体负荷，通过实时功率监测确认负载回落，调整出口阀门开度或变频器频率；\\n2. 检修泵体叶轮、轴承，清理堵塞物，排除机械故障；\\n3. 检查供电系统，确保电压稳定，必要时增加泵组台数分担负荷\",\"问题影响\":\"设备层面：电机烧毁、泵体损坏，导致冷却泵停机；\\n系统层面：冷却水流量不足，主机冷凝侧换热不足，制冷效果衰减；\\n安全层面：电气过载发热，可能引发线路短路、火灾隐患\"}","thresholds":[{"value":"100"}]}],"systems":[{"id":"3","title":"3#数据中心水冷冷水系统","devs":[["0_470","CHWP1","dtdl:asset:ChilledWaterPump",110],["0_471","CHWP2","dtdl:asset:ChilledWaterPump",110],["0_472","CHWP3","dtdl:asset:ChilledWaterPump",110],["0_473","CHWP4","dtdl:asset:ChilledWaterPump",110],["0_474","CHWP5","dtdl:asset:ChilledWaterPump",110],["0_455","CT01","dtdl:asset:CoolingTower",45],["0_456","CT02","dtdl:asset:CoolingTower",45],["0_457","CT03","dtdl:asset:CoolingTower",45],["0_458","CT04","dtdl:asset:CoolingTower",45],["0_459","CT05","dtdl:asset:CoolingTower",45],["0_465","CWP01","dtdl:asset:CoolingWaterPump",110],["0_466","CWP02","dtdl:asset:CoolingWaterPump",110],["0_467","CWP03","dtdl:asset:CoolingWaterPump",110],["0_468","CWP04","dtdl:asset:CoolingWaterPump",110],["0_469","CWP05","dtdl:asset:CoolingWaterPump",110],["0_445","CH01","dtdl:asset:WaterCooledChillerUnit",490],["0_446","CH02","dtdl:asset:WaterCooledChillerUnit",490],["0_447","CH03","dtdl:asset:WaterCooledChillerUnit",490],["0_448","CH04","dtdl:asset:WaterCooledChillerUnit",490],["0_449","CH05","dtdl:asset:WaterCooledChillerUnit",490],["0_510","冷却塔管路 1","dtdl:collection:CoolTowerPipeline",null],["0_493","3#数据中心水冷冷水系统","dtdl:collection:WaterCoolSystem",null]],"hits":[[53,16,143.48],[53,22,190.8],[13,38,103.89],[14,63,3],[50,59,141.85],[53,59,346.05],[10,87,4],[21,87,5.4],[27,87,7.74],[3,110,13.61],[23,110,13.5],[29,111,5.36],[13,190,100.74],[53,190,310.15],[1,207,7.38],[7,207,13.41],[10,207,4],[21,207,9.47],[27,207,16.99],[14,231,3],[7,255,9.72],[10,255,4],[21,255,6.86],[27,255,11.69],[10,279,4],[53,279,184.92],[21,313,7.71]],"last":[24.61,0.64,24.31,0.65,0,"off",0,"off",25.01,0.65,0,32.26,0,30.04,0,0,0,0,0,20.95,40.6,0,39.45,0,0,"off",0,"off",39.9,0,0,32.3,null,null,0,29.91,null,null,0,0,null,null,0,0,null,null,0,30.86,null,null,28.51,0.04,0.05,25.6,0],"lack":[[32,"没有数据"],[33,"没有数据"],[36,"没有数据"],[37,"没有数据"],[40,"没有数据"],[41,"没有数据"],[44,"没有数据"],[45,"没有数据"],[48,"没有数据"],[49,"没有数据"],[54,"一直是 0"]],"sw":[[934,"0_445",0],[940,"0_445",1],[1263,"0_445",0],[934,"0_446",0],[940,"0_446",1],[1268,"0_446",0],[934,"0_449",0],[940,"0_449",1],[1257,"0_449",0],[3727,"0_470",0],[3724,"0_472",1],[3728,"0_465",0],[3724,"0_467",1],[3526,"0_445",1],[3726,"0_445",0],[3530,"0_446",1],[3726,"0_447",1],[3533,"0_449",1],[5178,"0_470",1],[5182,"0_471",0],[5198,"0_473",1],[5202,"0_474",0],[5178,"0_465",1],[5182,"0_466",0],[5198,"0_468",1],[5202,"0_469",0],[5180,"0_445",1],[5181,"0_446",0],[5205,"0_448",1],[5205,"0_449",0],[6603,"0_470",0],[6599,"0_471",1],[6618,"0_473",0],[6615,"0_474",1],[6603,"0_465",0],[6599,"0_466",1],[6619,"0_468",0],[6615,"0_469",1],[6601,"0_445",0],[6601,"0_446",1],[6620,"0_448",0],[6617,"0_449",1],[8669,"0_470",1],[8669,"0_472",0],[8669,"0_465",1],[8669,"0_467",0],[8669,"0_445",1],[8669,"0_447",0],[11352,"0_445",0],[11357,"0_446",0],[11346,"0_449",0],[12385,"0_470",1],[12389,"0_471",0],[12405,"0_473",1],[12409,"0_474",0],[12385,"0_465",1],[12389,"0_466",0],[12405,"0_468",1],[12409,"0_469",0],[12387,"0_445",1],[12388,"0_446",0],[12410,"0_448",1],[12407,"0_449",0],[13816,"0_470",0],[13633,"0_471",1],[13633,"0_472",0],[13813,"0_472",1],[13633,"0_473",0],[13633,"0_474",1],[13817,"0_465",0],[13633,"0_466",1],[13633,"0_467",0],[13813,"0_467",1],[13633,"0_468",0],[13633,"0_469",1],[13815,"0_445",0],[13633,"0_446",1],[13633,"0_447",0],[13815,"0_447",1],[13633,"0_448",0],[13633,"0_449",1],[15267,"0_470",1],[15271,"0_471",0],[15287,"0_473",1],[15291,"0_474",0],[15267,"0_465",1],[15271,"0_466",0],[15287,"0_468",1],[15291,"0_469",0],[15269,"0_445",1],[15270,"0_446",0],[15289,"0_448",1],[15289,"0_449",0],[16692,"0_470",0],[16688,"0_471",1],[16710,"0_473",0],[16704,"0_474",1],[16692,"0_465",0],[16688,"0_466",1],[16708,"0_468",0],[16704,"0_469",1],[16690,"0_445",0],[16690,"0_446",1],[16706,"0_448",0],[16706,"0_449",1],[18760,"0_470",1],[18757,"0_472",0],[18757,"0_465",1],[18757,"0_467",0],[18757,"0_445",1],[18757,"0_447",0]],"hist":{"0_493_1_1267_0":[[835,1259],[840,1259],[845,1259],[850,1259],[855,1259],[860,1259],[865,1259],[870,1259],[875,1259],[880,1259],[885,1259],[890,1259],[895,1259],[900,1259],[905,1259],[910,1259],[915,1259],[920,1259],[925,1259],[930,1259],[935,305],[940,1116],[945,1133],[950,1150],[955,1149],[960,1179],[965,1225],[970,1259],[975,1265],[980,1213],[985,1196],[990,1164],[995,1221],[1000,1259],[1005,1276],[1010,1261],[1015,1225],[1020,1163],[1025,1188],[1030,1203],[1035,1258],[1040,1250],[1045,1257],[1050,1247],[1055,1261],[1060,1268],[1065,1274],[1070,1291],[1075,1301],[1080,1259],[1085,1280],[1090,1277],[1095,1272],[1100,1258],[1105,1257],[1110,1258],[1115,1262],[1120,1266],[1125,1256],[1130,1259],[1135,1267],[1140,1266],[1145,1264],[1150,1265],[1155,1262],[1160,1252],[1165,1254],[1170,1243],[1175,1239],[1180,1226],[1185,1224],[1190,1220],[1195,1208],[1200,1208],[1205,1203],[1210,1183],[1215,1143],[1220,1131],[1225,1104],[1230,1128],[1235,1193],[1240,1152],[1245,1163],[1250,1165],[1255,1153],[1260,760],[1265,671],[1270,305],[1315,305],[1320,305],[1350,305],[1375,305],[3420,305],[3475,305],[3480,305],[3530,352],[3535,1206],[3540,1161],[3545,1201],[3550,1216],[3555,1233],[3560,1225],[3565,1232],[3570,1230],[3575,1206],[3580,1187],[3585,1166],[3590,1165],[3595,1151],[11275,1224],[11280,1220],[11285,1208],[11290,1208],[11295,1203],[11300,1183],[11305,1143],[11310,1131],[11315,1104],[11320,1128],[11325,1193],[11330,1152],[11335,1163],[11340,1165],[11345,1153],[11350,760],[11355,671],[11360,305],[11395,305],[11400,305],[11455,305],[12120,305],[12175,305],[12180,305],[12190,1179],[12195,1215],[12200,1190],[12205,1142],[12210,1132],[12215,1121],[12220,1181],[12225,1215],[12230,1225],[12235,1253],[12240,1236],[12245,1196],[12250,1167],[12255,1158],[12260,1143],[12265,1121],[12270,1126],[12275,1179],[12280,1221],[12285,1227],[12290,1239],[12295,1201],[16615,1260],[16620,1213],[16625,1169],[16630,1152],[16635,1178],[16640,1198],[16645,1228],[16650,1236],[16655,1244],[16660,1226],[16665,1208],[16670,1173],[16675,1159],[16680,1181],[16685,1188],[16690,295],[16695,921],[16700,1207],[16705,1212],[16710,931],[16715,1185],[16720,1230],[16725,1225],[16730,1242],[16735,1204],[16740,1241],[16745,1158],[16750,1144],[16755,1173],[16760,1198],[16765,1218],[16770,1181],[16775,1134],[16780,1115],[16785,1138],[16790,1164],[16795,1182]],"0_456_1_627_0":[[2155,38.8],[2160,38.8],[2165,40.2],[2170,40.1],[2175,40.4],[2180,40.7],[2185,40],[2190,41],[2195,42.3],[2200,44.3],[2205,42],[2210,42.5],[2215,44.6],[2220,46.6],[2225,46.2],[2230,47.5],[2235,47.2],[2240,47.3],[2245,44.2],[2250,40.9],[2255,30.4],[2260,25.1],[2265,23.9],[2270,24.8],[2275,24.1],[2280,25],[2285,26.5],[2290,24.8],[2295,24.9],[2300,25.3],[2305,25],[2310,24.8],[2315,24.7],[2320,24.9],[2325,24.7],[2330,23.8],[2335,23.7],[11275,7.7],[11280,7.7],[11285,7.7],[11290,7.7],[11295,7.6],[11300,7.6],[11305,7.7],[11310,7.7],[11315,7.7],[11320,7.7],[11325,7.7],[11330,7.8],[11335,10.2],[11340,49.7],[11345,50.2],[11350,50.4],[11355,45.3],[11360,40.3],[11365,36],[11370,33.3],[11375,30.7],[11380,30],[11385,29.6],[11390,28.9],[11395,29.1],[11400,29.3],[11405,29.9],[11410,29.7],[11415,30.2],[11420,28.5],[11425,27],[11430,28.2],[11435,27.3],[11440,26.1],[11445,27.1],[11450,28.5],[11455,29.5]],"0_457_2_167_0":[[3655,0],[3722,1],[3726,0],[3742,1],[13735,0],[13811,1],[13815,0],[13831,1]],"0_510_1_1268_0":[[3415,1368],[3420,1355],[3425,1362],[3430,1350],[3435,1370],[3440,1394],[3445,1407],[3450,1420],[3455,1418],[3460,1414],[3465,1433],[3470,1440],[3475,1446],[3480,1449],[3485,1414],[3490,1374],[3495,1382],[3500,1393],[3505,1418],[3510,1438],[3515,1452],[3520,1473],[3525,1494],[3530,503],[3535,1455],[3540,1492],[3545,1481],[3550,1506],[3555,1526],[3560,1497],[3565,1400],[3570,1547],[3575,1541],[3580,1515],[3585,1448],[3590,1461],[3595,1420]],"0_455_2_167_0":[[5095,0],[5177,1],[5185,0],[5200,1],[5205,0],[12295,0],[12384,1],[12390,0],[12404,1],[12410,0],[15175,0],[15266,1],[15270,0],[15286,1],[15289,0],[16615,0],[16686,1],[16690,0],[16702,1],[16710,0]],"0_465_1_1159_0":[[5095,0],[5100,0],[5105,0],[5110,0],[5115,0],[5120,0],[5125,0],[5130,0],[5135,0],[5140,0],[5145,0],[5150,0],[5155,0],[5160,0],[5165,0],[5170,0],[5175,0],[5180,24.5],[5185,37.5],[5190,39.8],[5195,39.8],[5200,39.8],[5205,39.8],[5210,39.8],[5215,39.8],[5220,39.8],[5225,39.8],[5230,39.8],[5235,39.8],[5240,39.8],[5245,39.8],[5250,39.8],[5255,39.8],[5260,39.8],[5265,39.8],[5270,39.8],[5275,39.8],[12115,28.5],[12120,28.5],[12125,28.5],[12130,28.5],[12135,28.5],[12140,28.5],[12145,28.5],[12150,28.5],[12155,28.5],[12160,28.5],[12165,28.5],[12170,28.5],[12175,29],[12180,29],[12185,0],[12190,0],[12195,0],[12200,0],[12205,0],[12210,0],[12215,0],[12220,0],[12225,0],[12230,0],[12235,0],[12240,0],[12245,0],[12250,0],[12255,0],[12260,0],[12265,0],[12270,0],[12275,0],[12280,0],[12285,0],[12290,0],[12295,0],[12300,0],[12305,0],[12310,0],[12315,0],[12320,0],[12325,0],[12330,0],[12335,0],[12340,0],[12345,0],[12350,0],[12355,0],[12360,0],[12365,0],[12370,0],[12375,0],[12380,0],[12385,0],[12390,35.8],[12395,39.8],[12400,39.8],[12405,39.8],[12410,39.8],[12415,39.8],[12420,39.8],[12425,39.8],[12430,39.8],[12435,39.8],[12440,39.8],[12445,39.8],[12450,39.8],[12455,39.8],[12460,39.8],[12465,39.8],[12470,39.8],[12475,39.8],[15175,0],[15180,0],[15185,0],[15190,0],[15195,0],[15200,0],[15205,0],[15210,0],[15215,0],[15220,0],[15225,0],[15230,0],[15235,0],[15240,0],[15245,0],[15250,0],[15255,0],[15260,0],[15265,0],[15270,30.3],[15275,39.3],[15280,39.8],[15285,39.8],[15290,39.8],[15295,39.8],[15300,39.8],[15305,39.8],[15310,39.8],[15315,39.8],[15320,39.8],[15325,39.8],[15330,39.8],[15335,39.8],[15340,39.8],[15345,39.8],[15350,39.8],[15355,39.8],[18655,0],[18660,0],[18665,0],[18670,0],[18675,0],[18680,0],[18685,0],[18690,0],[18695,0],[18700,0],[18705,0],[18710,0],[18715,0],[18720,0],[18725,0],[18730,0],[18735,0],[18740,0],[18745,0],[18750,0],[18755,0],[18760,39.8],[18765,39.8],[18770,39.8],[18775,39.8],[18780,39.8],[18785,39.8],[18790,39.8],[18795,39.8],[18800,39.8],[18805,39.8],[18810,39.8],[18815,39.8],[18820,39.8],[18825,39.8],[18830,39.8],[18835,39.8]],"0_468_1_1159_0":[[5095,0],[5100,0],[5105,0],[5110,0],[5115,0],[5120,0],[5125,0],[5130,0],[5135,0],[5140,0],[5145,0],[5150,0],[5155,0],[5160,0],[5165,0],[5170,0],[5175,0],[5180,0],[5185,0],[5190,0],[5195,0],[5200,27.4],[5205,39.7],[5210,39.7],[5215,39.7],[5220,39.7],[5225,39.7],[5230,39.7],[5235,39.7],[5240,39.7],[5245,39.7],[5250,39.7],[5255,39.7],[5260,39.7],[5265,39.7],[5270,39.7],[5275,39.7],[12295,0],[12300,0],[12305,0],[12310,0],[12315,0],[12320,0],[12325,0],[12330,0],[12335,0],[12340,0],[12345,0],[12350,0],[12355,0],[12360,0],[12365,0],[12370,0],[12375,0],[12380,0],[12385,0],[12390,0],[12395,0],[12400,0],[12405,0.8],[12410,39.7],[12415,39.7],[12420,39.7],[12425,39.7],[12430,39.7],[12435,39.7],[12440,39.7],[12445,39.7],[12450,39.7],[12455,39.7],[12460,39.7],[12465,39.7],[12470,39.7],[12475,39.7],[15175,0],[15180,0],[15185,0],[15190,0],[15195,0],[15200,0],[15205,0],[15210,0],[15215,0],[15220,0],[15225,0],[15230,0],[15235,0],[15240,0],[15245,0],[15250,0],[15255,0],[15260,0],[15265,0],[15270,0],[15275,0],[15280,0],[15285,0],[15290,35.4],[15295,39.7],[15300,39.7],[15305,39.7],[15310,39.7],[15315,39.7],[15320,39.7],[15325,39.7],[15330,39.7],[15335,39.7],[15340,39.7],[15345,39.7],[15350,39.7],[15355,39.7]],"0_471_1_1159_0":[[6475,0],[6480,0],[6485,0],[6490,0],[6495,0],[6500,0],[6505,0],[6510,0],[6515,0],[6520,0],[6525,0],[6530,0],[6535,0],[6540,0],[6545,0],[6550,0],[6555,0],[6560,0],[6565,0],[6570,0],[6575,0],[6580,0],[6585,0],[6590,0],[6595,0],[6600,30.6],[6605,33.3],[6610,32.8],[6615,32.8],[6620,32.8],[6625,32.2],[6630,32.5],[6635,32.6],[6640,31.7],[6645,30.2],[6650,31.1],[6655,31.6]],"0_466_1_1159_0":[[6475,0],[6480,0],[6485,0],[6490,0],[6495,0],[6500,0],[6505,0],[6510,0],[6515,0],[6520,0],[6525,0],[6530,0],[6535,0],[6540,0],[6545,0],[6550,0],[6555,0],[6560,0],[6565,0],[6570,0],[6575,0],[6580,0],[6585,0],[6590,0],[6595,0],[6600,30.4],[6605,39.1],[6610,39.4],[6615,39.4],[6620,39.4],[6625,39.4],[6630,39.4],[6635,39.4],[6640,39.4],[6645,39.4],[6650,39.4],[6655,39.4]],"0_469_1_1159_0":[[6535,0],[6540,0],[6545,0],[6550,0],[6555,0],[6560,0],[6565,0],[6570,0],[6575,0],[6580,0],[6585,0],[6590,0],[6595,0],[6600,0],[6605,0],[6610,0],[6615,14.3],[6620,33.5],[6625,39.5],[6630,39.5],[6635,39.5],[6640,39.5],[6645,39.5],[6650,39.5],[6655,39.5],[6660,39.5],[6665,39.5],[6670,39.5],[6675,39.5],[6680,39.5],[6685,39.5],[6690,39.5],[6695,39.5],[6700,39.5],[6705,39.5],[6710,39.5],[6715,39.5]],"0_470_1_1159_0":[[12115,27.8],[12120,27.8],[12125,27.8],[12130,27.8],[12135,27.8],[12140,27.8],[12145,27.8],[12150,27.8],[12155,27.8],[12160,27.8],[12165,27.8],[12170,27.8],[12175,27.8],[12180,27.8],[12185,0],[12190,0],[12195,0],[12200,0],[12205,0],[12210,0],[12215,0],[12220,0],[12225,0],[12230,0],[12235,0],[12240,0],[12245,0],[12250,0],[12255,0],[12260,0],[12265,0],[12270,0],[12275,0],[12280,0],[12285,0],[12290,0],[12295,0],[12300,0],[12305,0],[12310,0],[12315,0],[12320,0],[12325,0],[12330,0],[12335,0],[12340,0],[12345,0],[12350,0],[12355,0],[12360,0],[12365,0],[12370,0],[12375,0],[12380,0],[12385,0.3],[12390,28.9],[12395,31.1],[12400,31.4],[12405,30.5],[12410,31.1],[12415,31.7],[12420,32.2],[12425,32.5],[12430,32.7],[12435,33.2],[12440,32.7],[12445,32.2],[12450,32],[12455,31.3],[12460,31.4],[12465,31.8],[12470,31],[12475,30.3]],"0_473_1_1159_0":[[12295,0],[12300,0],[12305,0],[12310,0],[12315,0],[12320,0],[12325,0],[12330,0],[12335,0],[12340,0],[12345,0],[12350,0],[12355,0],[12360,0],[12365,0],[12370,0],[12375,0],[12380,0],[12385,0],[12390,0],[12395,0],[12400,0],[12405,0.8],[12410,31.2],[12415,31.8],[12420,32.3],[12425,32.6],[12430,32.7],[12435,33.2],[12440,32.8],[12445,32.3],[12450,32],[12455,31.4],[12460,31.5],[12465,31.8],[12470,31.2],[12475,30.4],[15175,0],[15180,0],[15185,0],[15190,0],[15195,0],[15200,0],[15205,0],[15210,0],[15215,0],[15220,0],[15225,0],[15230,0],[15235,0],[15240,0],[15245,0],[15250,0],[15255,0],[15260,0],[15265,0],[15270,0],[15275,0],[15280,0],[15285,0],[15290,30.7],[15295,31.8],[15300,31.7],[15305,31.7],[15310,31.3],[15315,31.1],[15320,30.9],[15325,30.4],[15330,30.4],[15335,29.8],[15340,29.3],[15345,29.4],[15350,29.3],[15355,29.9]]}},{"id":"A","title":"A路冷水系统","devs":[["0_83","A路01#制冷单元","dtdl:asset:WaterCooledChillerUnit",546.6],["0_84","A路02#制冷单元","dtdl:asset:WaterCooledChillerUnit",546.6],["0_85","A路03#制冷单元","dtdl:asset:WaterCooledChillerUnit",546.6],["0_86","A路04#制冷单元","dtdl:asset:WaterCooledChillerUnit",546.6],["0_87","A路05#制冷单元","dtdl:asset:WaterCooledChillerUnit",546.6],["0_88","A路06#制冷单元","dtdl:asset:WaterCooledChillerUnit",546.6],["0_89","PCWP-01-01","dtdl:asset:ChilledWaterPump",55],["0_90","PCWP-01-02","dtdl:asset:ChilledWaterPump",55],["0_91","PCWP-01-03","dtdl:asset:ChilledWaterPump",55],["0_92","PCWP-01-04","dtdl:asset:ChilledWaterPump",55],["0_93","PCWP-01-05","dtdl:asset:ChilledWaterPump",55],["0_94","PCWP-01-06","dtdl:asset:ChilledWaterPump",55],["0_107","CT-01-01","dtdl:asset:CoolingTower",30],["0_108","CT-01-02","dtdl:asset:CoolingTower",30],["0_109","CT-01-03","dtdl:asset:CoolingTower",30],["0_110","CT-01-04","dtdl:asset:CoolingTower",30],["0_111","CT-01-05","dtdl:asset:CoolingTower",30],["0_112","CT-01-06·1","dtdl:asset:CoolingTower",30],["0_95","CP-01-01","dtdl:asset:CoolingWaterPump",90],["0_96","CP-01-02","dtdl:asset:CoolingWaterPump",90],["0_97","CP-01-03","dtdl:asset:CoolingWaterPump",90],["0_98","CP-01-04","dtdl:asset:CoolingWaterPump",90],["0_99","CP-01-05","dtdl:asset:CoolingWaterPump",90],["0_100","CP-01-06","dtdl:asset:CoolingWaterPump",90],["0_71","冷却塔管路 1","dtdl:collection:CoolTowerPipeline",null],["0_72","冷却塔管路 2","dtdl:collection:CoolTowerPipeline",null],["0_73","冷却塔管路 3","dtdl:collection:CoolTowerPipeline",null],["0_74","冷却塔管路 4","dtdl:collection:CoolTowerPipeline",null],["0_75","冷却塔管路 5","dtdl:collection:CoolTowerPipeline",null],["0_76","冷却塔管路 6","dtdl:collection:CoolTowerPipeline",null],["0_51","A路冷水系统","dtdl:collection:WaterCoolSystem",null]],"hits":[[74,24,111.86],[74,48,111.86],[74,72,111.86],[74,96,111.86],[74,120,111.86],[74,144,111.86],[74,168,111.86],[74,192,111.86],[74,216,111.86],[74,240,111.86],[74,264,111.86],[74,288,111.86],[74,312,111.86],[74,336,111.86]],"last":[0,83.37,null,null,0,83.37,null,null,0,83.37,null,null,0,null,null,null,0,null,null,null,0,null,null,null,100,0,100,0,100,"off",null,"off",null,"off",null,"off",0,60,0,60,0,0,0,0,0,0,0,0,72.22,0,72.22,0,72.22,"off",null,"off",null,"off",null,"off",0,0,0,0,0,0,0,0,0,0,0,0,0,0,111.86],"lack":[[2,"冷凝器小温差没有数据"],[3,"蒸发器小温差没有数据"],[6,"冷凝器小温差没有数据"],[7,"蒸发器小温差没有数据"],[10,"冷凝器小温差没有数据"],[11,"蒸发器小温差没有数据"],[13,"功率没有数据"],[14,"冷凝器小温差没有数据"],[15,"蒸发器小温差没有数据"],[17,"功率没有数据"],[18,"冷凝器小温差没有数据"],[19,"蒸发器小温差没有数据"],[21,"功率没有数据"],[22,"冷凝器小温差没有数据"],[23,"蒸发器小温差没有数据"],[30,"功率没有数据"],[32,"功率没有数据"],[34,"功率没有数据"],[54,"功率没有数据"],[56,"功率没有数据"],[58,"功率没有数据"]],"sw":[],"hist":{"0_51_1_1902_0":[[0,111.86]]}},{"id":"C","title":"C路冷水系统"}]};
+  </script>
+  <script>
+/* 冷站智能诊断：规则计算，不碰页面和接口。口径和后台一致：每 30 秒取一次当时的值，再按 1 小时（热不平衡率 24 小时）统计 */
+(function (root) {
+  const STEP = 30, STALE = 600, HOUR = 3600, DAY = 86400, DAYS = 14, BEFORE = 1800;
+  const RUN = '2_167_0', POWER = '1_627_0', FREQ = '1_1159_0', CHILLER = 'dtdl:asset:WaterCooledChillerUnit';
+  // 规则名的后半段 → 怎么算。short 是格子里的字，wave 表示冷机启停、水泵自己启停时会跟着波动
+  const KIND = {
+    'NULL/FrequentStartStop': { type: '频繁启停', short: '启停', item: '启停次数', unit: '次', point: RUN, calc: 'changes', digits: 0, pname: '运行状态' },
+    'Motor/Overload': { type: '过载', short: '过载', item: '负载率', unit: '%', point: POWER, calc: 'load', digits: 0, pname: '功率', punit: 'kW' },
+    'Compressor/Overload': { type: '过载', short: '过载', item: '负载率', unit: '%', point: POWER, calc: 'load', digits: 0, pname: '功率', punit: 'kW' },
+    'Frequency/AbnormalOscillation': { type: '频率波动', short: '波动', item: '频率波动', unit: 'Hz', point: FREQ, calc: 'mad', run: true, wave: true, digits: 1, pname: '频率', punit: 'Hz' },
+    'ChilledWaterSupplyTemperature/AbnormalOscillation': { type: '供水温度波动', short: '波动', item: '供水温度波动', unit: '℃', point: '1_26_0', calc: 'mad', wave: true, digits: 2, pname: '冷冻水供水温度', punit: '℃', row: 'chw' },
+    'ChilledSideFlow/AbnormalOscillation': { type: '流量波动', short: '波动', item: '流量波动', unit: 'm³/h', point: '1_1267_0', calc: 'mad', wave: true, digits: 0, pname: '冷冻水总流量', punit: 'm³/h', row: 'chw' },
+    'CoolingSideFlow/AbnormalOscillation': { type: '流量波动', short: '波动', item: '流量波动', unit: 'm³/h', point: '1_1268_0', calc: 'mad', wave: true, digits: 0, pname: '冷却水总流量', punit: 'm³/h' },
+    'CoolingWaterTowerOutletTemperature/AbnormalOscillation': { type: '出塔温度波动', short: '波动', item: '出塔温度波动', unit: '℃', point: '1_64_0', calc: 'mad', wave: true, digits: 2, pname: '冷却水出塔温度', punit: '℃' },
+    'Condenser/HeatExchangeEfficiency': { type: '冷凝器换热变差', short: '换热', item: '冷凝器小温差', unit: '℃', point: '1_49_0', calc: 'avg', run: true, digits: 1, pname: '冷凝器小温差', punit: '℃' },
+    'Evaporator/HeatExchangeEfficiency': { type: '蒸发器换热变差', short: '换热', item: '蒸发器小温差', unit: '℃', point: '1_50_0', calc: 'avg', run: true, digits: 1, pname: '蒸发器小温差', punit: '℃' },
+    'NULL/ThermalImbalanceRate': { type: '热不平衡', short: '不平衡', item: '热不平衡率', unit: '%', point: '1_1902_0', calc: 'abs', daily: true, digits: 0, pname: '热不平衡率', punit: '%', row: 'sys' },
+  };
+  const GROUPS = [['冷水主机', CHILLER], ['冷冻泵', 'dtdl:asset:ChilledWaterPump'], ['冷却泵', 'dtdl:asset:CoolingWaterPump'], ['冷却塔', 'dtdl:asset:CoolingTower'], ['管路', 'pipe']];
+
+  const num = v => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+  const pad = n => String(n).padStart(2, '0');
+  const fixed = (v, d) => { const t = v.toFixed(d); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; };
+  // 分组名已经写了是什么设备，行里只留编号：「冷冻水泵-CHWP1」→「CHWP1」
+  const shortName = s => { const t = String(s || '').replace(/\s*\(0_\w+\)\s*$/, '').trim(), m = t.match(/^[一-龥]+[-_\s]*([A-Za-z].+)$/); return m ? m[1] : t; };
+  const pipeName = s => String(s || '').replace(/^并联/, '').replace(/_(\d+)$/, ' $1');
+
+  function parseRule(d) {
+    const [, , path] = /^(dtdl:[^:]+):(.+)$/.exec(d.name) || [], i = (path || '').indexOf('/');
+    if (i < 0) return null;
+    const kind = KIND[path.slice(i + 1)]; if (!kind) return null;
+    let text = {}; try { text = JSON.parse(d.description) || {}; } catch { /* 没有说明文字时不显示 */ }
+    const t = (d.thresholds || [])[0] || {};
+    return { key: path, model: d.name.slice(0, d.name.length - path.length + i), kind, on: d.enabled === true, limit: num(t.value), fix: lines(text['优化建议']), bad: lines(text['问题影响']) };
+  }
+  // 规则里的长段文字拆成条，去掉自带的编号和结尾标点
+  const lines = s => String(s || '').replace(/；能耗层面：\n/g, '；\n能耗层面：').split('\n').map(x => x.replace(/^\s*\d+\s*[.、]\s*/, '').replace(/^\s*-\s*/, '').replace(/层面：/, '：').replace(/[；;，,。：\s]+$/, '').trim()).filter(Boolean);
+
+  // 把原始点变成每 30 秒一个值，10 分钟没有新数据按没有值算。第 k 个对应 from + (k + 1) * 30 秒
+  function grid(pts, from, to) {
+    const n = Math.round((to - from) / STEP), o = new Array(n).fill(null); let i = -1;
+    for (let k = 0; k < n; k++) { const t = from + (k + 1) * STEP; while (i + 1 < pts.length && pts[i + 1][0] <= t) i++; if (i >= 0 && t - pts[i][0] <= STALE) o[k] = pts[i][1]; }
+    return o;
+  }
+  // 同一秒里先写 0 又写 1 时平台返回 0.5，说明这一刻状态变了，按变成的新状态算
+  function states(pts) { let p = 0; return pts.map(([t, v]) => [t, p = v % 1 ? 1 - p : v]); }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  function quantile(a, q) { const s = a.slice().sort((x, y) => x - y), k = (s.length - 1) * q, i = Math.floor(k); return s[i] + (s[Math.min(i + 1, s.length - 1)] - s[i]) * (k - i); }
+  function stat(calc, a, rated) {
+    if (!a.length) return null;
+    if (calc === 'changes') return a.reduce((c, v, i) => c + (i && v !== a[i - 1] ? 1 : 0), 0);
+    if (calc === 'load') return rated > 0 ? quantile(a, .75) / rated * 100 : null;
+    if (calc === 'abs') return mean(a.map(Math.abs));
+    if (calc === 'avg') return mean(a);
+    const m = mean(a); return mean(a.map(v => Math.abs(v - m)));
+  }
+
+  /** 这个系统要检查哪些项：每台设备 × 每条启用的规则，投出的设备（out）不检查，和后台一致 */
+  function plan(rules, devs) {
+    const order = Object.values(KIND), on = rules.filter(r => r && r.on && r.limit !== null).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)), checks = [];
+    for (const d of devs) if (!d.out) for (const r of on) if (r.model === d.model) checks.push({ id: `${d.key}|${r.key}`, dev: d, rule: r });
+    const ids = new Set(); checks.forEach(c => { ids.add(`${c.dev.key}_${c.rule.kind.point}`); if (c.rule.kind.run) ids.add(`${c.dev.key}_${RUN}`); });
+    if (checks.some(c => c.rule.kind.wave)) devs.filter(d => d.model === CHILLER).forEach(d => ids.add(`${d.key}_${RUN}`));
+    return { checks, ids: [...ids] };
+  }
+  const isRun = id => id.endsWith(`_${RUN}`);
+  const rangeOf = day => [day - BEFORE - STALE, day + DAY];
+
+  const round2 = (v, lim) => { const r = Math.round(v * 100) / 100; return v > lim && r <= lim ? Math.round((lim + 0.01) * 100) / 100 : r; };
+
+  /** 算一天。get(测点) 返回 [[秒, 值]…]；until 是最后一个整点，之后的不算。返回可以直接存起来的结果 */
+  function runDay(p, devs, day, get, until) {
+    const end = Math.min(day + DAY, until), hits = [], seen = {}, zero = {}, got = {}, runs = {}, last = {}, cache = new Map(), n = DAY / STEP;
+    const g = id => { if (!cache.has(id)) cache.set(id, grid(isRun(id) ? states(get(id)) : get(id), day, day + DAY)); return cache.get(id); };
+    for (const c of p.checks) {
+      const k = c.rule.kind, v = g(`${c.dev.key}_${k.point}`), run = k.run ? g(`${c.dev.key}_${RUN}`) : null;
+      const upto = Math.min(n, Math.round((end - day) / STEP)); let some = false, nz = false;
+      for (let i = 0; i < upto; i++) if (v[i] !== null) { some = true; if (v[i] !== 0) { nz = true; break; } }
+      if (some) seen[c.id] = 1; if (nz) zero[c.id] = 1;
+      if (run) for (let i = 0; i < upto; i++) if (run[i] !== null) { runs[c.id] = 1; break; }
+      const span = k.daily ? DAY : HOUR, per = span / STEP;
+      for (let e = day + span; e <= end; e += span) {
+        const b = Math.round((e - day) / STEP), w = [];
+        for (let i = b - per; i < b; i++) if (v[i] !== null && (!run || run[i] === 1)) w.push(v[i]);
+        const s = stat(k.calc, w, c.dev.rated);
+        if (s !== null) { got[c.id] = 1; if (s > c.rule.limit) hits.push([c.id, e, round2(s, c.rule.limit)]); }
+        if (e === until || (k.daily && e > until - DAY)) {
+          const rw = run && run.slice(b - per, b);
+          last[c.id] = s !== null ? round2(s, c.rule.limit) : rw && rw.some(x => x !== null) && !rw.includes(1) ? 'off' : null;
         }
-      ];
-
-      var tbody = document.getElementById('diagnosisTbody');
-      var emptyState = document.getElementById('emptyState');
-      var totalText = document.getElementById('totalText');
-      var objectTypeFilter = document.getElementById('objectTypeFilter');
-      var diagnosisTypeFilter = document.getElementById('diagnosisTypeFilter');
-      var historyModal = document.getElementById('historyModal');
-      var historyTbody = document.getElementById('historyTbody');
-      var historyTotal = document.getElementById('historyTotal');
-      var historyTitle = document.getElementById('historyTitle');
-      var toast = document.getElementById('toast');
-      var toastTimer = null;
-      var activeTab = 'all';
-
-      function statusClass(status) {
-        if (status === '异常') return 'abnormal';
-        if (status === '预警') return 'warning';
-        return 'normal';
       }
+    }
+    const sw = [];
+    const movers = new Set([...devs.filter(x => x.model === CHILLER).map(d => d.key), ...p.checks.filter(c => c.rule.kind.wave && c.rule.kind.run).map(c => c.dev.key)]);
+    for (const d of devs.filter(x => movers.has(x.key))) { const q = states(get(`${d.key}_${RUN}`)).filter(x => x[0] < day + DAY); for (let i = 1; i < q.length; i++) if (q[i][1] !== q[i - 1][1] && q[i][0] >= day - BEFORE) sw.push([q[i][0], d.key, q[i][1]]); }
+    const data = p.ids.some(id => get(id).some(x => x[0] > day && x[0] <= end));
+    let latest = 0; if (data) for (const id of p.ids) for (const x of get(id)) if (x[0] <= day + DAY && x[0] > latest) latest = x[0];
+    return { day, hits, seen, zero, got, runs, last, sw, data, latest };
+  }
 
-      function showToast(message) {
-        toast.textContent = message;
-        toast.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () {
-          toast.classList.remove('show');
-        }, 1800);
+  /** 汇总 14 天：行、格子、问题、没法检查的项 */
+  function build(p, devs, days, until) {
+    const by = new Map(p.checks.map(c => [c.id, c])), sw = new Map();
+    days.forEach(d => d && d.sw.forEach(x => sw.set(x.join(), x)));
+    const moves = [...sw.values()].sort((a, b) => a[0] - b[0]);
+    // 波动发生的那一小时里、或之前半小时内，有冷机启停或这台水泵自己启停
+    const chillers = new Set(devs.filter(d => d.model === CHILLER).map(d => d.key)), near = (e, c) => moves.filter(x => x[0] > e - HOUR - BEFORE && x[0] <= e && (chillers.has(x[1]) || x[1] === c.dev.key));
+    const cells = {}, all = [];
+    days.forEach((d, i) => d && d.hits.forEach(([id, e, v]) => {
+      const c = by.get(id); if (!c) return;
+      const h = { c, e, v, i, row: rowKey(c), wave: !!c.rule.kind.wave && near(e, c).length > 0 }; all.push(h);
+      const cell = cells[`${h.row}|${i}`] = cells[`${h.row}|${i}`] || []; let g = cell.find(x => x.c === c); if (!g) cell.push(g = { c, hits: [] }); g.hits.push(h);
+    }));
+    for (const k in cells) { for (const g of cells[k]) { g.wave = g.hits.every(h => h.wave); if (!g.wave) g.hits = g.hits.filter(h => !h.wave); g.top = g.hits.reduce((a, h) => h.v > a.v ? h : a); } cells[k].sort((a, b) => a.wave - b.wave); }
+    const ok = days.filter(Boolean), seen = id => ok.some(d => d.seen[id]), moved = id => ok.some(d => d.zero[id]), ran = id => ok.some(d => d.runs && d.runs[id]), got = id => ok.some(d => d.got && d.got[id]);
+    const lack = [];
+    for (const c of p.checks) {
+      const k = c.rule.kind; let why = '';
+      if (!seen(c.id)) why = `${k.pname}没有数据`; else if (k.run && !ran(c.id)) why = '运行状态没有数据'; else if (k.calc === 'load' && !(c.dev.rated > 0)) why = '没有填额定功率'; else if (!k.run && k.calc === 'abs' && !moved(c.id)) why = `${k.pname}一直是 0`;
+      if (why) lack.push({ c, why });
+    }
+    const rows = rowsOf(p, devs), rix = new Map(rows.flatMap(g => g.rows.map(r => r.key)).map((k, i) => [k, i])), cix = new Map(p.checks.map((c, i) => [c, i]));
+    const bad = all.filter(h => !h.wave).sort((a, b) => rix.get(a.row) - rix.get(b.row) || cix.get(a.c) - cix.get(b.c)), lastDay = days[days.length - 1] || {}, prev = days[days.length - 2] || {};
+    const isNow = h => h.c.rule.kind.daily ? h.e > until - DAY : h.e === until;
+    const now = bad.filter(isNow), nowWave = all.filter(h => h.wave && isNow(h));
+    const last = id => lastDay.last && id in lastDay.last ? lastDay.last[id] : prev.last && id in prev.last ? prev.last[id] : null;
+    return { rows, cells, bad, waves: all.filter(h => h.wave).length, lack, now, nowWave, got, last, near, problems: new Set(bad.map(h => h.c.rule.key)).size, where: rows.flatMap(g => g.rows.map(r => r.key)).filter(k => bad.some(h => h.row === k)) };
+  }
+  const rowKey = c => c.dev.model === 'dtdl:collection:WaterCoolSystem' ? `${c.dev.key}:${c.rule.kind.row}` : c.dev.key;
+  function rowsOf(p, devs) {
+    const out = [], used = new Set(p.checks.map(rowKey)), pipes = devs.filter(d => d.model === 'dtdl:collection:CoolTowerPipeline' && used.has(d.key));
+    for (const [title, model] of GROUPS) {
+      const rows = model !== 'pipe' ? devs.filter(d => d.model === model && used.has(d.key)).map(d => ({ key: d.key, name: d.name }))
+        : [...devs.filter(d => used.has(`${d.key}:chw`)).map(d => ({ key: `${d.key}:chw`, name: '冷冻水母管' })), ...pipes.map(d => ({ key: d.key, name: pipes.length > 1 ? d.name : '冷却水母管' })), ...devs.filter(d => used.has(`${d.key}:sys`)).map(d => ({ key: `${d.key}:sys`, name: '整个系统' }))];
+      if (rows.length) out.push({ title, rows: model === 'pipe' ? rows : rows.sort((a, b) => a.name.localeCompare(b.name, 'zh', { numeric: true })) });
+    }
+    return out;
+  }
+
+  function md5(s) {
+    const b = new TextEncoder().encode(s), n = b.length, w = ((n + 8 >> 6) + 1) * 16, x = new Uint32Array(w);
+    for (let i = 0; i < n; i++) x[i >> 2] |= b[i] << (i % 4 * 8);
+    x[n >> 2] |= 128 << (n % 4 * 8); x[w - 2] = n * 8 >>> 0;
+    const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0), R = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+    let h = [1732584193, 4023233417, 2562383102, 271733878];
+    for (let o = 0; o < w; o += 16) {
+      let [a, e, c, d] = h;
+      for (let i = 0; i < 64; i++) {
+        const k = i >> 4; let f, g;
+        if (k === 0) { f = e & c | ~e & d; g = i; } else if (k === 1) { f = d & e | ~d & c; g = (5 * i + 1) % 16; } else if (k === 2) { f = e ^ c ^ d; g = (3 * i + 5) % 16; } else { f = c ^ (e | ~d); g = 7 * i % 16; }
+        const t = (a + f + K[i] + x[o + g]) >>> 0, r = R[k * 4 + i % 4];
+        a = d; d = c; c = e; e = (e + ((t << r) | (t >>> (32 - r)))) >>> 0;
       }
+      h = [h[0] + a, h[1] + e, h[2] + c, h[3] + d].map(v => v >>> 0);
+    }
+    return h.map(v => [0, 8, 16, 24].map(k => (v >>> k & 255).toString(16).padStart(2, '0')).join('')).join('');
+  }
 
-      function renderRows() {
-        var objectType = objectTypeFilter.value;
-        var diagnosisType = diagnosisTypeFilter.value;
-        var html = '';
-        var visible = 0;
+  root.DiagCore = { STEP, HOUR, DAY, DAYS, BEFORE, RUN, POWER, FREQ, CHILLER, KIND, GROUPS, num, pad, fixed, shortName, pipeName, parseRule, lines, grid, states, stat, plan, rangeOf, runDay, build, rowKey, md5 };
+  if (typeof module !== 'undefined') module.exports = root.DiagCore;
+})(typeof window === 'undefined' ? globalThis : window);
+  </script>
+  <script>
+/* 冷站智能诊断：画面。只按传进来的数据出内容，不取数；原型 05-原型/AI原型html/冷站智能诊断.html 用的是同一份 */
+(function (root) {
+  const C = root.DiagCore, { pad, fixed, HOUR, DAY } = C;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const D = t => new Date(t * 1000), md = t => `${pad(D(t).getMonth() + 1)}-${pad(D(t).getDate())}`, hm = t => `${pad(D(t).getHours())}:${pad(D(t).getMinutes())}`;
+  const unit = u => u === '%' ? '%' : ` ${u}`, limStr = (k, l) => `${String(l)}${unit(k.unit)}`;
+  function val(k, v, lim) { let d = k.digits; if (lim !== undefined && v > lim) while (d < 2 && Number(fixed(v, d)) <= lim) d++; return `${fixed(v, d)}${unit(k.unit)}`; }
+  const span = h => h.c.rule.kind.daily ? '全天' : `${hm(h.e - HOUR)}～${hm(h.e)}`;
+  const some = (a, n) => a.length > n ? `${a.slice(0, n).join('、')} 等 ${a.length} 处` : a.join('、');
 
-        ROWS.forEach(function (row, index) {
-          var matchTab = activeTab === 'all' || row.pending;
-          var matchObject = !objectType || row.objectType === objectType;
-          var matchType = !diagnosisType || row.diagnosisType === diagnosisType;
-          var show = matchTab && matchObject && matchType;
-          if (show) visible += 1;
+  /* V：rules 规则；m 汇总结果；days 14 个 0 点；wait 还没取到的天；miss 失败的天；until 最近一轮；latest 最后一条数据的时间；state 页面状态；sel 当前选中 */
+  const nameOf = (V, key) => { if (V.m) for (const g of V.m.rows) for (const r of g.rows) if (r.key === key) return r.name; return (V.names && V.names[key]) || ''; };
+  const opened = V => V.rules.filter(r => r.on).length;
 
-          html +=
-            '<tr class="' + (show ? '' : 'is-hidden') + '" data-index="' + index + '">' +
-              '<td>' + row.name + '</td>' +
-              '<td>' + row.objectType + '</td>' +
-              '<td>' + row.diagnosisType + '</td>' +
-              '<td>' + row.indicator + '</td>' +
-              '<td>' + row.value + '</td>' +
-              '<td><span class="status-tag ' + statusClass(row.status) + '">' + row.status + '</span></td>' +
-              '<td>' + row.time + '</td>' +
-              '<td><div class="cell-clamp" title="' + row.impact.replace(/"/g, '&quot;') + '">' + row.impact + '</div></td>' +
-              '<td><div class="cell-clamp" title="' + row.suggestion.replace(/"/g, '&quot;') + '">' + row.suggestion + '</div></td>' +
-              '<td><button type="button" class="action-link" data-action="history">历史</button></td>' +
-            '</tr>';
-        });
+  function bar(V) {
+    const o = V.systems.map(s => `<option value="${esc(s.id)}"${s.id === V.sys ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
+    const sel = V.systems.length ? `<select data-sys aria-label="冷水系统">${o}</select>` : '';
+    let h = '', end = '';
+    const now = (cls, t, role = 'status') => `<div class="now ${cls}" role="${role}"><i></i>${t}</div>`;
+    const link = `<button type="button" class="link" data-go="rules">诊断规则</button>`;
+    if (V.state === 'load') h = now('wait', '正在读取诊断结果');
+    else if (V.state === 'err') h = now('bad', V.login ? '登录已失效' : '诊断结果读取失败', 'alert');
+    else if (V.state === 'off') h = now('bad', '诊断没有开启');
+    else if (V.state === 'none') h = now('wait', '没有可检查的设备');
+    else if (V.state === 'nomatch') h = now('wait', '没有适用的诊断规则');
+    else if (V.state === 'nosys') h = now('wait', '没有冷水系统');
+    else {
+      const m = V.m, left = V.wait.size, miss = V.miss || new Set(), last = V.days.length - 1, need = V.until > V.days[last] ? last : last - 1, stale = V.latest && V.until - V.latest > HOUR;
+      const abn = () => now('bad', `${esc(some([...new Set(m.now.map(x => nameOf(V, x.row)))], 2))} 正在异常`);
+      if ((V.fail || 0) >= 2 && !miss.has(need)) h = now('bad', `结果停在 ${md(V.until)} ${hm(V.until)}，正在重试`);
+      else if (miss.has(need)) h = now('bad', '最近一轮没有读到，正在重试');
+      else if (left) h = m.now.length ? abn() : now('wait', '正在读取');
+      else if (!V.latest) h = now('bad', '近 14 天没有数据');
+      else if (stale) h = now('bad', `数据停在 ${md(V.latest)} ${hm(V.latest)}`);
+      else if (m.now.length) h = abn();
+      else if (m.lack.length * 2 > V.checks.length) h = now('wait', `${V.checks.length} 项检查里有 ${m.lack.length} 项缺数据，能查的没有异常`);
+      else h = now('', '现在没有异常');
+      if (left) h += `<div class="sum">正在读取近 14 天，还差 ${left} 天</div>`;
+      else if (V.latest) h += m.problems ? `<div class="sum">近 14 天出现过 <b>${m.problems} 个问题</b>，涉及 <b>${esc(some(m.where.map(k => nameOf(V, k)), 4))}</b></div>` : '<div class="sum">近 14 天没有出现过问题</div>';
+      if (!left && miss.size) { const ms = [...miss].sort((a, b) => a - b); h += `<div class="sum">${ms.length > 2 ? `${ms.length} 天没有读到` : `${ms.map(i => md(V.days[i])).join('、')} 没有读到`}</div>`; }
+      const n = opened(V);
+      end = `<span>最近一轮 ${md(V.until)} ${hm(V.until)}<span class="wide">，每小时一轮</span></span>${n < V.rules.length ? `<span>规则开了 ${n} 条，共 ${V.rules.length} 条</span>` : ''}${link}`;
+    }
+    return `<section class="card bar">${sel}${h}<div class="end">${end}</div></section>`;
+  }
 
-        tbody.innerHTML = html;
-        emptyState.style.display = visible ? 'none' : 'block';
-        totalText.textContent = '共 ' + visible + ' 条';
-      }
+  function grid(V) {
+    const m = V.m, sel = V.sel || {}, today = V.days.length - 1, lack = new Set(m.lack.map(x => x.c.id)); let nil = false, nw = false;
+    const isNow = (k, i) => m.now.some(h => h.row === k && h.i === i);
+    const body = m.rows.map(g => `<tr class="g"><th colspan="${V.days.length + 1}">${g.title}</th></tr>` + g.rows.map(r => {
+      const own = V.checks.filter(c => C.rowKey(c) === r.key);
+      return `<tr><th scope="row"><button type="button" data-dev="${esc(r.key)}" title="${esc(r.name)}"${sel.t === 'dev' && sel.row === r.key ? ' class="on"' : ''}>${esc(r.name)}</button></th>` + V.days.map((d, i) => {
+        if (V.wait.has(i)) return '<td class="wait"></td>';
+        const cell = m.cells[`${r.key}|${i}`];
+        if (!cell) { const rd = V.res[i], has = rd && own.some(c => rd.got && rd.got[c.id] && !lack.has(c.id)); if (!has) nil = true; return has ? '<td></td>' : '<td class="nil"></td>'; }
+        const bad = cell.filter(x => !x.wave), show = bad.length ? bad : cell, kinds = [...new Set(show.map(x => x.c.rule.kind.type))];
+        const now = isNow(r.key, i); if (now) nw = true;
+        const cls = [bad.length ? (now ? 'nw' : '') : 'sw', sel.t === 'cell' && sel.row === r.key && sel.i === i ? 'on' : ''].join(' ').trim();
+        return `<td><button type="button" data-cell="${esc(r.key)}|${i}"${cls ? ` class="${cls}"` : ''} aria-label="${esc(`${r.name} ${md(d)} ${kinds.join('、')}${bad.length ? '' : '，启停引起'}`)}">${!bad.length ? '波动' : kinds.length > 1 ? `${kinds.length} 项` : show[0].c.rule.kind.short}</button></td>`;
+      }).join('') + '</tr>';
+    }).join('')).join('');
+    const key = [nw && ['k0', '正在异常'], ['k1', '有问题'], ['k2', '启停时波动'], ['', '正常'], nil && ['k3', '没有结果']].filter(Boolean).map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join('');
+    return `<section class="card grid"><div class="gh"><h2>近 14 天</h2><div class="key">${key}</div></div><table class="cal"><thead><tr><th></th>${V.days.map((d, i) => `<th${i === today ? ' class="td"' : ''}>${md(d)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`
+      + (m.lack.length && !V.wait.size ? `<button type="button" class="more${sel.t === 'lack' ? ' on' : ''}" data-lack><b>${m.lack.length} 项</b>缺数据，没法检查</button>` : '') + '</section>';
+  }
 
-      function buildHistory(row) {
-        var base = parseFloat(row.value) || 0;
-        var items = [];
-        for (var i = 0; i < 12; i++) {
-          var hour = 17 - i;
-          var day = hour >= 0 ? '2026-05-26' : '2026-05-25';
-          var h = hour >= 0 ? hour : hour + 24;
-          var val = (base + (i % 3 === 0 ? 0.4 : 0)).toFixed(2);
-          var status = row.pending && i === 0 ? row.status : '正常';
-          items.push({
-            indicator: row.indicator,
-            value: val,
-            status: status,
-            time: day + ' ' + String(h).padStart(2, '0') + ':00:00'
-          });
-        }
-        return items;
-      }
+  function moves(V, g) {
+    const seen = new Map(), by = new Map();
+    g.hits.forEach(h => V.m.near(h.e, h.c).forEach(x => seen.set(x.join(), x)));
+    [...seen.values()].sort((a, b) => a[0] - b[0]).forEach(x => { if (!by.has(x[1])) by.set(x[1], []); by.get(x[1]).push(x[2]); });
+    return [...by].map(([k, a]) => [nameOf(V, k) || k, a.length > 1 ? `启停 ${a.length} 次` : a[0] === 1 ? '开机' : '停机']).sort((a, b) => a[0].localeCompare(b[0], 'zh', { numeric: true })).map(x => x.join(' ')).join('、');
+  }
+  function cellOf(V) {
+    const s = V.sel; if (!s || s.t !== 'cell' || !V.m) return null;
+    const c = V.m.cells[`${s.row}|${s.i}`]; if (!c) return null;
+    const lastE = x => Math.max(...x.hits.map(h => h.e));
+    const g = (s.id && c.find(x => x.c.id === s.id)) || c.find(x => V.m.now.some(b => b.c === x.c && b.i === s.i)) || c.filter(x => !x.wave).reduce((a, x) => !a || lastE(x) > lastE(a) ? x : a, null) || c[0];
+    return { list: c, g };
+  }
+  const shown = V => { const x = cellOf(V); return x ? x.g.c.id : ''; };
+  function panel(V) {
+    const s = V.sel || {}, m = V.m, list = (a, t) => `<${t}>${a.map(x => `<li>${esc(x)}</li>`).join('')}</${t}>`;
+    if (s.t === 'lack') {
+      const by = new Map(); m.lack.forEach(x => { const k = `${x.c.rule.kind.type}|${x.why}`; if (!by.has(k)) by.set(k, []); by.get(k).push(nameOf(V, C.rowKey(x.c))); });
+      return `<section class="card right"><div class="rt"><h2>缺数据，没法检查</h2></div><table class="list"><thead><tr><th>检查项</th><th>对象</th><th>原因</th></tr></thead><tbody>${[...by].map(([k, v]) => `<tr><td>${esc(k.split('|')[0])}</td><td>${esc(v.join('、'))}</td><td>${esc(k.split('|')[1])}</td></tr>`).join('')}</tbody></table></section>`;
+    }
+    if (s.t === 'dev') {
+      const own = V.checks.filter(c => C.rowKey(c) === s.row), why = new Map(m.lack.map(x => [x.c.id, x.why]));
+      return `<section class="card right"><div class="rt"><h2>${esc(nameOf(V, s.row))}</h2></div><table class="list"><thead><tr><th>检查项</th><th class="r">最近一轮</th><th class="r">上限</th><th>近 14 天</th></tr></thead><tbody>${own.map(c => {
+        const k = c.rule.kind, v = m.last(c.id), w = why.get(c.id) || '', noMain = w === `${k.pname}没有数据`, over = m.now.some(h => h.c === c), wave = m.nowWave && m.nowWave.some(h => h.c === c), n = new Set(m.bad.filter(h => h.c === c).map(h => h.i)).size;
+        const cur = w ? `<span class="q">${noMain ? '没有数据' : '没法检查'}</span>` : typeof v === 'number' ? `${val(k, v, c.rule.limit)}${wave ? '<span class="q"> 启停时波动</span>' : ''}` : `<span class="q">${v === 'off' ? '停机' : '没有数据'}</span>`;
+        const sum = w ? `<span class="q">${noMain ? '没法检查' : esc(w)}</span>` : n ? `${n} 天有问题` : m.got(c.id) ? '没有问题' : `<span class="q">${k.run ? '一直没开机' : '还没有结果'}</span>`;
+        return `<tr><td>${k.item}</td><td class="r num${!w && over ? ' w' : ''}">${cur}</td><td class="r num">${limStr(k, c.rule.limit)}</td><td>${sum}</td></tr>`;
+      }).join('')}</tbody></table></section>`;
+    }
+    const x = cellOf(V); if (!x) return '<section class="card right"><p class="say" style="margin:0">近 14 天没有出现过问题。</p></section>';
+    const { g, list: all } = x, k = g.c.rule.kind, h = g.top, days = new Set(m.bad.filter(b => b.c === g.c).map(b => b.i)), nowBad = m.now.some(b => b.c === g.c), lv = m.last(g.c.id);
+    const gone = V.days.length - 1 - Math.max(...days, -1), what = k.calc === 'changes' ? `启停 ${val(k, h.v, g.c.rule.limit)}` : `${k.item} ${val(k, h.v, g.c.rule.limit)}`, lim = `上限 ${limStr(k, g.c.rule.limit)}`;
+    const when = md(V.days[h.i]), head = k.daily ? `${when} 全天平均 ${val(k, h.v, g.c.rule.limit)}，${lim}。` : g.hits.length > 1 ? `${when} 有 ${g.hits.length} 个小时超限，最高在 ${span(h)}，${what}，${lim}。` : `${when} ${span(h)} ${what}，${lim}。`;
+    const tag = g.wave ? '' : nowBad ? '<span class="tag bad">正在异常</span>' : lv === 'off' ? '<span class="tag off">已停机</span>' : lv === null ? '<span class="tag off">最近一轮没有数据</span>' : `<span class="tag">已恢复${gone > 0 ? `，${gone} 天没再出现` : ''}</span>`;
+    return `<section class="card right"><div class="rt"><h2>${esc(nameOf(V, V.sel.row))} ${k.type}</h2>${tag}</div>`
+      + (all.length > 1 ? `<div class="tabs">${all.map(y => `<button type="button" data-id="${esc(y.c.id)}"${y === g ? ' class="on"' : ''}>${y.c.rule.kind.type}${y.wave ? '（启停时）' : ''}</button>`).join('')}</div>` : '')
+      + `<p class="say">${head}${g.wave ? `这段时间 ${esc(moves(V, g))}，波动是启停带来的，不用处理。` : days.size === V.days.length ? '近 14 天每天都有。' : days.size > 1 ? `近 14 天有 ${days.size} 天出现。` : ''}</p>`
+      + `<div class="sec"><h3>${k.pname}${k.punit ? `（${k.punit}）` : ''}</h3><div class="chart${k.calc === 'changes' ? ' low' : ''}" id="diagChart"><div class="hint">正在读取</div></div></div>`
+      + (g.wave ? '' : (g.c.rule.fix.length ? `<div class="sec"><h3>怎么处理</h3>${list(g.c.rule.fix, 'ol')}</div>` : '') + (g.c.rule.bad.length ? `<div class="sec"><h3>不处理会怎样</h3>${list(g.c.rule.bad, 'ul')}</div>` : '')) + '</section>';
+  }
 
-      function openHistory(index) {
-        var row = ROWS[index];
-        if (!row) return;
-        historyTitle.textContent = '历史诊断 · ' + row.name + ' · ' + row.diagnosisType;
-        var items = buildHistory(row);
-        historyTbody.innerHTML = items.map(function (item) {
-          return '<tr>' +
-            '<td>' + item.indicator + '</td>' +
-            '<td>' + item.value + '</td>' +
-            '<td><span class="status-tag ' + statusClass(item.status) + '">' + item.status + '</span></td>' +
-            '<td>' + item.time + '</td>' +
-          '</tr>';
-        }).join('');
-        historyTotal.textContent = '共 ' + items.length + ' 条';
-        historyModal.classList.add('show');
-        historyModal.setAttribute('aria-hidden', 'false');
-      }
+  /** 曲线要取哪个测点、哪段时间 */
+  function chartOf(V) {
+    const x = cellOf(V); if (!x) return null;
+    const { g } = x, k = g.c.rule.kind, w = k.daily ? DAY : HOUR, es = g.hits.map(h => h.e);
+    const from = Math.min(...es) - w - (k.daily ? 0 : HOUR), to = Math.min(V.until, Math.max(...es) + (k.daily ? 0 : HOUR));
+    return { id: `${g.c.dev.key}_${k.point}`, from, to, kind: k, bands: g.hits.map(h => [h.e - w, h.e, k.calc === 'changes' ? `启停 ${val(k, h.v, g.c.rule.limit)}` : val(k, h.v, g.c.rule.limit)]), ref: k.calc === 'load' ? [g.c.dev.rated, `额定 ${fixed(g.c.dev.rated, g.c.dev.rated % 1 ? 1 : 0)} kW`] : k.calc === 'avg' || k.calc === 'abs' ? [g.c.rule.limit, `上限 ${g.c.rule.limit}${k.punit === '%' ? '%' : ` ${k.punit}`}`] : null };
+  }
+  const nice = (a, n) => { const r = (a || 1) / n, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+  function chart(box, spec, pts) {
+    const k = spec.kind, step = k.calc === 'changes'; if (step) pts = C.states(pts);
+    pts = pts.filter(p => p[0] >= spec.from - 600 && p[0] <= spec.to);
+    if (k.calc === 'abs') pts = pts.map(p => [p[0], Math.abs(p[1])]);
+    if (!pts.length) { box.innerHTML = '<div class="hint">这段时间没有数据</div>'; return; }
+    const v = pts.map(p => p[1]), hi0 = Math.max(...v, spec.ref ? spec.ref[0] : -Infinity), lo0 = Math.min(...v, spec.ref ? spec.ref[0] : Infinity), zero = k.punit !== '℃' || k.calc === 'avg';
+    let lo, hi, tk; if (step) { lo = 0; hi = 1; tk = [0, 1]; } else { const s = nice((hi0 - (zero ? Math.min(0, lo0) : lo0)) || 1, 3); lo = zero ? Math.min(0, Math.floor(lo0 / s) * s) : Math.floor(lo0 / s) * s; hi = Math.ceil(hi0 / s) * s; if (hi === lo) hi = lo + s; tk = []; for (let y = lo; y <= hi + s / 2; y += s) tk.push(Math.round(y * 1000) / 1000); }
+    const W = box.clientWidth, H = box.clientHeight, L = step ? 36 : 40, R = 12, T = spec.ref ? 30 : 24, B = 24, X = t => L + (W - L - R) * (t - spec.from) / (spec.to - spec.from), Y = y => H - B - (H - T - B) * (y - lo) / (hi - lo);
+    const span = spec.to - spec.from, ts = [1800, 3600, 7200, 14400, 21600].find(x => span / x <= 6.5) || 21600;
+    let s = '', used = -99;
+    for (const [a, b, t] of spec.bands) { s += `<rect x="${X(a)}" y="${T}" width="${X(b) - X(a)}" height="${H - T - B}" fill="#FEF1F1"/>`; const c = (X(a) + X(b)) / 2; if (c - used > 64) { s += `<text x="${c}" y="14" text-anchor="middle" style="fill:#B42323;font-weight:600">${t}</text>`; used = c; } }
+    for (const y of tk) s += `<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="#E5EAF0"/><text x="${L - 8}" y="${Y(y) + 4}" text-anchor="end">${step ? ['停机', '运行'][y] : y}</text>`;
+    for (let t = Math.ceil(spec.from / ts) * ts; t <= spec.to; t += ts) s += `<text x="${Math.min(X(t), W - 16)}" y="${H - 6}" text-anchor="middle">${hm(t)}</text>`;
+    let d = '', pre = null;
+    for (const [t, y] of pts) { const x = X(Math.max(t, spec.from)); d += pre === null || t - pre[0] > 900 ? `M${x} ${Y(y)}` : step ? `H${x}V${Y(y)}` : `L${x} ${Y(y)}`; pre = [t, y]; }
+    if (step && pre && spec.to - pre[0] <= 900) d += `H${X(spec.to)}`;
+    s += `<path d="${d}" fill="none" stroke="#2F6BD8" stroke-width="2" stroke-linejoin="round"/>`;
+    if (spec.ref) s += `<line x1="${L}" x2="${W - R}" y1="${Y(spec.ref[0])}" y2="${Y(spec.ref[0])}" stroke="#B42323" stroke-dasharray="5 4"/><text x="${L + 6}" y="${Y(spec.ref[0]) - 6}" style="fill:#001833;paint-order:stroke;stroke:#fff;stroke-width:3px">${spec.ref[1]}</text>`;
+    s += `<g style="display:none"><line y1="${T}" y2="${H - B}" stroke="#5C6B7C"/><circle r="4.5" fill="#2F6BD8" stroke="#fff" stroke-width="2"/></g>`;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${k.pname}曲线" fill="#5C6B7C">${s}</svg><div class="tip num"></div>`;
+    const tip = box.querySelector('.tip'), g = box.querySelector('g');
+    box.onmousemove = e => {
+      const t = spec.from + (e.clientX - box.getBoundingClientRect().left - L) / (W - L - R) * span; let q = pts[0];
+      if (step) { for (const p of pts) if (p[0] <= t) q = p; } else for (const p of pts) if (Math.abs(p[0] - t) < Math.abs(q[0] - t)) q = p;
+      const px = X(step ? Math.max(spec.from, Math.min(spec.to, t)) : Math.max(q[0], spec.from)); g.style.display = '';
+      const l = g.firstChild, c = g.lastChild; l.setAttribute('x1', px); l.setAttribute('x2', px); c.setAttribute('cx', px); c.setAttribute('cy', Y(q[1]));
+      tip.style.display = 'block'; tip.innerHTML = `<b>${step ? (q[1] === 1 ? '运行' : '停机') : `${Math.round(q[1] * 100) / 100} ${k.punit}`}</b>${hm(step ? Math.max(spec.from, Math.min(spec.to, t)) : q[0])}`;
+      tip.style.left = `${Math.max(0, Math.min(W - tip.offsetWidth - 2, px + 10))}px`; tip.style.top = `${Math.max(T + 2, Y(q[1]) - 40)}px`;
+    };
+    box.onmouseleave = () => { g.style.display = tip.style.display = 'none'; };
+  }
 
-      function closeHistory() {
-        historyModal.classList.remove('show');
-        historyModal.setAttribute('aria-hidden', 'true');
-      }
-
-      function initCharts() {
-        if (typeof echarts === 'undefined') return;
-
-        var pendingChart = echarts.init(document.getElementById('pendingChart'));
-        pendingChart.setOption({
-          color: ['#DC2626', '#16A34A', '#D97706'],
-          tooltip: { trigger: 'item' },
-          legend: { bottom: 0, textStyle: { color: '#475569', fontSize: 12 } },
-          series: [{
-            type: 'pie',
-            radius: ['42%', '68%'],
-            center: ['50%', '46%'],
-            label: { formatter: '{b}\n{c}', fontSize: 12, color: '#0F172A' },
-            data: [
-              { name: '异常', value: 3 },
-              { name: '正常', value: 9 },
-              { name: '预警', value: 0 }
-            ]
-          }]
-        });
-
-        var top5Chart = echarts.init(document.getElementById('top5Chart'));
-        top5Chart.setOption({
-          color: ['#1E40AF'],
-          grid: { left: 110, right: 24, top: 24, bottom: 28 },
-          tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-          xAxis: {
-            type: 'value',
-            minInterval: 1,
-            axisLabel: { color: '#94A3B8', fontSize: 11 },
-            splitLine: { lineStyle: { color: '#EAF0F6' } }
-          },
-          yAxis: {
-            type: 'category',
-            data: ['冷冻侧流量异常震荡', '频率异常震荡', '压缩机过载', '电机过载', '频繁启停'].reverse(),
-            axisLabel: { color: '#475569', fontSize: 11 },
-            axisTick: { show: false },
-            axisLine: { show: false }
-          },
-          series: [{
-            type: 'bar',
-            barWidth: 14,
-            data: [2, 1, 2, 2, 5].reverse(),
-            itemStyle: { borderRadius: [0, 6, 6, 0] }
-          }]
-        });
-
-        window.addEventListener('resize', function () {
-          pendingChart.resize();
-          top5Chart.resize();
-        });
-      }
-
-      document.querySelectorAll('.tab-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          document.querySelectorAll('.tab-btn').forEach(function (el) { el.classList.remove('active'); });
-          btn.classList.add('active');
-          activeTab = btn.getAttribute('data-tab');
-          renderRows();
-        });
-      });
-
-      objectTypeFilter.addEventListener('change', renderRows);
-      diagnosisTypeFilter.addEventListener('change', renderRows);
-
-      tbody.addEventListener('click', function (event) {
-        var btn = event.target.closest('[data-action="history"]');
-        if (!btn) return;
-        var tr = btn.closest('tr');
-        openHistory(Number(tr.getAttribute('data-index')));
-      });
-
-      document.getElementById('historyClose').addEventListener('click', closeHistory);
-      historyModal.addEventListener('click', function (event) {
-        if (event.target === historyModal) closeHistory();
-      });
-
-      document.getElementById('histStart').addEventListener('change', function () {
-        showToast('已按时间范围筛选历史记录（原型示意）');
-      });
-      document.getElementById('histEnd').addEventListener('change', function () {
-        showToast('已按时间范围筛选历史记录（原型示意）');
-      });
-
-      renderRows();
-      initCharts();
-    })();
+  const sk = (w, h) => `<i class="sk" style="width:${w};height:${h}px"></i>`;
+  const loading = () => `<div class="cols" aria-busy="true"><section class="card grid">${sk('22%', 20)}${sk('100%', 420)}</section><section class="card right">${sk('46%', 24)}${sk('80%', 16)}<div class="sec">${sk('100%', 188)}</div></section></div>`;
+  const empty = (h, p, b) => `<section class="card empty"><h2>${h}</h2><p>${p}</p>${b || ''}</section>`;
+  function page(V) {
+    let b;
+    if (V.state === 'load') b = loading();
+    else if (V.state === 'err') b = V.login ? empty('登录已失效', '重新登录平台后再打开这一页。', '<a class="btn" href="/" target="_top">去登录</a>') : empty('现在有没有异常还不知道', '没有读到诊断结果，请重新读取。', '<button type="button" class="btn" data-retry>重新读取</button>');
+    else if (V.state === 'off') b = empty(`${V.rules.length} 条诊断规则都关着`, `${V.ran ? `最近一轮诊断是 ${md(V.ran)} ${hm(V.ran)}。` : ''}开启后，近 14 天的问题会显示在这里。`, '<button type="button" class="btn" data-go="rules">去开启规则</button>');
+    else if (V.state === 'none') b = empty('这个冷水系统没有可检查的设备', '先在冷站配置里关联冷机、水泵和冷却塔。', '<button type="button" class="btn" data-go="config">去冷站配置</button>');
+    else if (V.state === 'nomatch') b = empty('开启的规则不适用于这个冷水系统', '这里的设备没有对应的诊断规则。', '<button type="button" class="btn" data-go="rules">去看诊断规则</button>');
+    else if (V.state === 'nosys') b = empty('平台上还没有冷水系统', '先在冷站配置里新建冷水系统。', '<button type="button" class="btn" data-go="config">去冷站配置</button>');
+    else b = `<div class="cols">${grid(V)}${V.sel || !V.wait.size ? panel(V) : `<section class="card right">${sk('46%', 24)}${sk('80%', 16)}<div class="sec">${sk('100%', 188)}</div></section>`}</div>`;
+    return bar(V) + b;
+  }
+  /** 打开时先看哪个：正在异常的，其次最近一次有问题的，都没有就看第一台设备的检查结果 */
+  function first(V) {
+    const h = V.m.now[0] || V.m.bad.reduce((a, x) => !a || x.e > a.e ? x : a, null);
+    if (h) return { t: 'cell', row: h.row, i: h.i, id: h.c.id };
+    return V.m.rows.length ? { t: 'dev', row: V.m.rows[0].rows[0].key } : null;
+  }
+  root.DiagView = { page, chart, chartOf, shown, first, esc };
+})(typeof window === 'undefined' ? globalThis : window);
+  </script>
+  <script>
+/* 原型的数据和交互：数据是 20.149 的真实记录，画面和演示环境用同一份代码 */
+(() => {
+  const C = DiagCore, W = DiagView, { HOUR, DAY, DAYS } = C, D0 = new Date(2026, 11, 2) / 1000, UNTIL = D0 + (DAYS - 1) * DAY + 23 * HOUR;
+  const box = document.getElementById('app'), notes = [...document.querySelectorAll('#annoStore > .anno')];
+  const V = { systems: DATA.systems.map(s => ({ id: s.id, title: s.title })), sys: '', rules: DATA.rules.map(C.parseRule), state: 'ok', m: null, days: Array.from({ length: DAYS }, (_, i) => D0 + i * DAY), res: [], wait: new Set(), miss: new Set(), fail: 0, names: {}, checks: [], until: UNTIL, latest: UNTIL, sel: null, ran: new Date(2026, 4, 26, 17) / 1000 };
+  let hist = {}, timer = 0;
+  function load() {
+    const s = DATA.systems.find(x => x.id === V.sys); V.sel = null; V.login = false; V.fail = 0; V.miss = new Set();
+    if (!s.devs) { V.names = {}; V.state = 'none'; return render(); }
+    const devs = s.devs.map(([key, name, model, rated]) => ({ key, name, model, rated })), p = C.plan(V.rules, devs), id = i => p.checks[i].id, lack = new Map(s.lack.map(([i, w]) => [i, w]));
+    V.names = Object.fromEntries(devs.map(d => [d.key, d.name]));
+    const hits = s.hits.filter(h => D0 + h[1] * HOUR <= UNTIL), moved = new Set(s.sw.map(x => x[1])), hitSet = new Set(hits.map(h => h[0]));
+    const set = f => Object.fromEntries(p.checks.map((c, i) => [c, i]).filter(([c, i]) => f(lack.get(i) || '', c, i)).map(([c]) => [c.id, 1]));
+    const seen = set(w => !w.endsWith('没有数据')), zero = set(w => !w), runs = set((w, c) => c.rule.kind.run && !w.endsWith('没有数据'));
+    const gotOf = d => set((w, c, i) => !w.endsWith('没有数据') && (!c.rule.kind.daily || d < DAYS - 1) && (s.last[i] !== 'off' || moved.has(c.dev.key) || hitSet.has(i)));
+    V.checks = p.checks;
+    V.res = V.days.map((day, d) => ({
+      day, seen, zero, got: gotOf(d), runs, data: true, latest: UNTIL,
+      sw: s.sw.map(([m, k, v]) => [D0 + m * 60, k, v]),
+      hits: hits.filter(h => Math.ceil(h[1] / 24) - 1 === d).map(h => [id(h[0]), D0 + h[1] * HOUR, h[2]]),
+      last: d === DAYS - 1 ? Object.fromEntries(s.last.map((v, i) => [id(i), v])) : {},
+    }));
+    V.m = C.build(p, devs, V.res, UNTIL); V.state = 'ok'; V.sel = W.first(V); hist = s.hist; render();
+  }
+  // 状态只记了变化的时刻，补成每 5 分钟一个点
+  function points(spec) {
+    const raw = hist[spec.id]; if (!raw) return []; if (raw.length === 1) return Array.from({ length: Math.floor((spec.to - spec.from) / 300) + 1 }, (_, i) => [spec.from + i * 300, raw[0][1]]);
+    const p = raw.map(([m, v]) => [D0 + m * 60, v]).filter(x => x[0] >= spec.from - 600 && x[0] <= spec.to); if (spec.kind.calc !== 'changes') return p;
+    const o = []; p.forEach(([t, v], i) => { for (let x = t; x < (p[i + 1] ? p[i + 1][0] : spec.to + 1); x += 300) o.push([x, v]); }); return o;
+  }
+  function render() {
+    notes.forEach(n => n.remove()); box.innerHTML = W.page(V);
+    const at = { top: box, bar: box, grid: box.querySelector('.grid'), right: box.querySelector('.right') };
+    for (const n of notes.slice().reverse()) { const t = at[n.dataset.at] || box; if (n.dataset.at === 'state') box.insertBefore(n, box.children[1]); else t.prepend(n); }
+    const el = document.getElementById('diagChart'); if (V.state === 'ok' && el) { const spec = W.chartOf(V); W.chart(el, spec, points(spec)); }
+  }
+  const loading = () => { clearTimeout(timer); V.fail = 0; V.state = 'load'; render(); timer = setTimeout(load, 600); };
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.demo) {
+      clearTimeout(timer); V.fail = 0;
+      if (d.demo === 'ok') return load();
+      if (d.demo === 'fail') { if (!DATA.systems.find(x => x.id === V.sys).devs) V.sys = V.systems[0].id; load(); V.fail = 2; return render(); }
+      V.login = d.demo === 'login'; V.state = d.demo === 'login' ? 'err' : d.demo; return render();
+    }
+    if (d.go) { location.href = d.go === 'rules' ? '冷站诊断规则.html' : '冷站配置-列表.html'; return; }
+    if ('retry' in d) return loading();
+    if (d.cell) { const [row, i] = d.cell.split('|'); V.sel = { t: 'cell', row, i: Number(i), id: '' }; V.sel.id = W.shown(V); } else if (d.dev) V.sel = { t: 'dev', row: d.dev }; else if ('lack' in d) V.sel = { t: 'lack' }; else if (d.id) V.sel = { ...V.sel, id: d.id }; else return;
+    render();
+  });
+  box.addEventListener('change', e => { if ('sys' in e.target.dataset) { V.sys = e.target.value; loading(); } });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (V.state === 'ok') render(); }, 120); });
+  V.sys = V.systems[0].id; load(); window.Diag = { V };
+})();
   </script>
   <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="冷站智能诊断"></script>
+  <button type="button" class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter(); dispatchEvent(new Event('resize'));">批注</button>
+  <script>
+    function initAnnoVersionFilter() {
+      var tags = document.getElementById('annoFilterTags');
+      if (!document.body.classList.contains('annotation-mode')) return;
+      var versions = [];
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) { var v = a.getAttribute('data-version'); if (versions.indexOf(v) === -1) versions.push(v); });
+      versions.sort().reverse(); tags.innerHTML = '';
+      ['all'].concat(versions).forEach(function (v, i) {
+        var btn = document.createElement('span'); btn.className = 'anno-filter-tag' + (i ? '' : ' active'); btn.textContent = i ? v : '全部';
+        btn.onclick = function () {
+          tags.querySelectorAll('.anno-filter-tag').forEach(function (t) { t.classList.toggle('active', t === btn); });
+          document.querySelectorAll('.anno[data-version]').forEach(function (a) { a.style.display = v === 'all' || a.getAttribute('data-version') === v ? '' : 'none'; });
+        };
+        tags.appendChild(btn);
+      });
+    }
+  </script>
 </body>
 </html>

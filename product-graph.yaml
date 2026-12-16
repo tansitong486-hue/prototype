@@ -119,49 +119,51 @@ pages:
     nav_label: 冷站仿真对比
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v3.0
+    version: v3.1
     role: entry
+    notes: v3.1 起设定和结果合成一页，分「对比方案」「找省电点」两种用法；由 桌面工程 cold-station-web 的 pages/sim/prototype/build.py 生成，和 20.149 演示页共用界面代码
   - id: page.cold_sim_result
     file: 节能仿真对比-对比.html
     nav_label: null
     nav_group: 冷站能效优化
     domain: cold_station_opt
     version: v2.8
-    role: subflow
+    role: legacy
+    notes: v3.1 起并入冷站仿真对比，只保留旧链接，打开自动跳转
   - id: page.cold_flex_opt
     file: 冷站柔性调优.html
     nav_label: 冷站柔性寻优
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v3.0
+    version: v3.1
     role: entry
   - id: page.cold_global_opt
     file: 冷站全局寻优.html
     nav_label: 冷站全局寻优
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v3.0
+    version: v3.1
     role: entry
   - id: page.cold_long_cycle_opt
     file: 冷站长周期寻优.html
     nav_label: 冷站长周期寻优
     nav_group: 冷站能效优化
     domain: cold_station_opt
-    version: v3.0
+    version: v3.1
     role: entry
   - id: page.multi_condition_list
     file: 多工况探索-列表.html
     nav_label: 多工况探索
     nav_group: 冷站能效优化
     domain: multi_condition
-    version: v2.4
+    version: v3.1
     role: entry
   - id: page.multi_condition_strategy
     file: 多工况探索-策略制定.html
     nav_label: null
     nav_group: 冷站能效优化
     domain: multi_condition
-    version: v2.4
+    version: v3.1
     role: subflow
   - id: page.multi_condition_detail
     file: 多工况探索-执行详情.html
@@ -182,7 +184,7 @@ pages:
     nav_label: 冷站智能诊断
     nav_group: 冷站能效优化
     domain: cold_station_diagnosis
-    version: v1.5
+    version: v3.1
     role: entry
 
   # —— 机房能效优化 ——
@@ -198,14 +200,14 @@ pages:
     nav_label: 机房柔性寻优
     nav_group: 机房能效优化
     domain: room_opt
-    version: v2.9
+    version: v3.1
     role: entry
   - id: page.room_add_remove_opt
     file: 机房寻优-加减机寻优.html
     nav_label: 机房全局寻优
     nav_group: 机房能效优化
     domain: room_opt
-    version: v2.9
+    version: v3.1
     role: entry
   - id: page.room_diagnosis
     file: 机房智能诊断.html
@@ -225,6 +227,20 @@ pages:
     role: entry
   - id: page.energy_saving_plan
     file: 节能分析-核算方案.html
+    nav_label: null
+    nav_group: 节能评估
+    domain: energy_consume
+    version: v3.1
+    role: subflow
+  - id: page.energy_saving_compare
+    file: 节能对比.html
+    nav_label: 节能对比
+    nav_group: 节能评估
+    domain: energy_consume
+    version: v3.1
+    role: entry
+  - id: page.energy_saving_compare_scheme
+    file: 节能对比-对比方案.html
     nav_label: null
     nav_group: 节能评估
     domain: energy_consume
@@ -396,14 +412,14 @@ pages:
     nav_label: null
     nav_group: 智控配置
     domain: safety_dispatch
-    version: v2.9
+    version: v3.1
     role: subflow
   - id: page.safety_boundary_edit
     file: 安全边界-编辑.html
     nav_label: null
     nav_group: 智控配置
     domain: safety_dispatch
-    version: v2.9
+    version: v3.1
     role: subflow
   - id: page.dispatch_list
     file: 智控下发策略管理.html
@@ -552,14 +568,12 @@ flows:
     purpose: 冷站仿真对比与柔性/全局/长周期寻优互跳；运行时绑定仿真模型、安全边界、智控下发、安全回退
     steps:
       - page_id: page.cold_sim_setup
-      - page_id: page.cold_sim_result
       - page_id: page.cold_flex_opt
       - page_id: page.cold_global_opt
       - page_id: page.cold_long_cycle_opt
     binds:
       - domain:cold_station_opt
       - page.cold_sim_setup
-      - page.cold_sim_result
       - page.cold_flex_opt
       - page.cold_global_opt
       - page.cold_long_cycle_opt
@@ -570,7 +584,7 @@ flows:
 
   - id: flow.cold_station_diagnosis
     name: 冷站智能诊断与规则
-    purpose: 冷站运行异常诊断结果查看，并在配置侧维护诊断规则与阈值
+    purpose: 按设备日历看近 14 天的冷站诊断结果和处理办法，并在配置侧维护诊断规则与阈值
     steps:
       - page_id: page.cold_diagnosis
       - page_id: page.cold_diagnosis_rules
@@ -630,6 +644,17 @@ flows:
       - domain:energy_consume
       - page.energy_saving
       - page.energy_saving_plan
+
+  - id: flow.saving_compare
+    name: 节能对比
+    purpose: 刚部署完快速看开 AI 前后效果：「对比方案」配好对比功率、1～5 个工况条件（各带默认档宽）和初始、节能工况时段，「节能对比」选方案就带出并直接出结果，所有条件落在同一档才比功率，出同工况节能率、平均每小时节电量、平均功率和匹配覆盖率；不改核算结果
+    steps:
+      - page_id: page.energy_saving_compare
+      - page_id: page.energy_saving_compare_scheme
+    binds:
+      - domain:energy_consume
+      - page.energy_saving_compare
+      - page.energy_saving_compare_scheme
 
   - id: flow.model_train_sim
     name: 模型训练与仿真
@@ -729,7 +754,7 @@ requirements:
     upstream: [req.v25.energy_consume]
     downstream: []
     algo_vs_ui: ui
-    notes: v3.1 需求 2（O6 KR6.1）：冷站总览，实时值读水冷冷水系统现有测点（COP 1_1900_0、设备分项能效 1_1908_0–1_1911_0 等），今日 / 本月 / 本年电量冷量查 v2.5 需求 5 A1（用电量只取冷水系统总表）；设备分项没单独计量的行隐藏；能效日历按月阈值分三档；不显示节能量（节能收益为需求池 #123）
+    notes: v3.1 需求 2（O6 KR6.1）：冷站总览，实时值读水冷冷水系统现有测点（COP 1_1900_0、设备分项能效 1_1908_0–1_1911_0 等），运行冷机负荷率为冷水系统新增测点（只算运行中的冷水机组），实时运行各项复用冷站寻优页的历史趋势弹窗，今日 / 本月 / 本年电量冷量查 v2.5 需求 5 A1（用电量只取冷水系统总表）；设备分项没单独计量的行隐藏；不显示节能量和节能收益
 
   - id: req.v31.saving_accounting
     version: v3.1
@@ -743,6 +768,86 @@ requirements:
     downstream: []
     algo_vs_ui: ui
     notes: v3.1 需求 1：核算方案与核算引擎（CLF / COP + 计入设备多选，名称随范围为冷站或空调，COP 也有分项 kW/冷吨对比，补二次泵；合计固定取暖通空调系统总表，计入设备只管分项和名称，分项按设备组取、没单独计量的隐藏；计量对象就是当前暖通空调系统，用量查 v2.5 需求 5 A1，基准每月手填或选历史日期算出）；需求 2 冷站总览另出文档；基准测试时段登记、月度核算表、核算类型、冷站 CLF 口径 12-11 移出
+
+  - id: req.v31.saving_compare
+    version: v3.1
+    status: 规划中
+    domain: energy_consume
+    prd_path: 04-需求文档/AI节能v3.1 版本/节能对比需求文档.md
+    prototype_pages:
+      - 节能对比.html
+      - 节能对比-对比方案.html
+    upstream: [req.v31.saving_accounting, req.v25.metric_selector]
+    downstream: []
+    algo_vs_ui: algo_and_ui
+    notes: v3.1 需求 3（并入需求池 #87）：侧栏「节能效果评估」新增「节能对比」页，子页「对比方案」。方案 = 对比功率（一个对象的一个功率测点）+ 1～5 个同时满足的工况条件（各一个测点 + 默认档宽）+ 初始工况时段 + 节能工况时段（可以先配一部分，结束不填就是至今，也可以填还没到的时间）；档宽和时段对比时可改，改好能「保存到方案」；对象和测点自己选，直接用报表「按实例添加」组件（v2.5 需求 12，默认能效视图），系统不预置，方案只有编辑和删除。初始 / 节能工况时段可多段（交替测试），每小时一个样本，按切换过渡、缺数、功率异常、测点卡值剔除；两段各 ≥ 1 小时的档才可比，只比平均功率，平均每小时节电量 = 平均功率差，不出合计；图为多维热力图，一个格子一个工况档，第一个条件横排、其余条件做左边多级表头；内部和客户都能看同工况节能率（改专题 13 决策 1）；不设覆盖率门槛，低于 50% 时给调整建议。原型两页共用 components/saving-compare-data.js、saving-compare-segments.js、saving-compare-engine.js（后两个和 桌面工程 cold-station-web 的 pages/saving-compare/site 同一份）
+
+  - id: req.v31.cold_opt_page_refresh
+    version: v3.1
+    status: 规划中
+    domain: cold_station_opt
+    prd_path: 04-需求文档/AI节能v3.1 版本/冷站全局寻优页面改版需求文档.md
+    prototype_pages:
+      - 冷站柔性调优.html
+      - 冷站全局寻优.html
+    upstream: [req.v29.global_opt_system_graph]
+    downstream: []
+    algo_vs_ui: ui
+    notes: v3.1 需求 7（需求池 #131）：柔性寻优、全局寻优同一布局——策略条、三维组态、底部抽屉；全局寻优另在三维上方增加本轮结论和候选组合（非推荐方案只看不下发）。三维里的内容由组态工程提供。柔性寻优文档：04-需求文档/AI节能v3.1 版本/冷站柔性寻优页面改版需求文档.md
+
+  - id: req.v31.long_period_page
+    version: v3.1
+    status: 规划中
+    domain: cold_station_opt
+    prd_path: 04-需求文档/AI节能v3.1 版本/冷站长周期寻优页面改版需求文档.md
+    prototype_pages:
+      - 冷站长周期寻优.html
+    upstream: []
+    downstream: []
+    algo_vs_ui: ui
+    notes: v3.1 需求 9（需求池 #133）：以一条共用时间轴为主，点某小时看组合、参数和原因；寻优记录、逐时明细、下发记录收进底部抽屉，工况策略库是弹窗。页面代码和 20.149 的 桌面工程 cold-station-web 的 pages/long/site 同一套
+
+  - id: req.v31.cold_sim_compare
+    version: v3.1
+    status: 规划中
+    domain: cold_station_opt
+    prd_path: 04-需求文档/AI节能v3.1 版本/冷站仿真对比交互改版需求文档.md
+    prototype_pages:
+      - 节能仿真对比-设定.html
+    upstream: [req.v30.analog_output_mode, req.v23.l0_l1_confidence]
+    downstream: []
+    algo_vs_ui: ui
+    notes: v3.1 需求 8（需求池 #132）：设定和结果合成一页；打开自动带出在用的仿真模型、安全边界、当前运行和柔性 / 全局寻优最新建议并算好。「对比方案」是工况 × 方案的对照表，「找省电点」逐个参数取点算曲线、挑好后合成一组加进对比。仿真算法和接口不改；20.149 演示页源码在 桌面工程 cold-station-web 的 pages/sim/
+
+  - id: req.v31.cold_diagnosis_calendar
+    version: v3.1
+    status: 规划中
+    domain: cold_station_diagnosis
+    prd_path: 04-需求文档/AI节能v3.1 版本/冷站智能诊断页面改版需求文档.md
+    prototype_pages:
+      - 冷站智能诊断.html
+    upstream: []
+    downstream: []
+    algo_vs_ui: ui
+    notes: v3.1 需求 10（需求池 #134）：整页改成设备日历，一台设备一行、近 14 天一天一格；状态条写现在有没有异常、近 14 天出现过几个问题；点格子看超限时刻、曲线、怎么处理；启停时的波动单独标、不算问题；第一版不做人工确认和工单。诊断规则不改；20.149 演示页和原型画面同一份代码，在 桌面工程 cold-station-web 的 pages/diagnosis/
+
+  - id: req.v31.boundary_rules
+    version: v3.1
+    status: 规划中
+    domain: safety_dispatch
+    prd_path: 04-需求文档/AI节能v3.1 版本/安全边界按条件生效需求文档.md
+    prototype_pages:
+      - 安全边界-创建.html
+      - 安全边界-编辑.html
+      - 冷站柔性调优.html
+      - 冷站全局寻优.html
+      - 冷站长周期寻优.html
+      - 机房寻优-柔性寻优.html
+      - 机房寻优-加减机寻优.html
+    upstream: []
+    downstream: []
+    algo_vs_ui: algo_and_ui
+    notes: v3.1 需求 6（需求池 #130）：安全边界页新增「边界规则」（创建、编辑共用 components/boundary-rules.js），按时间和测点条件调整软边界，多条命中时排在前面的生效；每轮寻优开始时算出生效边界、全轮共用；长周期逐小时按各自的生效边界规划，工况策略库的键加生效边界；末端仿真模型预测寻优当前只超软边界时改为安全恢复；寻优记录显示命中的规则
 
   - id: req.v25.energy_metering
     version: v2.5
@@ -835,7 +940,6 @@ requirements:
       - 冷站全局寻优.html
       - 冷站长周期寻优.html
       - 节能仿真对比-设定.html
-      - 节能仿真对比-对比.html
       - 创建-编辑智控下发策略.html
     upstream: [req.v21.data_quality_selfcheck]
     downstream: [req.v24.multi_condition, req.v24.global_opt_round_result, req.v26.pac_power_predict]
@@ -1196,6 +1300,18 @@ requirements:
     algo_vs_ui: algo_and_ui
     notes: 版本清单 v3.0 需求 13「冷冻水总管供水压力约束」（需求池 #126，富士康观澜 B25 要求供水压力不高于 4.5 bar）。水冷冷水系统仿真新增输出冷冻水总管供水压力（测点「冷冻出水压力」1_916_0）= 实测供水压力 + 供水侧分摊系数 ×（方案主管压差 − 本轮仿真校验主管压差），分摊系数缺省 1、随主管压差模型辨识。安全边界页被控变量边界的冷水系统下新增一行（硬边界留空，软上限 / 软下限选填）；填了边界时准入检查实测，无效则本轮跳过；长周期寻优在路线层按实测现算。原型已改：安全边界-创建、安全边界-编辑的被控变量各加一行。
 
+  - id: req.v30.global_opt_period_minutes
+    version: v3.0
+    status: 待评审（2026-12-15 新增，2026-12-16 按评审意见修改）
+    domain: cold_station_opt
+    prd_path: 04-需求文档/AI节能v3.0 版本/冷站全局寻优周期与组合保持时长需求文档.md
+    prototype_pages:
+      - 冷站全局寻优.html
+    upstream: []
+    downstream: []
+    algo_vs_ui: mixed
+    notes: 版本清单 v3.0 需求 15「冷站全局寻优周期改为分钟，增加组合保持时长」。规则配置弹窗寻优周期单位改为分钟，整数 1～4320、新建缺省 720；存量时长不变，策略卡按天 / 小时 / 分钟显示；后台按秒存、周期计时和跳过规则不改。新增选填项「组合变更最短保持时长」（整数分钟 1～4320，缺省为空，不填不限制）：按冷水主机、板换运行状态测点的真实历史值判断，未满时本轮固定现场组合、只调模拟量，现场组合不满足安全边界时可提前换；换组合下发后最多等 30 分钟设备到位；本轮搜索结果写明保持中、等待到位、已提前换组合或没取到历史数据。保持期内只下发模拟量，群控转写按台数和模式不变计算。规则见冷站寻优规则 v3.0 VAR-08、OUT-09、DSP-12、TRS-12。柔性、长周期、机房寻优不改。
+
 edges:
   # 冷站总览（v3.1）
   - from: req.v25.energy_consume
@@ -1207,6 +1323,10 @@ edges:
   # 节能核算（v3.1）
   - from: req.v25.energy_consume
     to: req.v31.saving_accounting
+    rel: enhances
+  # 节能对比（v3.1）
+  - from: req.v31.saving_accounting
+    to: req.v31.saving_compare
     rel: enhances
   # 计量 → 消费 → 总览
   - from: domain.energy_metering
@@ -1542,4 +1662,4 @@ noise:
   - id: noise.v30_cold_config_demo
     note: v3.0 冷站配置原型演示数据——A路冷水系统按人保 A 路 6 单元一对一口径（3#、6# 投出，6#冷水主机新接入属性为空）；校验 scene=1/2/3、保存冲突 / 失败、导入中断等为原型演示切换；属性数值为示例，以标准物模型 xlsx 为准
   - id: noise.v29_global_opt_system_graph
-    note: v2.9 冷站全局寻优原型的系统图区直接复用冷站柔性寻优的组态配置示意（静态拓扑，不是 3D 画面），只在标题旁加「全局寻优 · 寻优时间」；时间行及其下方的 v2.4 本轮搜索结果、控制策略 × 功率变化（含嵌入的 cold-station-global-opt-demo/ 组态）保留
+    note: v3.1 起冷站全局寻优原型的三维区是 20.149 真实画面截图，只有 3# 冷站有图；v2.4 搜索结果、功率贡献、内嵌 cold-station-global-opt-demo/ 组态已从本页移除，批注保留

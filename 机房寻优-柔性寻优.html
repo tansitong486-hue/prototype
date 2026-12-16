@@ -987,6 +987,7 @@
       </div>
 
       <!-- ===== 版本信息 ===== -->
+      <div class="anno anno-version-header" data-version="v3.1"><span class="anno-tag">版本信息</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档 · 《安全边界按条件生效需求文档》</span><div class="anno-body"><p><b>当前版本：</b>v3.1</p><p><b>更新日期：</b>2026-12-15</p><p><b>变更概述：</b>安全边界按条件生效（需求 6）：寻优记录时间右侧显示本轮命中的边界规则；当前只超软边界时结论由「保持现状」改为「安全恢复」，原因写明软边界和规则名称（示例 12:25 轮）。</p></div></div>
       <div class="anno anno-version-header" data-version="v1.6">
         <span class="anno-tag">版本信息</span>
         <div class="anno-body">
@@ -1302,12 +1303,14 @@
             <p><b>联动：</b>随下方时间筛选切换，展示对应轮次的结论；该时刻无记录显示「该时刻无寻优记录」；v2.6 上线前的历史轮次显示「该轮寻优早于可解释性功能上线，无原因记录」。接口只返回场景码、原因码和原始参数，主标签及完整中文模板由前端单点维护；文案不出现 Si、Mc、λ 等算法符号，也不判断实际下发状态。参数不齐时不输出该解释对象并记录日志，前端显示「本轮无解释数据」，不做从句级降级。</p>
           </div>
         </div>
+        <div class="anno anno-data" data-version="v3.1"><span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档 · 《安全边界按条件生效需求文档》</span><div class="anno-body"><p><b>关联模块：</b>寻优记录 — 边界规则</p><p>时间右侧写本轮命中的边界规则，按安全边界页的规则顺序用顿号分隔；都没命中写「未命中」；测点数据不足的规则名称后写「（测点数据不足，未生效）」；所绑安全边界没有启用的规则时不显示。只调整温湿度的规则，用 ThermoFlex、多目标加减机时不写。随时间切换到对应轮次，规则改名后历史轮次仍显示当时的名称。</p><p><b>安全恢复：</b>超硬边界的原因写「已超出硬上限 27.0℃」；只超软边界的写「已超出软边界上限 26.0℃（规则名称）」，软边界不是来自规则的不带括号。</p></div></div>
         <div class="records-time-bar" id="optRecordsTimeBar">
           <span class="filter-label">时间</span>
           <input type="date" class="filter-input" value="2026-10-30">
           <button class="step-btn" title="上一条" onclick="stepOptRound(1)">‹</button>
           <button class="step-btn" title="下一条" onclick="stepOptRound(-1)">›</button>
           <input type="time" class="filter-input" id="optRoundTimeInput" value="13:25:00" step="1">
+          <span class="filter-label" style="margin-left:8px;">边界规则：<span id="optRoundRules">IT 负荷高</span></span>
           <button type="button" class="page-refresh-btn" title="刷新记录" onclick="location.reload()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
           </button>
@@ -2654,7 +2657,10 @@ const OPT_ROUNDS = [
     { time:'12:40:00', status:'SKIPPED', tag:'本轮跳过', tone:'tone-muted',
       explain:'<b>建议：</b>本轮不给出调整建议。<b>原因：</b>实时数据缺失，#7 空调回风温度已超过 45 分钟没有更新，无法可靠计算。<b>预计：</b>不适用。',
       overrides:'none' },
-    { time:'12:00:00', status:'SKIPPED', tag:'本轮跳过', tone:'tone-muted',
+    { time:'12:25:00', status:'SAFETY_RECOVERY', tag:'安全恢复', tone:'tone-danger', rules:'午间巡检、IT 负荷高',
+      explain:'<b>建议：</b>#6 空调送风温度设定调低 1.0℃（20.0 → 19.0℃）。<b>原因：</b>E-F 冷通道 c16 测点当前实测 26.6℃，已超出软边界上限 26.0℃（午间巡检）；本轮先调回边界内，在合规方案中选改动最小的，不比较功率。<b>预计：</b>c16 降到约 25.8℃；空调总功率基本不变（约 192 kW，仿真预测值）。',
+      overrides:{ AC6:{ V1_ai:'19.00' } } },
+    { time:'12:00:00', status:'SKIPPED', tag:'本轮跳过', tone:'tone-muted', rules:'午间巡检、IT 负荷高',
       explain:'<b>建议：</b>本轮不给出调整建议。<b>原因：</b>本轮与全局寻优同时到期，由全局寻优统一调整开关机和设定值。<b>预计：</b>不适用。',
       overrides:'none' }
 ];
@@ -3632,6 +3638,7 @@ function renderExplainBar() {
   bar.className = 'opt-explain-bar ' + round.tone;
   if (tag) tag.textContent = round.tag;
   txt.innerHTML = round.explain;
+  document.getElementById('optRoundRules').textContent = round.rules || 'IT 负荷高';
 }
 
 function stepOptRound(dir) {

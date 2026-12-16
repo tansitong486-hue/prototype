@@ -17,7 +17,7 @@
       --danger-light: #FEF2F2;
       --text-primary: #0F172A;
       --text-secondary: #475569;
-      --text-hint: #94A3B8;
+      --text-hint: #5C6B7C;
       --border: #D8E1EB;
       --border-light: #EAF0F6;
       --bg-body: #F6F8FB;
@@ -234,6 +234,11 @@
       vertical-align: middle;
     }
     .data-table tbody tr:hover { background: #FAFCFF; }
+    /* 没选系统或模型、正在带出时，只留一行提示 */
+    .data-table tbody.is-empty tr:not(.table-hint-row),
+    .data-table tbody:not(.is-empty) .table-hint-row { display: none !important; }
+    .data-table .table-hint-row td { height: 56px; text-align: center; font-size: 14px; color: var(--text-hint); }
+    .data-table .table-hint-row:hover { background: none; }
     .schedule-row.batch-start td { border-top: 2px solid var(--border); }
     .schedule-row.row-covered td {
       background: #F1F5F9;
@@ -484,10 +489,19 @@
         <div class="breadcrumb">
           <a href="多工况探索-列表.html">多工况探索</a>
           <span class="sep">/</span>
-          <span class="current">策略制定</span>
+          <span class="current" data-page-title>新建探索策略</span>
         </div>
 
         <div class="content-body">
+
+          <div class="anno anno-version-header" data-version="v3.1">
+            <span class="anno-tag">版本信息</span>
+            <div class="anno-body">
+              <p><b>当前版本：</b>v3.1</p>
+              <p><b>更新日期：</b>2026-12-15</p>
+              <p><b>变更概述：</b>统一页面标题；所属系统和策略名称并排；设备表没有数据时写清下一步。</p>
+            </div>
+          </div>
 
           <div class="anno anno-version-header" data-version="v2.4">
             <span class="anno-tag">版本信息</span>
@@ -544,8 +558,22 @@
             <span id="viewBannerText">当前为只读查看模式</span>
           </div>
 
+          <div class="anno anno-ux" data-version="v3.1">
+            <span class="anno-tag">交互说明</span>
+            <span class="anno-version">v3.1</span>
+            <span class="anno-source">产品推断</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>页面标题和面包屑</p>
+              <ul>
+                <li>新建时写「新建探索策略」。</li>
+                <li>从草稿进入时写「编辑探索策略」。</li>
+                <li>只读查看时写「查看探索策略」。</li>
+              </ul>
+            </div>
+          </div>
+
           <div class="page-title-row">
-            <div class="page-title">策略制定</div>
+            <div class="page-title" data-page-title>新建探索策略</div>
           </div>
 
           <!-- ============ ① 开机组合与基础配置 ============ -->
@@ -558,7 +586,7 @@
               </div>
             </div>
             <div class="section-body">
-              <div class="form-row-2col" style="margin-bottom:16px;">
+              <div class="form-row-2col" style="margin-bottom:18px;">
                 <div class="form-group">
                   <label class="field-label">所属系统<span class="required">*</span></label>
                   <select class="field-select" id="systemInstanceInput">
@@ -572,8 +600,6 @@
                   </select>
                   <p class="field-hint field-hint-annoonly">草稿态可选择；保存草稿或开始执行后锁定只读，不可修改；选择风冷系统时页面切换为风冷场景</p>
                 </div>
-              </div>
-              <div class="form-row-2col" style="margin-bottom:18px;">
                 <div class="form-group">
                   <label class="field-label">策略名称<span class="required">*</span></label>
                   <input type="text" class="field-control" id="strategyNameInput" placeholder="请输入策略名称，如「冷冻泵变频探索-2026Q3」">
@@ -589,7 +615,7 @@
                   <table class="anno-table">
                     <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>校验规则</th><th>默认值</th><th>备注</th></tr></thead>
                     <tbody>
-                      <tr><td>策略名称</td><td>文本输入</td><td>是</td><td>非空；建议体现探索对象 + 时间，便于列表检索</td><td>新建为空，占位"请输入策略名称，如「冷冻泵变频探索-2026Q3」"</td><td>位于所属系统下方；草稿态可修改；本页 <code>?mode=view</code> 展示为只读"冷冻泵变频探索-2026Q3"</td></tr>
+                      <tr><td>策略名称</td><td>文本输入</td><td>是</td><td>非空；建议体现探索对象 + 时间，便于列表检索</td><td>新建为空，占位"请输入策略名称，如「冷冻泵变频探索-2026Q3」"</td><td>草稿态可修改；本页 <code>?mode=view</code> 展示为只读"冷冻泵变频探索-2026Q3"</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -718,6 +744,22 @@
             </div>
           </div>
 
+          <div class="anno anno-state" data-version="v3.1">
+            <span class="anno-tag">状态说明</span>
+            <span class="anno-version">v3.1</span>
+            <span class="anno-source">产品推断</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>② 基准线录入、③ 调整步长两张表</p>
+              <ul>
+                <li><b>没选全：</b>所属系统或仿真模型有一个没选，表里只写「先选所属系统和仿真模型，会自动带出设备和测点」。</li>
+                <li><b>加载中：</b>两个都选了、设备还没带出来，写「正在带出设备和测点」。</li>
+                <li><b>没有数据：</b>加载结束但没带出设备，或加载失败，写「暂无数据」；失败时另弹出错误原因。</li>
+                <li><b>频率单位：</b>频率类测点要显示单位 Hz；同一行数值后面已有单位的，测点名后不再重复。</li>
+                <li><b>名称和单位：</b>设备名不显示内部编号；流量写 m³/h，功率写 kW。</li>
+              </ul>
+            </div>
+          </div>
+
           <!-- ============ ② 基准线录入 ============ -->
           <section class="section-card" id="sectionBaseline">
             <div class="section-head">
@@ -742,7 +784,8 @@
                       <th>参数校验</th>
                     </tr>
                   </thead>
-                  <tbody id="baselineTbody">
+                  <tbody id="baselineTbody" data-device-rows>
+                    <tr class="table-hint-row"><td colspan="8"></td></tr>
                     <tr class="baseline-row" data-device-type="chwp" data-type-name="冷冻泵">
                       <td>
                         <div class="type-cell-name">冷冻泵</div>
@@ -940,7 +983,8 @@
                   <thead>
                     <tr><th>设备类型</th><th>控制量</th><th>默认调整步长</th></tr>
                   </thead>
-                  <tbody>
+                  <tbody data-device-rows>
+                    <tr class="table-hint-row"><td colspan="3"></td></tr>
                     <tr>
                       <td>冷冻泵 / 二次泵</td>
                       <td>频率设定</td>
@@ -1378,6 +1422,7 @@
         if (!(parseFloat(input.value) > 0)) allOk = false;
       });
       if (getIntervalMin() == null) allOk = false;
+      if (document.getElementById('baselineTbody').classList.contains('is-empty')) allOk = false;
       var btn = document.getElementById('btnGenerateSchedule');
       var hint = document.getElementById('generateHint');
       if (!isViewMode) {
@@ -1491,7 +1536,6 @@
     });
 
     document.getElementById('btnSaveDraft').addEventListener('click', function () {
-      sessionStorage.setItem('multiConditionDraftSaved', '1');
       showToast('草稿配置已保存，正在返回列表');
       setTimeout(function () { location.href = '多工况探索-列表.html'; }, 700);
     });
@@ -1630,8 +1674,34 @@
       });
     });
 
+    /* 所属系统和仿真模型都选了，才带出设备和测点 */
+    var loadTimer = null;
+    function setDeviceHint(text) {
+      document.querySelectorAll('[data-device-rows]').forEach(function (body) {
+        body.classList.toggle('is-empty', !!text);
+        body.querySelector('.table-hint-row td').textContent = text;
+      });
+      updateGenerateButtonState();
+    }
+    function refreshDeviceRows() {
+      clearTimeout(loadTimer);
+      if (!document.getElementById('systemInstanceInput').value || !document.getElementById('simSelect').value) {
+        setDeviceHint('先选所属系统和仿真模型，会自动带出设备和测点');
+        return;
+      }
+      setDeviceHint('正在带出设备和测点');
+      loadTimer = setTimeout(function () { setDeviceHint(''); }, 800);
+    }
+    ['systemInstanceInput', 'simSelect'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', refreshDeviceRows);
+    });
+
+    function setPageTitle(text) {
+      document.querySelectorAll('[data-page-title]').forEach(function (el) { el.textContent = text; });
+    }
+
     document.getElementById('systemInstanceInput').addEventListener('change', function () {
-      if (isViewMode) return;
+      if (isViewMode || !this.value) return;
       var opt = this.options[this.selectedIndex];
       var wind = !!(opt && opt.getAttribute('data-system-type') === 'wind');
       var currentlyWind = new URLSearchParams(location.search).get('system') === 'wind';
@@ -1656,8 +1726,10 @@
       updateGenerateButtonState();
     }
     if (params.get('mode') === 'view') {
+      setPageTitle('查看探索策略');
       initViewMode();
-    } else if (sessionStorage.getItem('multiConditionDraftSaved') === '1') {
+    } else if (params.get('mode') === 'edit') {
+      setPageTitle('编辑探索策略');
       initSavedDraftMode();
     } else {
       updateExecButton();

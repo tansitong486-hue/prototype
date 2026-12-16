@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>对比方案</title>
+  <link rel="stylesheet" href="annotation-styles.css">
+  <style>
+    :root {
+      --primary: #007AFF;
+      --primary-dark: #0063CC;
+      --primary-light: #E8F3FF;
+      --text-primary: #001833;
+      --text-secondary: #667485;
+      --text-hint: #8B98A8;
+      --border: #D8DEE8;
+      --border-light: #E5EAF0;
+      --bg-body: #F2F3F5;
+      --bg-card: #FFFFFF;
+      --danger: #DC2626;
+      --success: #16A34A;
+      --warning-text: #D46B08;
+      --radius: 6px;
+      --transition: .22s cubic-bezier(.4, 0, .2, 1);
+      --focus-ring: rgba(0, 122, 255, .22);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "Microsoft YaHei", Arial, sans-serif;
+      font-size: 14px;
+      color: var(--text-primary);
+      background: var(--bg-body);
+      -webkit-font-smoothing: antialiased;
+    }
+    button { border: none; background: none; font: inherit; cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .layout { display: flex; flex-direction: column; min-height: 100vh; }
+    .body-wrap { display: flex; flex: 1; min-height: 0; }
+    .main { flex: 1; min-width: 0; overflow-y: auto; background: var(--bg-body); }
+    html.nav-app-shell .body-wrap, html.nav-app-shell .main { background: var(--bg-body); }
+
+    .breadcrumb { padding: 10px 20px; font-size: 13px; color: var(--text-secondary); }
+    .breadcrumb a { cursor: pointer; }
+    .breadcrumb a:hover { color: var(--primary); }
+    .breadcrumb .sep { margin: 0 6px; color: var(--text-hint); }
+    .breadcrumb .current { color: var(--text-primary); }
+    .content-body { padding: 0 16px 80px; }
+    .form-card {
+      padding: 20px 18px 28px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+    }
+    .page-back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px; cursor: pointer; }
+    .page-back:hover { color: var(--primary); }
+    .page-back .arrow { font-size: 18px; }
+    .page-back .title { font-size: 18px; font-weight: 700; }
+    .form-body { max-width: 1080px; }
+    .block-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin: 10px 0 14px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 15px; font-weight: 700;
+    }
+    .block-actions { display: flex; gap: 8px; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-bottom: 18px; }
+    .form-group { min-width: 260px; flex: 0 1 320px; }
+    .form-group.wide { flex-basis: 100%; }
+    .field-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+    .required { color: var(--danger); margin-left: 2px; }
+    .field-control {
+      width: 100%; height: 32px; padding: 0 10px;
+      border: 1px solid var(--border); border-radius: 4px;
+      background: #fff; color: var(--text-primary); font-size: 13px; outline: none;
+    }
+    .field-control:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus-ring); }
+    .radio-row { display: flex; gap: 20px; align-items: center; height: 32px; }
+    .radio-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: 6px; margin-bottom: 22px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table thead th {
+      padding: 9px 10px; text-align: left; font-size: 12px; font-weight: 700;
+      color: var(--text-secondary); background: #F7F9FB; border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .data-table tbody td { padding: 7px 10px; border-bottom: 1px solid var(--border-light); white-space: nowrap; vertical-align: middle; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tr.sub-row td { background: #FAFCFF; }
+    .table-input {
+      width: 100px; height: 28px; padding: 0 8px;
+      border: 1px solid var(--border); border-radius: 4px; font-size: 13px; outline: none;
+    }
+    .table-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus-ring); }
+    .table-input.date { width: 140px; }
+    .table-input.text { width: 180px; }
+    .source-tag {
+      display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px;
+      font-size: 12px; background: #F1F5F9; color: var(--text-secondary);
+    }
+    .source-tag.test { background: #E8F3FF; color: var(--primary); }
+    .source-tag.borrow { background: #FFF7E6; color: var(--warning-text); }
+    .flag-tag { display: inline-flex; height: 20px; align-items: center; padding: 0 6px; border-radius: 4px; font-size: 12px; background: #FEF2F2; color: var(--danger); }
+    .text-link { color: var(--primary); cursor: pointer; font-size: 13px; margin-right: 12px; }
+    .text-link:last-child { margin-right: 0; }
+    .text-link:hover { opacity: .75; }
+    .text-link.danger { color: var(--danger); }
+    .text-hint { color: var(--text-hint); }
+
+    .file-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 22px; }
+    .file-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; border: 1px solid var(--border-light); border-radius: 4px; font-size: 13px;
+    }
+
+    .btn {
+      height: 32px; padding: 0 16px; border-radius: 4px; font-size: 14px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; transition: all var(--transition);
+    }
+    .btn-sm { height: 28px; padding: 0 12px; font-size: 13px; }
+    .btn-default { background: #fff; border: 1px solid var(--border); color: var(--primary); }
+    .btn-default:hover { border-color: var(--primary); background: #F7FBFF; }
+    .btn-primary { background: var(--primary); border: 1px solid var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .action-bar {
+      position: fixed; right: 0; bottom: 0; left: 0; z-index: 220;
+      display: flex; justify-content: flex-end; gap: 12px;
+      padding: 12px 20px; background: rgba(255, 255, 255, .96); border-top: 1px solid var(--border-light);
+    }
+
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, .42); opacity: 0; pointer-events: none; transition: opacity var(--transition);
+    }
+    .modal-overlay.show { opacity: 1; pointer-events: auto; }
+    .modal-content {
+      width: 640px; max-width: 95vw; max-height: 90vh; display: flex; flex-direction: column;
+      background: #fff; border-radius: 6px; box-shadow: 0 16px 40px rgba(0, 24, 51, .16);
+    }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid var(--border-light);
+    }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-close { font-size: 20px; color: var(--text-hint); cursor: pointer; line-height: 1; }
+    .modal-body { padding: 18px; overflow: auto; flex: 1; }
+    .modal-body .form-group { flex-basis: 100%; margin-bottom: 14px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--border-light); }
+    .month-checks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 12px; }
+    .month-checks label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+    .result-line { font-size: 14px; margin-bottom: 14px; }
+    .result-line b { font-size: 20px; margin: 0 4px; }
+
+    .toast {
+      position: fixed; left: 50%; top: 24px; z-index: 1200;
+      padding: 10px 16px; border-radius: 6px; background: rgba(15, 23, 42, .92); color: #fff; font-size: 13px;
+      opacity: 0; transform: translate(-50%, -10px); transition: all .25s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .is-hidden { display: none !important; }
+    .range-cell { display: flex; align-items: center; gap: 6px; }
+    .check-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; min-height: 32px; }
+    .check-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    .form-group.wide { flex: 1 1 100%; }
+    .auto-val { color: var(--text-secondary); }
+    .check-row .flag-tag { height: 18px; padding: 0 6px; font-size: 11px; }
+    .computed-val { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+    .table-select { min-width: 96px; height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; background: #fff; }
+    .anno-filter-bar { margin: 0 16px; border-radius: 0 0 6px 6px; }
+
+    /* ---------- 对比方案 ---------- */
+    .scheme-intro { margin: -8px 0 16px; font-size: 13px; line-height: 1.8; color: var(--text-secondary); }
+    .scheme-table tbody td { padding: 10px; vertical-align: top; line-height: 1.8; }
+    .scheme-table tbody td:nth-child(-n+2) { min-width: 110px; white-space: normal; }
+    .name-cell { font-weight: 600; }
+    .cond-line { display: flex; align-items: baseline; gap: 10px; }
+    .cond-width { padding: 0 6px; border-radius: 4px; background: #F1F5F9; font-size: 12px; color: var(--text-secondary); }
+    .btn[disabled] { opacity: .45; cursor: not-allowed; pointer-events: none; }
+    .modal-content.is-edit { width: 720px; }
+    .modal-content.is-pick { width: 960px; }
+    #pickModal { z-index: 1100; }
+    .modal-body .form-group { margin-bottom: 18px; }
+    .modal-body .form-group:last-child { margin-bottom: 4px; }
+    .label-hint { margin-left: 10px; font-weight: 400; font-size: 12px; color: var(--text-secondary); }
+    .pick-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; line-height: 1.6; min-width: 0; }
+    .pick-box.is-bad { border-color: var(--danger); color: var(--danger); }
+    .pick-box .text-link { flex-shrink: 0; }
+    .pick-text.is-empty { color: var(--text-hint); }
+    .cond-head, .cond-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 132px 24px; gap: 10px; align-items: center; }
+    .cond-head { margin-bottom: 4px; font-size: 12px; color: var(--text-secondary); }
+    .cond-row { margin-bottom: 8px; }
+    .cond-no { font-size: 12px; color: var(--text-hint); text-align: right; }
+    .unit-input { position: relative; }
+    .unit-input .field-control { padding-right: 46px; }
+    .unit-input span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-hint); pointer-events: none; }
+    .cond-del { width: 24px; height: 24px; border-radius: 4px; font-size: 16px; line-height: 1; color: var(--text-hint); }
+    .cond-del:hover { color: var(--danger); background: #FEF2F2; }
+    .cond-add { display: inline-block; margin-left: 26px; font-size: 13px; color: var(--primary); cursor: pointer; user-select: none; }
+    .cond-add.is-disabled { color: var(--text-hint); cursor: not-allowed; }
+    .modal-body .seg-list { margin-bottom: 8px; }
+    .seg-more { color: var(--text-secondary); cursor: default; }
+    .form-error { margin-right: auto; align-self: center; font-size: 13px; color: var(--danger); }
+    /* 弹窗和按钮对齐现网：圆角 8、头尾不画线、胶囊按钮 */
+    .btn { border-radius: 100px; font-weight: 500; }
+    .modal-content { border-radius: 8px; }
+    .modal-header { padding: 24px 24px 20px; border-bottom: none; }
+    .modal-title { font-size: 16px; }
+    .modal-body { padding: 0 24px; }
+    .modal-footer { gap: 16px; padding: 24px; border-top: none; }
+    /* 选测点：报表「按实例添加」组件 */
+    .twin-select { display: flex; height: 608px; max-height: calc(90vh - 160px); border: 1px solid #D9DDE1; border-radius: 8px; color: #001833; font-size: 14px; }
+    .twin-tree { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .twin-view { flex-shrink: 0; padding: 12px; border-bottom: 1px solid #D9DDE1; }
+    .twin-view-label { display: block; margin-bottom: 8px; line-height: 20px; color: #405266; }
+    .twin-view-select { width: 100%; height: 32px; padding: 0 32px 0 12px; border: 1px solid #D9DDE1; border-radius: 6px; font-size: 14px; color: #001833; outline: none; cursor: pointer; -webkit-appearance: none; appearance: none;
+      background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238B98A8' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 12px center; }
+    .twin-view-select:focus { border-color: #007AFF; }
+    .twin-search { flex-shrink: 0; position: relative; padding: 12px 16px 16px; }
+    .twin-search input { width: 100%; height: 32px; padding: 0 34px; border: 1px solid #D9DDE1; border-radius: 100px; font-size: 14px; color: #001833; outline: none; }
+    .twin-search input:focus { border-color: #007AFF; }
+    .twin-search input::placeholder { color: #B3BAC2; }
+    .twin-search svg { position: absolute; left: 29px; top: 21px; width: 14px; height: 14px; }
+    .twin-rows { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 12px; }
+    .twin-row { display: flex; align-items: center; height: 32px; padding-right: 8px; border-radius: 6px; white-space: nowrap; cursor: pointer; }
+    .twin-row:hover, .twin-row.is-active { background: #D9EBFF; }
+    .twin-row.is-active .twin-name { color: #007AFF; }
+    .twin-caret { width: 24px; height: 32px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+    .twin-caret::before { content: ""; border: 4px solid transparent; border-left: 6px solid #001833; border-right: 0; }
+    .twin-caret.is-open::before { border: 4px solid transparent; border-top: 6px solid #001833; border-bottom: 0; }
+    .twin-caret.is-leaf::before { display: none; }
+    .twin-cb { width: 14px; height: 14px; flex-shrink: 0; margin-right: 8px; border: 1px solid #D9DDE1; border-radius: 2px; background: #fff; }
+    .twin-cb.is-on { border-color: #007AFF; background: #007AFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.5-5' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") center / 12px no-repeat; }
+    .twin-row.is-disabled { cursor: not-allowed; }
+    .twin-row.is-disabled .twin-cb { border-color: #B3BAC2; background: #F3F4F5; }
+    .twin-row.is-disabled .twin-name { color: #667485; }
+    .twin-icon { width: 14px; height: 14px; flex-shrink: 0; margin-right: 6px; color: #007AFF; fill: currentColor; }
+    .twin-name { overflow: hidden; text-overflow: ellipsis; }
+    .twin-list { flex: 0 0 300px; max-width: 40%; display: flex; flex-direction: column; min-width: 0; border-left: 1px solid #D9DDE1; }
+    .twin-list-head { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 16px; }
+    .twin-list-head a { color: #007AFF; cursor: pointer; }
+    .twin-list-body { flex: 1; overflow: auto; padding: 0 8px 8px 12px; }
+    .twin-item { display: flex; align-items: center; gap: 6px; height: 32px; color: #405266; }
+    .twin-item-type { flex-shrink: 0; padding: 0 8px; border-radius: 4px; background: #D9DDE1; line-height: 20px; }
+    .twin-item-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .twin-item i { width: 32px; text-align: center; font-style: normal; font-size: 18px; line-height: 1; cursor: pointer; }
+    .twin-result { position: absolute; left: 200px; top: 138px; z-index: 5; width: 520px; max-width: calc(100vw - 80px); height: 420px; padding: 16px; display: flex; flex-direction: column; border-radius: 6px; background: #fff; box-shadow: 0 4px 24px rgba(0, 24, 51, .16); }
+    .twin-result-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; font-weight: 600; }
+    .twin-result-head i { font-style: normal; font-size: 20px; line-height: 1; cursor: pointer; }
+    .twin-result table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+    .twin-result th, .twin-result td { height: 40px; padding: 0 8px; border-bottom: 1px solid #E5EAF0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .twin-result th { border-top: 1px solid #D9DDE1; border-bottom-color: #D9DDE1; font-weight: 600; }
+    .twin-result td { cursor: pointer; }
+    .twin-result tbody tr:hover td { background: #F7FBFF; }
+    .twin-result-empty { flex: 1; display: flex; align-items: center; justify-content: center; color: #8B98A8; }
+    .no-item { padding: 36px 0 !important; text-align: center; color: var(--text-hint); }
+    @media (max-width: 760px) {
+      .twin-select { flex-direction: column; height: auto; max-height: none; }
+      .twin-rows { max-height: 260px; }
+      .twin-list { flex: none; max-width: none; border-left: none; border-top: 1px solid #D9DDE1; }
+      .twin-result { left: 8px; width: calc(100% - 16px); }
+      .cond-head, .cond-row { grid-template-columns: 16px minmax(0, 1fr) 96px 24px; }
+      .label-hint { display: block; margin: 4px 0 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div id="app-header"></div>
+    <div class="body-wrap">
+      <div id="app-sidebar"></div>
+      <main class="main">
+        <div class="anno-filter-bar" id="annoFilterBar">
+          <span class="anno-filter-label">批注版本：</span>
+          <div class="anno-filter-tags" id="annoFilterTags"></div>
+        </div>
+        <div class="breadcrumb">
+          <a href="节能对比.html">节能对比</a>
+          <span class="sep">/</span>
+          <span class="current">对比方案</span>
+        </div>
+
+        <div class="content-body">
+          <div class="anno anno-version-header" data-version="v3.1">
+            <span class="anno-tag">版本信息</span>
+            <div class="anno-body">
+              <p><b>当前版本：</b>v3.1（初版）</p>
+              <p><b>更新日期：</b>2026-12-16</p>
+              <p><b>变更概述：</b>新增页面。把「比哪个功率、什么情况算同一工况、比哪些时段」配成方案，配一次以后打开节能对比直接出结果。</p>
+              <p><b>本页说明：</b>方案按暖通空调系统存，所有用户共用。入口：节能对比右上角「对比方案」。</p>
+            </div>
+          </div>
+
+          <section class="form-card">
+            <div class="page-back" id="backBtn">
+              <span class="arrow">←</span>
+              <span class="title" id="pageTitle">对比方案</span>
+            </div>
+            <p class="scheme-intro">对比方案定三件事：比哪个功率、什么情况算同一工况、比哪些时段。开 AI 前后的数据，只有每个工况条件都落在同一档，才放在一起比功率；档宽越小比得越准，能匹配上的时间也越少。时段配好后，打开节能对比就直接出结果。</p>
+
+            <div class="anno anno-ux" data-version="v3.1">
+              <span class="anno-tag">交互说明</span>
+              <span class="anno-version">v3.1</span>
+              <span class="anno-source">需求文档</span>
+              <div class="anno-body">
+                <p><b>关联模块：</b>方案列表</p>
+                <ul>
+                  <li>按创建时间从早到晚排，每个系统最多 50 个，满了「新增方案」置灰；一个都没有时显示「还没有方案，点「新增方案」添加」。</li>
+                  <li><b>工况条件：</b>每个条件一行，后面是默认档宽。</li>
+                  <li><b>时段：</b>每段一行，多于 3 段时写前 2 段和「共 N 段」，悬停看全部；没配的写「—」。节能工况还开着的写「至今」。</li>
+                  <li><b>删除：</b>先确认「确定删除方案「X」？」。</li>
+                  <li><b>取数失效：</b>对象或测点被删、工况条件的单位变了，就标出来（对比功率在 W、kW、MW 之间变单位不算）；节能对比页不再列这个方案，重新选测点后恢复。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="block-title">方案列表
+              <div class="block-actions"><button type="button" class="btn btn-sm btn-primary" id="addBtn">新增方案</button></div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table scheme-table">
+                <thead><tr><th>方案名称</th><th>对比功率</th><th>工况条件（默认档宽）</th><th>初始工况时段</th><th>节能工况时段</th><th>操作</th></tr></thead>
+                <tbody id="schemeBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增 / 编辑方案 -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal-content is-edit">
+      <div class="modal-header">
+        <div class="modal-title" id="editTitle">新增方案</div>
+        <div class="modal-close" data-close="editModal">×</div>
+      </div>
+      <div class="modal-body">
+        <div class="anno anno-field" data-version="v3.1">
+          <span class="anno-tag">字段说明</span>
+          <span class="anno-version">v3.1</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>新增 / 编辑方案弹窗（列表「新增方案」「编辑」打开）</p>
+            <ul>
+              <li><b>对比功率：</b>点「选择」选一个功率测点；再选一次就换成新的。</li>
+              <li><b>工况条件：</b>1～5 个，要同时满足。「添加条件」可以一次勾多个，每个测点一行；要换测点，删掉这一行再添加。</li>
+              <li><b>默认档宽：</b>大于 0，最多 2 位小数；节能对比页带出，可以再改。</li>
+              <li><b>时段：</b>选填，每类最多 10 段，点框在日历上选，选法同节能对比页，可以选还没到的日期。节能工况可以先配一部分，「至今」算到查询时。新增方案时带出最近保存过、配了时段的方案的时段，可以改。</li>
+              <li><b>方案名称：</b>最多 30 字，同一系统内不重复（不区分大小写）。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="anno anno-edge" data-version="v3.1">
+          <span class="anno-tag">边界与异常</span>
+          <span class="anno-version">v3.1</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>保存校验（从上到下判断，提示第一处）</p>
+            <ul>
+              <li>对比功率：「请选择对比功率」；测点失效：「对比功率的测点已失效，请重新选择」，该项标红。</li>
+              <li>工况条件：一个都没有：「请添加工况条件」；再逐个看：「第 N 个工况条件的测点已失效，请删除后重新添加」（该行标红）「请填写第 N 个工况条件的档宽」「第 N 个工况条件的档宽须大于 0，最多 2 位小数」。</li>
+              <li>时段：整行空着的不存；其余同节能对比页的时段校验，如「节能工况第 1 段与第 2 段重叠」。</li>
+              <li>「请填写方案名称」；「方案名称已存在」。</li>
+              <li>编辑期间被别人改过或删了：「方案已被他人更新，请刷新后重试」；保存时别人已加满：「每个系统最多 50 个方案」。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">对比功率<span class="required">*</span><span class="label-hint">要看省没省电的那个功率，只选 1 个，如整个空调系统的总功率</span></label>
+          <div class="pick-box" id="powerBox"></div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">工况条件<span class="required">*</span><span class="label-hint">选室外温度、负荷这类 AI 调不了的量，最多 5 个，要同时满足</span></label>
+          <div class="cond-head" id="condHead"><span></span><span>测点</span><span>默认档宽</span><span></span></div>
+          <div id="condRows"></div>
+          <a class="cond-add" id="condAdd">+ 添加条件</a>
+        </div>
+        <div class="form-group">
+          <label class="field-label">初始工况时段<span class="label-hint">没开 AI 的时间</span></label>
+          <div class="seg-list" data-kind="base"></div>
+          <a class="seg-add" data-kind="base">+ 添加时段</a>
+        </div>
+        <div class="form-group">
+          <label class="field-label">节能工况时段<span class="label-hint">开着 AI 的时间，可以先配一部分；还开着就选一直到现在</span></label>
+          <div class="seg-list" data-kind="ai"></div>
+          <a class="seg-add" data-kind="ai">+ 添加时段</a>
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="fName">方案名称<span class="required">*</span></label>
+          <input class="field-control" id="fName" maxlength="30">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="form-error" id="editError"></span>
+        <button type="button" class="btn btn-default" data-close="editModal">取消</button>
+        <button type="button" class="btn btn-primary" id="saveBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 选测点：报表「参数查询 → 测点选择 → 按实例添加」组件 -->
+  <div class="modal-overlay" id="pickModal">
+    <div class="modal-content is-pick">
+      <div class="modal-header">
+        <div class="modal-title" id="pickTitle">添加工况条件</div>
+        <div class="modal-close" data-close="pickModal">×</div>
+      </div>
+      <div class="modal-body">
+        <div class="anno anno-ux" data-version="v3.1">
+          <span class="anno-tag">交互说明</span>
+          <span class="anno-version">v3.1</span>
+          <span class="anno-source">需求文档</span>
+          <div class="anno-body">
+            <p><b>关联模块：</b>选测点弹窗（点「选择」「添加条件」打开）</p>
+            <ul>
+              <li>直接用报表「参数查询 → 测点选择 → 按实例添加」的组件，视图切换、搜索、对象树、勾选和已选择清单都和报表一样，不另做。只加两处：打开时默认能效视图，并展开到当前空调系统。</li>
+              <li>标题：选对比功率时为「选择对比功率」，添加条件时为「添加工况条件」。</li>
+              <li>方案里已经用过的测点置灰，不能再勾。</li>
+              <li>确定时检查，不通过就提示、弹窗不关：没勾「请选择数据项」；「对比功率只能选 1 个测点」；「对比功率要选单位为 W、kW 或 MW 的测点」；「工况条件最多 5 个，还能添加 N 个」；「「X」不是数值测点，不能做工况条件」。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="twin-select">
+          <div class="twin-tree">
+            <div class="twin-view">
+              <label class="twin-view-label" for="pickView">视图</label>
+              <select class="twin-view-select" id="pickView">
+                <option value="space">空间视图</option>
+                <option value="capacity">容量视图</option>
+                <option value="energy">能效视图</option>
+              </select>
+            </div>
+            <div class="twin-search">
+              <svg viewBox="0 0 16 16" fill="none" stroke="#405266" stroke-width="1.4"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>
+              <input id="pickSearch" placeholder="请输入关键字搜索">
+            </div>
+            <div class="twin-rows" id="pickTree"></div>
+            <div class="twin-result is-hidden" id="pickResult">
+              <div class="twin-result-head"><span>搜索结果</span><i id="pickResultClose">×</i></div>
+              <table><thead><tr><th style="width:26%">监控对象</th><th style="width:18%">ID</th><th>位置</th></tr></thead><tbody id="pickResultBody"></tbody></table>
+              <div class="twin-result-empty is-hidden" id="pickResultEmpty">暂无数据</div>
+            </div>
+          </div>
+          <div class="twin-list">
+            <div class="twin-list-head"><span>已选择（<span id="pickedCount">0</span>）</span><a id="pickClear">清除全部</a></div>
+            <div class="twin-list-body" id="pickedList"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-close="pickModal">取消</button>
+        <button type="button" class="btn btn-primary" id="pickOk">确定</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="节能对比"></script>
+  <script src="components/saving-compare-segments.js"></script>
+  <script src="components/saving-compare-data.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const SC = window.SavingCompare;
+      const $ = id => document.getElementById(id);
+      const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const sysKey = SC.cachedSystem();
+      SC.cacheSystem(sysKey);
+      const MAX_SCHEME = 50;
+      let list = SC.loadSchemes(sysKey);
+      let draft = null;      // 编辑中的方案，档宽按输入的文本存
+      let pick = null;       // 选测点弹窗：{ target: 'power' | 'cond', view, open, active, keys }
+
+      $('pageTitle').textContent = `对比方案 · ${SC.SYSTEMS[sysKey].name}`;
+      $('backBtn').addEventListener('click', () => { location.href = `节能对比.html?sys=${sysKey}&from=scheme`; });
+      document.querySelector('.breadcrumb a').href = `节能对比.html?sys=${sysKey}&from=scheme`;
+      const open = (id, on = true) => $(id).classList.toggle('show', on);
+      document.querySelectorAll('[data-close]').forEach(x => x.addEventListener('click', () => open(x.dataset.close, false)));
+      function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg; el.classList.add('show');
+        clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1600);
+      }
+
+      // ---------- 列表 ----------
+      /** 时段每段一行，多于 3 段时写前 2 段和总数 */
+      function segCell(l) {
+        if (!l.length) return '—';
+        const all = l.map(SC.segText), more = l.length > 3;
+        return all.slice(0, more ? 2 : 3).map(t => `<div>${t}</div>`).join('') + (more ? `<div class="seg-more" title="${all.join('\n')}">共 ${l.length} 段</div>` : '');
+      }
+      function render() {
+        $('addBtn').disabled = list.length >= MAX_SCHEME;
+        $('schemeBody').innerHTML = list.map(s => `<tr data-id="${s.id}">
+            <td class="name-cell">${esc(s.name)}${SC.isBroken(sysKey, s) ? ' <span class="flag-tag">取数失效</span>' : ''}</td>
+            <td>${SC.keyText(sysKey, s.power)}</td>
+            <td>${s.conds.map(c => `<div class="cond-line">${SC.keyText(sysKey, c.key)}<span class="cond-width">${c.w} ${SC.unitOf(sysKey, c.key)}</span></div>`).join('')}</td>
+            <td>${segCell(s.base)}</td><td>${segCell(s.ai)}</td>
+            <td class="op-cell"><a class="text-link" data-op="edit">编辑</a><a class="text-link danger" data-op="del">删除</a></td></tr>`).join('')
+          || '<tr><td colspan="6" class="no-item">还没有方案，点「新增方案」添加</td></tr>';
+      }
+      const commit = () => { SC.saveSchemes(sysKey, list); render(); };
+      $('schemeBody').addEventListener('click', e => {
+        const a = e.target.closest('[data-op]');
+        if (!a) return;
+        const id = a.closest('tr').dataset.id;
+        const i = list.findIndex(s => s.id === id), s = list[i];
+        if (a.dataset.op === 'edit') { openEdit(SC.clone(s)); return; }
+        if (!confirm(`确定删除方案「${s.name}」？`)) return;
+        list.splice(i, 1);
+        commit(); toast('已删除');
+      });
+      // 新方案带出最近保存过、配了时段的方案的时段：同一个系统，开关 AI 的时间一般一样
+      $('addBtn').addEventListener('click', () => {
+        const p = list.filter(s => s.base.length || s.ai.length).reduce((a, s) => (a && (a.savedAt || 0) > (s.savedAt || 0) ? a : s), null) || { base: [], ai: [] };
+        openEdit({ id: null, name: '', power: '', conds: [], base: p.base, ai: p.ai });
+      });
+
+      // ---------- 新增 / 编辑 ----------
+      const lost = k => !SC.parse(sysKey, k);
+      const segEd = SC.segEditor($('editModal'), () => { $('editError').textContent = ''; });
+      function renderEdit() {
+        $('editError').textContent = '';
+        $('powerBox').classList.toggle('is-bad', !!draft.power && lost(draft.power));
+        $('powerBox').innerHTML = `<span class="pick-text${draft.power ? '' : ' is-empty'}">${draft.power ? SC.keyText(sysKey, draft.power) : '未选择'}</span><a class="text-link" id="pickPower">选择</a>`;
+        $('condHead').classList.toggle('is-hidden', !draft.conds.length);
+        $('condRows').innerHTML = draft.conds.map((c, i) => `<div class="cond-row"><span class="cond-no">${i + 1}</span>
+            <div class="pick-box${lost(c.key) ? ' is-bad' : ''}">${SC.keyText(sysKey, c.key)}</div>
+            <div class="unit-input"><input class="field-control" inputmode="decimal" maxlength="9" data-w="${i}" value="${esc(c.w)}" aria-label="第 ${i + 1} 个工况条件的默认档宽"><span>${SC.unitOf(sysKey, c.key)}</span></div>
+            <button type="button" class="cond-del" data-del="${i}" title="删除">×</button></div>`).join('');
+        $('condAdd').classList.toggle('is-disabled', draft.conds.length >= SC.MAX_COND);
+      }
+      function openEdit(s) {
+        draft = s;
+        $('editTitle').textContent = s.id ? '编辑方案' : '新增方案';
+        $('fName').value = s.name;
+        segEd.set(s);
+        renderEdit();
+        open('editModal');
+        $('editModal').querySelector('.modal-body').scrollTop = 0;
+      }
+      $('condRows').addEventListener('input', e => {
+        draft.conds[Number(e.target.dataset.w)].w = e.target.value;
+        $('editError').textContent = '';
+      });
+      $('condRows').addEventListener('click', e => {
+        const d = e.target.closest('[data-del]');
+        if (d) { draft.conds.splice(Number(d.dataset.del), 1); renderEdit(); }
+      });
+      $('condAdd').addEventListener('click', () => { if (draft.conds.length < SC.MAX_COND) openPick('cond'); });
+      $('powerBox').addEventListener('click', e => { if (e.target.id === 'pickPower') openPick('power'); });
+
+      function check(name) {
+        if (!draft.power) return '请选择对比功率';
+        if (lost(draft.power)) return '对比功率的测点已失效，请重新选择';
+        if (!draft.conds.length) return '请添加工况条件';
+        for (let i = 0; i < draft.conds.length; i++) {
+          const c = draft.conds[i], no = `第 ${i + 1} 个工况条件`;
+          if (lost(c.key)) return `${no}的测点已失效，请删除后重新添加`;
+          const w = SC.widthError(c.w);
+          if (w) return w === 'empty' ? `请填写${no}的档宽` : `${no}的档宽须大于 0，最多 2 位小数`;
+        }
+        const bad = SC.segError(segEd.get());
+        if (bad) return bad;
+        if (!name) return '请填写方案名称';
+        return list.some(s => s.name.toLowerCase() === name.toLowerCase() && s.id !== draft.id) ? '方案名称已存在' : '';
+      }
+      $('saveBtn').addEventListener('click', () => {
+        const name = $('fName').value.trim(), err = check(name);
+        $('editError').textContent = err;
+        if (err) return;
+        const s = { id: draft.id || 'u' + Date.now(), name, power: draft.power, conds: draft.conds.map(c => ({ key: c.key, w: Number(c.w) })), ...SC.filled(segEd.get()), savedAt: Date.now() };
+        if (draft.id) list[list.findIndex(x => x.id === draft.id)] = s; else list.push(s);
+        commit();
+        open('editModal', false);
+        toast('已保存');
+      });
+
+      // ---------- 选测点：报表「按实例添加」组件 ----------
+      const SYS = SC.SYSTEMS[sysKey];
+      const ICON = {
+        home: '<path d="M8 1.6 1.4 7.2H3v6.6h3.7V10h2.6v3.8H13V7.2h1.6z"/>',
+        proj: '<path d="M1.5 2.2h13v3.2h-13zM1.5 6.6h6v3h-6zM8.7 6.6h5.8v3H8.7zM1.5 10.8h13V14h-13z"/>',
+        bld: '<path fill-rule="evenodd" d="M3 1.5h10v13H3zM5.2 3.6v1.6h2V3.6zm3.6 0v1.6h2V3.6zM5.2 6.8v1.6h2V6.8zm3.6 0v1.6h2V6.8zM5.2 10v1.6h2V10zm3.6 0v1.6h2V10z"/>',
+        sys: '<path d="M8 .9 14.2 4.4v7.2L8 15.1 1.8 11.6V4.4z"/><path d="M8 4.8v3.4M8 8.2 5 10M8 8.2l3 1.8" fill="none" stroke="#fff" stroke-width="1.5"/>',
+        group: '<path d="M1.5 2.5h3.2v3H1.5zM6 2.5h8.5v3H6zM1.5 6.6h3.2v3H1.5zM6 6.6h8.5v3H6zM1.5 10.7h3.2v3H1.5zM6 10.7h8.5v3H6z"/>',
+        dev: '<path d="M1.5 2.4h13v3.2h-13zM1.5 6.5h13v3.2h-13zM1.5 10.6h13v3.2h-13z"/>',
+        folder: '<path d="M1.5 3h4.8l1.5 1.8h6.7V13h-13z"/>',
+        wave: '<path d="M1 12.5c2.4 0 1.8-9 4-9s1.6 9 3.6 9 1.6-9 3.6-9 1.4 9 2.8 9" fill="none" stroke="currentColor" stroke-width="1.6"/>'
+      };
+      /** 当前视图的树：对象下先列下级对象，再列它自己的测点；设备的测点放在「本体」下 */
+      function buildTree() {
+        const points = o => o.items.map(k => ({ id: `${o.gid}_${SC.PT[k].code}`, name: SC.PT[k].name, icon: 'wave', key: `${o.id}.${k}`, kids: [] }));
+        const make = n => {
+          const o = n.o ? SYS.objects.find(x => x.id === n.o) : null;
+          const kids = (n.kids || []).map(make);
+          if (!o) return { id: n.gid, name: n.name, icon: n.icon, kids };
+          const own = o.icon === 'dev' ? [{ id: o.gid + '#', name: '本体', icon: 'folder', check: true, bare: true, kids: points(o) }] : points(o);
+          return { id: o.gid, name: o.name, icon: o.icon, check: o.icon === 'dev', kids: kids.concat(own) };
+        };
+        return { id: 'root', name: '示例园区', icon: 'home', bare: true, kids: SYS.views[pick.view].map(make) };
+      }
+      const leafKeys = n => (n.key ? [n.key] : n.kids.flatMap(leafKeys));
+      const usedKeys = () => [draft.power].concat(draft.conds.map(c => c.key)).filter(Boolean);
+      const freeKeys = n => leafKeys(n).filter(k => !usedKeys().includes(k));
+
+      function openPick(target) {
+        pick = { target, view: 'energy', open: ['root'], active: 'root', keys: [] };
+        // 展开到当前空调系统
+        const trail = (n, up) => (n.id === SYS.objects.find(o => o.id === 'hvac').gid ? up.concat(n.id) : n.kids.reduce((r, k) => r || trail(k, up.concat(n.id)), null));
+        pick.open = trail(buildTree(), []);
+        pick.active = pick.open[pick.open.length - 1];
+        $('pickTitle').textContent = target === 'power' ? '选择对比功率' : '添加工况条件';
+        $('pickView').value = pick.view;
+        $('pickSearch').value = '';
+        $('pickResult').classList.add('is-hidden');
+        renderPick();
+        $('pickTree').scrollTop = 0;
+        open('pickModal');
+      }
+      function renderPick() {
+        const used = usedKeys(), rows = [];
+        pick.nodes = {};
+        const walk = (n, level, parents) => {
+          pick.nodes[n.id] = { n, parents };
+          const on = n.key ? pick.keys.includes(n.key) : n.check && freeKeys(n).length && freeKeys(n).every(k => pick.keys.includes(k));
+          const off = n.key ? used.includes(n.key) : n.check && !freeKeys(n).length;
+          rows.push(`<div class="twin-row${n.id === pick.active ? ' is-active' : ''}${off ? ' is-disabled' : ''}" data-id="${n.id}" style="padding-left:${8 + level * 16}px">
+            <span class="twin-caret${n.kids.length ? '' : ' is-leaf'}${pick.open.includes(n.id) ? ' is-open' : ''}"></span>${n.key || n.check ? `<span class="twin-cb${on ? ' is-on' : ''}"></span>` : ''}<svg class="twin-icon" viewBox="0 0 16 16">${ICON[n.icon]}</svg><span class="twin-name">${n.bare ? '' : n.id + ':'}${n.name}</span></div>`);
+          if (pick.open.includes(n.id)) n.kids.forEach(k => walk(k, level + 1, parents.concat(n)));
+        };
+        walk(buildTree(), 0, []);
+        $('pickTree').innerHTML = rows.join('');
+        $('pickedCount').textContent = pick.keys.length;
+        $('pickedList').innerHTML = pick.keys.map(k => `<div class="twin-item"><span class="twin-item-type">测点</span><span class="twin-item-name">${SC.parse(sysKey, k).item.name}</span><i data-drop="${k}">×</i></div>`).join('');
+      }
+      $('pickTree').addEventListener('click', e => {
+        const row = e.target.closest('.twin-row');
+        if (!row) return;
+        const { n } = pick.nodes[row.dataset.id];
+        if (e.target.classList.contains('twin-caret')) {
+          if (n.kids.length) pick.open = pick.open.includes(n.id) ? pick.open.filter(x => x !== n.id) : pick.open.concat(n.id);
+        } else if (e.target.classList.contains('twin-cb')) {
+          const keys = freeKeys(n), all = keys.every(k => pick.keys.includes(k));
+          pick.keys = all ? pick.keys.filter(k => !keys.includes(k)) : pick.keys.concat(keys.filter(k => !pick.keys.includes(k)));
+        } else pick.active = n.id;
+        renderPick();
+      });
+      $('pickView').addEventListener('change', () => {   // 切视图不清空已选
+        Object.assign(pick, { view: $('pickView').value, open: ['root'], active: 'root' });
+        $('pickResult').classList.add('is-hidden');
+        renderPick();
+      });
+      $('pickSearch').addEventListener('keydown', e => {
+        const word = $('pickSearch').value.trim();
+        if (e.key !== 'Enter' || !word) return;
+        const hits = [];
+        const walk = (n, path) => {
+          if (n.key) return;
+          if (!n.bare && n.name.includes(word)) hits.push({ n, path });
+          n.kids.forEach(k => walk(k, path.concat(n)));
+        };
+        walk(buildTree(), []);
+        $('pickResultBody').innerHTML = hits.map(h => `<tr data-path="${h.path.map(x => x.id).join('|')}" data-id="${h.n.id}"><td>${h.n.name}</td><td>${h.n.id}</td><td title="${h.path.map(x => x.name).join('/')}">${h.path.map(x => x.name).join('/')}</td></tr>`).join('');
+        $('pickResultEmpty').classList.toggle('is-hidden', !!hits.length);
+        $('pickResult').classList.remove('is-hidden');
+      });
+      $('pickResultBody').addEventListener('click', e => {
+        const tr = e.target.closest('tr');
+        pick.open = [...new Set(pick.open.concat(tr.dataset.path.split('|'), tr.dataset.id))];
+        pick.active = tr.dataset.id;
+        renderPick();
+        const row = $('pickTree').querySelector('.is-active');
+        $('pickTree').scrollTop = row.offsetTop - $('pickTree').offsetTop;
+      });
+      $('pickResultClose').addEventListener('click', () => $('pickResult').classList.add('is-hidden'));
+      $('pickClear').addEventListener('click', () => { pick.keys = []; renderPick(); });
+      $('pickedList').addEventListener('click', e => {
+        if (e.target.dataset.drop) { pick.keys = pick.keys.filter(k => k !== e.target.dataset.drop); renderPick(); }
+      });
+      function checkPick() {
+        const kind = k => k.split('.')[1];
+        if (!pick.keys.length) return '请选择数据项';
+        if (pick.target === 'power') {
+          if (pick.keys.length > 1) return '对比功率只能选 1 个测点';
+          return SC.isPower(kind(pick.keys[0])) ? '' : '对比功率要选单位为 W、kW 或 MW 的测点';
+        }
+        const left = SC.MAX_COND - draft.conds.length;
+        if (pick.keys.length > left) return `工况条件最多 ${SC.MAX_COND} 个，还能添加 ${left} 个`;
+        const bad = pick.keys.find(k => !SC.isNumeric(kind(k)));
+        return bad ? `「${SC.PT[kind(bad)].name}」不是数值测点，不能做工况条件` : '';
+      }
+      $('pickOk').addEventListener('click', () => {
+        const err = checkPick();
+        if (err) { toast(err); return; }
+        if (pick.target === 'power') draft.power = pick.keys[0];
+        else draft.conds = draft.conds.concat(pick.keys.map(key => ({ key, w: '' })));
+        renderEdit();
+        open('pickModal', false);
+        const blank = [...document.querySelectorAll('#condRows [data-w]')].find(x => !x.value);
+        if (pick.target === 'cond' && blank) blank.focus();
+      });
+
+      render();
+    });
+  </script>
+  <button type="button" class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter();">批注</button>
+  <script>
+    function initAnnoVersionFilter() {
+      var tags = document.getElementById('annoFilterTags');
+      if (!document.body.classList.contains('annotation-mode')) return;
+      var versions = [];
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) {
+        var v = a.getAttribute('data-version');
+        if (v && versions.indexOf(v) === -1) versions.push(v);
+      });
+      versions.sort(function (a, b) {
+        var na = a.replace(/[^0-9.]/g, '').split('.').map(Number), nb = b.replace(/[^0-9.]/g, '').split('.').map(Number);
+        for (var i = 0; i < Math.max(na.length, nb.length); i++) { if ((nb[i] || 0) !== (na[i] || 0)) return (nb[i] || 0) - (na[i] || 0); }
+        return 0;
+      });
+      tags.innerHTML = '';
+      var allBtn = document.createElement('span');
+      allBtn.className = 'anno-filter-tag active'; allBtn.textContent = '全部';
+      allBtn.onclick = function () { filterAnno('all', versions[0]); setActive(this); };
+      tags.appendChild(allBtn);
+      versions.forEach(function (v) {
+        var btn = document.createElement('span');
+        btn.className = 'anno-filter-tag'; btn.textContent = v;
+        btn.onclick = function () { filterAnno(v, versions[0]); setActive(this); };
+        tags.appendChild(btn);
+      });
+      if (versions.length > 0) filterAnno('all', versions[0]);
+    }
+    function filterAnno(version, latest) {
+      document.querySelectorAll('.anno[data-version]').forEach(function (a) {
+        var v = a.getAttribute('data-version');
+        if (version === 'all') { a.style.display = ''; a.style.opacity = (v === latest) ? '1' : '0.6'; }
+        else { a.style.display = (v === version) ? '' : 'none'; a.style.opacity = '1'; }
+      });
+    }
+    function setActive(el) {
+      el.parentElement.querySelectorAll('.anno-filter-tag').forEach(function (t) { t.classList.remove('active'); });
+      el.classList.add('active');
+    }
+  </script>
+</body>
+</html>
