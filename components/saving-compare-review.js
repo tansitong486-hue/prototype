@@ -98,10 +98,24 @@ window.SavingReview = (() => {
 
   function trialHtml(report, input, result, names, failure, clock) {
     const { trials, stats, suggestion, alternative } = report;
-    const head = input.conds.map((c,i) => `<th>${names[i]}档宽 ${esc(c.unit)}</th>`).join('');
-    const rows = trials.map(({widths,plain,added}) => `<tr>
-      ${widths.map(w => '<td>' + esc(w) + '</td>').join('')}
-      <td>${hours(plain)}</td><td>${added ? hours(added) : '—'}</td><td>${added ? added.periods.map(d => periodText(clock,d)).join('<br>') : '—'}</td></tr>`).join('');
+    const varying = input.conds.map((_,i) => i).filter(i => trials.some(t => t.widths[i] !== trials[0].widths[i]));
+    const addedTrials = trials.filter(t => t.added);
+    const extra = addedTrials.length > 0;
+    const multiplePeriods = new Set(addedTrials.map(t => JSON.stringify(t.added.periods))).size > 1;
+    const powerChanged = varying.some(i => ['W','kW','MW'].includes(input.conds[i].unit));
+    const head = varying.map(i => `<th>${names[i]}档宽 ${esc(input.conds[i].unit)}</th>`).join('');
+    const rows = trials.map(({widths,plain,added}) => {
+      const cells = varying.map(i => esc(widths[i]));
+      cells.push(hours(plain));
+      if (extra) cells.push(added ? hours(added) : '—');
+      if (multiplePeriods) cells.push(added ? added.periods.map(d => periodText(clock,d)).join('<br>') : '—');
+      return '<tr>' + cells.map(text => '<td>' + text + '</td>').join('') + '</tr>';
+    }).join('');
+    const commonPeriod = extra && !multiplePeriods ? addedTrials[0].added.periods.map(d => periodText(clock,d)).join('、') : '';
+    const table = varying.length || extra ? `<div class="sc-scroll"><table class="sc-table">
+      <thead><tr>${head}<th>原时段</th>${extra ? '<th>补时段后</th>' : ''}${multiplePeriods ? '<th>补入的初始时段</th>' : ''}</tr></thead>
+      <tbody>${rows}</tbody></table></div>` : '';
+
     const means = plan => plan.loads.map(({i,before,after,diff}) =>
       `<p>${names[i]}均值（初始 / 节能） ${num(before,1)} / ${num(after,1)} ${esc(input.conds[i].unit)}，相差 ${num(Math.abs(diff),1)} ${esc(input.conds[i].unit)}</p>`).join('');
     const range = (kind,i) => {
@@ -111,14 +125,15 @@ window.SavingReview = (() => {
     const ranges = !result.hours && result.baseHours ? input.conds.map((c,i) =>
       `<p>${names[i]}　初始 ${range('base',i)} ${esc(c.unit)}，节能 ${range('ai',i)} ${esc(c.unit)}</p>`).join('') : '';
     return `<details class="sc-trials"><summary>${alternative ? '查看备选和试算明细' : '查看试算明细'}</summary>
-      ${!result.hours ? '<p>本次参与对比的初始和节能小时数、可比档数均为 0。</p>' : ''}
-      ${suggestion ? '<p>建议方案预计有 ' + num(suggestion.baseOk,0) + ' 个初始小时参与对比，按 ' + input.transitionHours + ' 小时过渡重算。</p>' + means(suggestion) : ''}
+      ${suggestion ? '<p>建议方案预计有 ' + num(suggestion.baseOk,0) + ' 个初始小时参与对比。</p>' + means(suggestion) : ''}
       ${alternative ? '<div class="sc-alt">' + planHtml(alternative,1,input,clock,names,result) + means(alternative) + '</div>' : ''}
       ${ranges}
       ${!failure ? '<p>' + candidateText(stats, '') + '</p>' : ''}
-      <div class="sc-scroll"><table class="sc-table"><thead><tr>${head}<th>原时段</th><th>补时段后</th><th>试算补入的初始时段</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p>表中为可比小时 / 节能有效小时。— 表示本组未补时段。功率类最多放宽到节能有效样本均值绝对值的 20%，不缩小当前档宽。</p>
-      <p>覆盖率至少提高 ${E.GAIN} 个百分点才推荐。优先采用第一组达到 50% 的档宽，均未达到时取覆盖率最高的一组。</p>
+      ${commonPeriod && !suggestion?.days.length ? '<p>试算补入 ' + commonPeriod + '</p>' : ''}
+      ${table}
+      ${table ? '<p>可比小时 / 节能有效小时。' + (extra && addedTrials.length < trials.length ? '— 表示该组未补时段。' : '') +
+        (powerChanged ? '功率类档宽最多放宽到节能有效样本均值绝对值的 20%。' : '') + '</p>' : ''}
+      ${trials.length > 1 ? `<p>覆盖率至少提高 ${E.GAIN} 个百分点才推荐，优先选第一组达到 50% 的档宽。</p>` : ''}
     </details>`;
   }
 
@@ -189,44 +204,138 @@ window.SavingReview = (() => {
       <table class="sc-table"><thead><tr><th>时刻</th>${heads.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   }
 
+  // 按整次查询选择列，分页时保持表头一致。无可比档时仅有节能侧数据。
+  function binTable(result, rows, currentPage, condList, range, tr) {
+    const compare = result.matchedBins > 0;
+    const mixed = compare && result.matchedBins < rows.length;
+    const titles = ['工况档'];
+    if (mixed) titles.push('状态');
+    if (compare) titles.push('初始/节能小时数', '初始/节能平均功率（kW）', '每小时节电量（kWh）', '节能率（%）');
+    else titles.push('节能小时数', '节能平均功率（kW）');
+    const head = '<tr>' + titles.map(t => '<th>' + t + '</th>').join('') + '</tr>';
+    let body = currentPage.map(b => {
+      const cells = [condList(i => range(i,b.at[i]))];
+      if (mixed) cells.push(`<span class="tag status-tag${b.ok ? ' ok' : ''}">${b.status}</span>`);
+      const count = compare ? num(b.h0,0) + '/' + num(b.h1,0) : num(b.h1,0);
+      cells.push(`<button type="button" class="sc-link" data-hour-bin="${b.at.join(',')}" title="查看本档逐小时明细">${count}</button>`);
+      if (compare) cells.push(num(b.p0,1) + '/' + num(b.p1,1), num(b.save,1), num(b.rate,2));
+      else cells.push(num(b.p1,1));
+      return tr(cells);
+    }).join('');
+    if (compare) {
+      const avg = condList(i => result.condAvg[i].map(x => num(x,1)).join('/'), '工况平均（初始/节能）');
+      body += tr(['可比档汇总' + avg, ...(mixed ? [''] : []),
+        num(result.baseOk,0) + '/' + num(result.hours,0), num(result.p0,1) + '/' + num(result.p1,1),
+        num(result.save,1), num(result.rate,2)], 'is-total');
+    }
+    return { head, body };
+  }
+
+  function sampleSummary(r, until) {
+    const parts = until ? ['数据截至 ' + until] : [];
+    if (!r.hours || r.baseHours !== r.baseOk || r.aiHours !== r.hours) {
+      const valid = [];
+      if (r.baseHours) valid.push('初始 ' + num(r.baseHours,0) + ' 小时');
+      if (r.aiHours) valid.push('节能 ' + num(r.aiHours,0) + ' 小时');
+      if (valid.length) parts.push('有效样本　' + valid.join('，'));
+    }
+    // 整类无有效样本时，结论已按类别列出该侧的剔除原因。
+    let drops = r.drop;
+    if (!r.baseHours || !r.aiHours) {
+      drops = {};
+      for (const s of r.samples) if (s.why && r[s.kind + 'Hours']) drops[s.why] = (drops[s.why] || 0) + 1;
+    }
+    const reasons = Object.entries(drops).filter(([,n]) => n > 0).map(([reason,n]) => reason + ' ' + num(n,0) + ' 小时');
+    if (reasons.length) parts.push('剔除　' + reasons.join('，'));
+    return parts.join('　·　');
+  }
+
+
   function history(node, input, result, clock) {
     const size = 24;
     const { samples, bins } = result;
     let page = 1, chosen = null;
     const find = id => node.querySelector('[data-' + id + ']');
     const unit = c => c.unit ? ' ' + esc(c.unit) : '';
-    const heads = input.conds.map(c => `<th>${label(c)}<small>小时均值 · 所在档</small></th>`).join('');
+    const states = [];
+    if (result.hours) states.push('已参与');
+    if (result.baseHours + result.aiHours > result.baseOk + result.hours) states.push('未匹配');
+    const reasons = Object.keys(result.drop).filter(why => result.drop[why]);
+    if (reasons.length) states.push('已剔除');
     node.innerHTML = `<div class="sc-top"><h2>逐小时明细</h2><button type="button" class="sc-close" data-dismiss aria-label="关闭逐小时明细" autofocus>×</button></div>
       <div class="sc-top"><div class="sc-controls">
         <select aria-label="工况类别" data-kind><option value="">全部工况</option><option value="base">初始工况</option><option value="ai">节能工况</option></select>
-        <select aria-label="参与状态" data-state><option value="">全部状态</option><option>已参与</option><option>未匹配</option><option>已剔除</option>
-        ${Object.keys(result.drop).map(why => `<option value="${why}">剔除 · ${why}</option>`).join('')}</select>
+        <select aria-label="参与状态" data-state><option value="">全部状态</option>${states.map(text => '<option>' + text + '</option>').join('')}
+        ${reasons.map(why => `<option value="${why}">剔除 · ${why}</option>`).join('')}</select>
         <input type="date" aria-label="筛选日期" data-date>
         <button type="button" class="sc-link" data-reset>重置筛选</button>
       </div><span class="sc-muted">数据截至 ${clock.hourText(input.now).replace('T',' ')}</span></div>
       <div data-bin-info></div>
       <div data-summary class="sc-summary"></div>
       <div data-viewport class="sc-scroll sc-hour-table"><table class="sc-table">
-        <thead><tr><th>时间</th><th>所属时段</th><th>参与状态</th><th>${esc(input.power.text || input.power.name)}（kW）<small>对比功率</small></th>${heads}<th>5 分钟点</th></tr></thead>
+        <thead><tr data-headers></tr></thead>
         <tbody data-rows></tbody></table></div>
       <div class="sc-pages"><span class="sc-muted">筛选仅影响本表，导出包含全部小时。</span><span data-count></span><button type="button" class="sc-link" data-prev>上一页</button>
         <label>第 <input type="number" min="1" aria-label="页码" data-page> / <span data-pages></span> 页</label>
         <button type="button" class="sc-link" data-next>下一页</button></div>`;
     const kind = find('kind'), state = find('state'), date = find('date');
+    kind.hidden = !samples.some(s => s.kind === 'base') || !samples.some(s => s.kind === 'ai');
+    const day = s => clock.hourText(s.t).slice(0,10);
+    const firstDay = samples.length && day(samples[0]);
+    date.hidden = !samples.some(s => day(s) !== firstDay);
     let filtered = samples;
     const matches = s => s.status === '已参与';
     const key = s => s.at && s.at.join(',');
+    const segment = s => (s.kind === 'base' ? '初始' : '节能') + (input.segs[s.kind].length > 1 ? `第 ${s.seg} 段` : '工况');
+    const status = s => s.why ? '已剔除 · ' + s.why : matches(s) ? '已参与' : '未匹配 · ' + s.status;
+    let columns;
+
+    function updateColumns() {
+      const first = filtered[0];
+      const same = get => first && filtered.every(s => get(s) === get(first));
+      const common = [];
+      columns = [{ title: '时间', cell: s => hourText(clock,s.t) }];
+      if (same(segment)) common.push(segment(first));
+      else columns.push({title: '所属时段', cell: segment});
+      if (same(status)) common.push(status(first));
+      else {
+        columns.push({ title: '参与状态', cell: s =>
+          `<span class="sc-badge ${s.why ? 'sc-out' : matches(s) ? 'sc-in' : ''}">${status(s)}</span>` });
+        const used = filtered.filter(matches).length, dropped = filtered.filter(s => s.why).length;
+        for (const [text,n] of [['已参与',used],['未匹配',filtered.length-used-dropped],['已剔除',dropped]]) {
+          if (n) common.push(text + ' ' + num(n,0) + ' 小时');
+        }
+      }
+      const measure = (title, value, digits, index) => {
+        if (first && !filtered.some(s => value(s) != null)) {
+          common.push(title + '无有效均值');
+          return;
+        }
+        const showBin = index !== undefined && !chosen && filtered.some(s => s.at);
+        const fixedBin = showBin && same(s => s.at?.[index]);
+        const range = s => E.rangeText(s.at[index], input.conds[index].width);
+        const sub = fixedBin ? '所在档 ' + range(first) : showBin ? '小时均值 · 所在档' : '';
+        columns.push({
+          title: title + (sub ? '<small>' + sub + '</small>' : ''),
+          cell: s => num(value(s),digits) + (showBin && !fixedBin && s.at ? '<small>' + range(s) + '</small>' : '')
+        });
+      };
+      measure(esc(input.power.text || input.power.name) + '（kW）', s => s.power, 1);
+      input.conds.forEach((c,j) => measure(label(c),s => s.v[j],2,j));
+      columns.push({title:'5 分钟点',cell: (_,i) => `<button type="button" class="sc-link" aria-expanded="false" data-inspect="${i}">核对</button>`});
+      find('headers').innerHTML = columns.map(c => '<th>' + c.title + '</th>').join('');
+      find('summary').innerHTML = common.join('　');
+      find('reset').hidden = !kind.value && !state.value && !date.value;
+    }
     function draw() {
       const pages = Math.max(1, Math.ceil(filtered.length / size));
       page = Math.min(Math.max(1, page), pages);
       const offset = (page - 1) * size;
-      find('rows').innerHTML = filtered.slice(offset, offset + size).map((s,i) => {
-        const cells = input.conds.map((c,j) => `<td>${num(s.v[j],2)}<small>${s.at ? E.rangeText(s.at[j],c.width) : '—'}</small></td>`).join('');
-        const status = s.why ? '已剔除 · ' + s.why : matches(s) ? '已参与' : '未匹配 · ' + s.status;
-        return `<tr><td>${hourText(clock,s.t)}</td><td>${s.kind === 'base' ? '初始' : '节能'}第 ${s.seg} 段</td>
-          <td><span class="sc-badge ${s.why ? 'sc-out' : matches(s) ? 'sc-in' : ''}">${status}</span></td><td>${num(s.power,1)}</td>${cells}
-          <td><button type="button" class="sc-link" aria-expanded="false" data-inspect="${offset+i}">核对</button></td></tr>`;
-      }).join('') || `<tr><td class="sc-none" colspan="${input.conds.length + 5}">${samples.length ? '没有符合筛选条件的小时' : '所选时段尚无已结束的小时'}</td></tr>`;
+      find('rows').innerHTML = filtered.slice(offset, offset + size).map((s,i) =>
+        '<tr>' + columns.map(c => '<td>' + c.cell(s,offset+i) + '</td>').join('') + '</tr>'
+      ).join('') || `<tr><td class="sc-none" colspan="${columns.length}">没有符合筛选条件的小时</td></tr>`;
+      for (const control of [find('prev'),find('page').parentElement,find('next')]) control.hidden = pages <= 1;
+
       find('count').textContent = `共 ${num(filtered.length,0)} 小时`;
       find('pages').textContent = pages;
       find('page').max = pages;
@@ -240,6 +349,7 @@ window.SavingReview = (() => {
       info.innerHTML = chosen ? `<div class="sc-bin">当前工况档　${input.conds.map((c,i) => esc(c.text || c.name) + ' ' + E.rangeText(chosen.at[i], c.width) + unit(c)).join('　')}
         <button type="button" class="sc-link" data-clear-bin>查看全部档</button></div>` : '';
       const matchKey = chosen && key(chosen);
+      state.hidden = !!chosen || (states.length <= 1 && reasons.length <= 1);
       filtered = samples.filter(s => {
         if (chosen && key(s) !== matchKey) return false;
         if (kind.value && s.kind !== kind.value) return false;
@@ -247,8 +357,7 @@ window.SavingReview = (() => {
         if (state.value === '未匹配') return !s.why && !matches(s);
         return !state.value || state.value === s.status || state.value === s.why;
       });
-      const used = filtered.filter(matches).length, dropped = filtered.filter(s => s.why).length;
-      find('summary').textContent = `已参与 ${num(used,0)} 小时　未匹配 ${num(filtered.length-used-dropped,0)} 小时　已剔除 ${num(dropped,0)} 小时`;
+      updateColumns();
       page = 1;
       draw();
     }
@@ -272,7 +381,7 @@ window.SavingReview = (() => {
         if (expanded) row.nextElementSibling.remove();
         else {
           const sample = filtered[Number(data.inspect)];
-          row.insertAdjacentHTML('afterend', `<tr><td colspan="${input.conds.length+5}" class="sc-expanded">${pointsHtml(input,sample)}</td></tr>`);
+          row.insertAdjacentHTML('afterend', `<tr><td colspan="${columns.length}" class="sc-expanded">${pointsHtml(input,sample)}</td></tr>`);
         }
         button.setAttribute('aria-expanded', String(!expanded));
         button.textContent = expanded ? '收起' : '核对';
@@ -286,5 +395,5 @@ window.SavingReview = (() => {
     };
   }
 
-  return { advise, history, hourText, noSampleReason, mismatch };
+  return { advise, history, hourText, noSampleReason, mismatch, binTable, sampleSummary };
 })();
