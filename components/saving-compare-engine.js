@@ -224,128 +224,117 @@
     return vals;
   }
 
-  // 线性单调队列检测卡值窗口，将落在 [segStart, segEnd) 内的卡值点所属小时标记到 hourStuck
-  function markStuckHours(vals, leadSlots, segSlots, unit, hourStuck) {
-    const n = vals.length;
-    if (n < STUCK_WINDOW) return;
-
-    // 按原单位与折算后 0.01 kW 的等价阈值比较，避免乘除 1000 引入浮点误差
+  // 先标点再算均值，窗口覆盖重叠的点只扣一次。索引以 5 分钟为单位。
+  function stuckMask(vals, unit, isPower) {
+    const size = isPower ? 12 : STUCK_WINDOW;
+    const required = isPower ? size : 36;
     const exp = unit === 'W' ? 1 : unit === 'MW' ? -5 : -2;
-    const minQ = new Int32Array(n);
-    const maxQ = new Int32Array(n);
-    const diff = new Int32Array(n + 1);
-    let minH = 0, minT = 0;
-    let maxH = 0, maxT = 0;
-    let validCount = 0;
-
-    for (let i = 0; i < n; i++) {
+    const diff = new Int32Array(vals.length + 1);
+    const minQ = [], maxQ = [], valid = [];
+    for (let i = 0; i < vals.length; i++) {
+      const start = i + 1 - size;
+      if (valid[0] < start) valid.shift();
+      if (minQ[0] < start) minQ.shift();
+      if (maxQ[0] < start) maxQ.shift();
       const v = vals[i];
-      if (v === v) { // !Number.isNaN(v)
-        validCount++;
-        while (minT > minH && vals[minQ[minT - 1]] >= v) minT--;
-        minQ[minT++] = i;
-        while (maxT > maxH && vals[maxQ[maxT - 1]] <= v) maxT--;
-        maxQ[maxT++] = i;
+      if (Number.isFinite(v) && (!isPower || v > 0)) {
+        valid.push(i);
+        while (minQ.length && vals[minQ[minQ.length - 1]] >= v) minQ.pop();
+        while (maxQ.length && vals[maxQ[maxQ.length - 1]] <= v) maxQ.pop();
+        minQ.push(i);
+        maxQ.push(i);
       }
-      if (i >= STUCK_WINDOW) {
-        const out = i - STUCK_WINDOW;
-        const ov = vals[out];
-        if (ov === ov) validCount--;
-        if (minH < minT && minQ[minH] === out) minH++;
-        if (maxH < maxT && maxQ[maxH] === out) maxH++;
-      }
-      if (i >= STUCK_WINDOW - 1 && validCount >= 36) {
-        const minV = vals[minQ[minH]];
-        const maxV = vals[maxQ[maxH]];
-        if (decimalDiffLt(maxV, minV, exp)) {
-          diff[i - STUCK_WINDOW + 1]++;
-          diff[i + 1]--;
-        }
+      if (start < 0 || valid.length < required) continue;
+      if (!isPower && valid[valid.length - 1] - valid[0] < 5 * SLOTS_PER_HOUR) continue;
+      if (decimalDiffLt(vals[maxQ[0]], vals[minQ[0]], exp)) {
+        diff[start]++;
+        diff[i + 1]--;
       }
     }
-
-    let cover = 0;
-    const endSlot = leadSlots + segSlots;
-    for (let i = 0; i < endSlot; i++) {
-      cover += diff[i];
-      // 仅窗口内有值的点算卡值
-      if (cover > 0 && i >= leadSlots && vals[i] === vals[i]) {
-        hourStuck[((i - leadSlots) / SLOTS_PER_HOUR) | 0] = 1;
-      }
-    }
+    for (let i = 1; i < vals.length; i++) diff[i] += diff[i - 1];
+    return diff;
   }
 
-  // 计算每小时均值（12 个整点中有效点 >= 6 才有效），返回 Float64Array（缺值为 NaN）
-  function computeHourlyAvgs(vals, leadSlots, segHours, powerUnit) {
-    const out = new Float64Array(segHours);
-    for (let h = 0; h < segHours; h++) {
-      const base = leadSlots + h * SLOTS_PER_HOUR;
-      let sum = 0;
-      let cnt = 0;
-      for (let k = 0; k < SLOTS_PER_HOUR; k++) {
-        const v = vals[base + k];
-        if (v === v) {
-          sum += v;
-          cnt++;
-        }
-      }
-      if (cnt < 6) {
-        out[h] = NaN;
-      } else {
-        const avg = sum / cnt;
-        // W 除以 1000 而非乘以 0.001，避免二进制小数误差
-        out[h] = powerUnit === 'W' ? avg / 1000 : powerUnit === 'MW' ? avg * 1000 : avg;
-      }
-    }
-    return out;
+  function pointReason(v, isPower, frozen) {
+    if (!Number.isFinite(v)) return '缺数';
+    if (isPower && v <= 0) return '非正功率';
+    return frozen ? '卡值' : '';
   }
 
-  function compute(input) {
+  function checkStuckFor(c) {
+    return STUCK_UNITS.has(c.unit) && !(c.name || '').includes('设定');
+  }
+
+  // 复核只读本次查询已有的原值。和小时均值使用相同的时间对齐、前后扩取和滑窗。
+  function inspectHour({ now, power, conds, series }, t) {
+    const start = t - STUCK_PAD, end = Math.min(t + HOUR + STUCK_PAD, now);
+    return [power, ...conds].map((point, i) => {
+      const vals = alignSeriesRange(series[point.id], start, end);
+      const frozen = (!i || checkStuckFor(point)) && stuckMask(vals, point.unit, !i);
+      return Array.from({ length: SLOTS_PER_HOUR }, (_, j) => {
+        const idx = STUCK_PAD / STEP + j, v = vals[idx];
+        return { value: Number.isFinite(v) ? v : null, why: pointReason(v, !i, frozen && frozen[idx]) };
+      });
+    });
+  }
+
+  function hourly(vals, lead, hours, unit, isPower, checkStuck) {
+    // 常见的 6 位以内小数用整数累加，避免 180.05 的小时均值因浮点累加被显示为 180.0。
+    // 只有能无损还原且累加安全时才走该路径，更高精度的输入保留原值。
+    const scale = 1e6;
+    const divisor = !isPower ? 1 : unit === 'W' ? 1000 : unit === 'MW' ? 0.001 : 1;
+    const frozen = checkStuck ? stuckMask(vals, unit, isPower) : null;
+    const avg = new Float64Array(hours).fill(NaN);
+    const missing = new Uint8Array(hours), abnormal = new Uint8Array(hours);
+    for (let h = 0; h < hours; h++) {
+      let raw = 0, usable = 0, count = 0, sum = 0, scaledSum = 0;
+      let exact = true;
+      const first = lead + h * SLOTS_PER_HOUR;
+      for (let i = first; i < first + SLOTS_PER_HOUR; i++) {
+        const v = vals[i];
+        const reason = pointReason(v, isPower, frozen && frozen[i]);
+        if (reason === '缺数') continue;
+        raw++;
+        if (reason === '非正功率') continue;
+        usable++;
+        if (reason) continue;
+        sum += v;
+        const scaled = Math.round(v * scale);
+        scaledSum += scaled;
+        if (scaled / scale !== v || !Number.isSafeInteger(scaledSum)) exact = false;
+        count++;
+      }
+      missing[h] = raw < 6;
+      abnormal[h] = isPower && usable < 6;
+      if (count < 6) continue;
+      avg[h] = exact ? scaledSum / (scale * divisor * count) : sum / count / divisor;
+    }
+    return { avg, missing, abnormal };
+  }
+
+  function cleanSamples(input) {
     const { now, power, conds, segs, series } = input;
-    const numConds = conds.length;
-    const condMeta = conds.map((c) => ({
-      id: c.id,
-      unit: c.unit,
-      checkStuck: STUCK_UNITS.has(c.unit) && !(c.name && c.name.includes('设定')),
-      w10000: parseWidth(c.width).w10000,
-    }));
-
-    const drop = { '切换过渡': 0, '缺数': 0, '功率异常': 0, '测点卡值': 0 };
+    const transitionHours = input.transitionHours ?? 2;
+    if (![0, 1, 2, 3].includes(transitionHours)) throw new RangeError('请选择切换过渡时长');
     const samples = [];
-    const binMap = new Map();
-    let baseHours = 0;
-    let aiHours = 0;
-
     const kinds = ['base', 'ai'];
     for (let ki = 0; ki < kinds.length; ki++) {
       const kind = kinds[ki];
       const rawSegs = (segs && segs[kind]) || [];
       const merged = mergeKindSegs(rawSegs, now);
 
-      // 按合并后的段预计算小时均值与小时卡值标记
+      // 只按所选时段的原边界认定切换，短段全部被扣也保留其结束边界。
+      const oppositeEnds = new Set(mergeKindSegs(segs && segs[kinds[1 - ki]], now).map(s => s[1]));
       const mergedData = merged.map(([ms, me]) => {
         const segHours = (me - ms) / HOUR;
-        const segSlots = segHours * SLOTS_PER_HOUR;
         const rangeStart = ms - STUCK_PAD;
         const rangeEnd = Math.min(me + STUCK_PAD, now);
         const leadSlots = (ms - rangeStart) / STEP;
-        const hourStuck = new Uint8Array(segHours);
-
-        const pRaw = series && series[power.id];
-        const pVals = alignSeriesRange(pRaw, rangeStart, rangeEnd);
-        const powerAvg = computeHourlyAvgs(pVals, leadSlots, segHours, power.unit);
-        markStuckHours(pVals, leadSlots, segSlots, power.unit, hourStuck);
-
-        const condAvgs = new Array(numConds);
-        for (let ci = 0; ci < numConds; ci++) {
-          const cm = condMeta[ci];
-          const cVals = alignSeriesRange(series && series[cm.id], rangeStart, rangeEnd);
-          condAvgs[ci] = computeHourlyAvgs(cVals, leadSlots, segHours, null);
-          if (cm.checkStuck) {
-            markStuckHours(cVals, leadSlots, segSlots, cm.unit, hourStuck);
-          }
-        }
-        return { start: ms, end: me, powerAvg, condAvgs, hourStuck };
+        const read = id => alignSeriesRange(series && series[id], rangeStart, rangeEnd);
+        const p = hourly(read(power.id), leadSlots, segHours, power.unit, true, true);
+        const cs = conds.map(c => hourly(read(c.id), leadSlots, segHours, c.unit, false, checkStuckFor(c)));
+        const keepFrom = oppositeEnds.has(ms) ? ms + transitionHours * HOUR : ms;
+        return { start: ms, end: me, keepFrom, p, cs };
       });
 
       // samples 需按 input 段顺序（seg 从 1 起）和时间排
@@ -367,68 +356,59 @@
         const segNo = si + 1;
         for (let t = s; t < e; t += HOUR) {
           const hIdx = (t - md.start) / HOUR;
-          const pv = md.powerAvg[hIdx];
-          const powerVal = pv === pv ? pv : null;
-          const v = new Array(numConds);
-          let hasMissing = powerVal === null;
-          for (let ci = 0; ci < numConds; ci++) {
-            const cv = md.condAvgs[ci][hIdx];
-            if (cv === cv) {
-              v[ci] = cv;
-            } else {
-              v[ci] = null;
-              hasMissing = true;
-            }
-          }
-
-          // 按规则顺序判定剔除原因，只记第一条
+          const value = point => Number.isFinite(point.avg[hIdx]) ? point.avg[hIdx] : null;
+          const powerVal = value(md.p);
+          const v = md.cs.map(value);
           let why = '';
-          if (t < md.start + 2 * HOUR) {
-            why = '切换过渡';
-          } else if (hasMissing) {
-            why = '缺数';
-          } else if (powerVal <= 0) {
-            why = '功率异常';
-          } else if (md.hourStuck[hIdx]) {
-            why = '测点卡值';
-          }
+          if (t < md.keepFrom) why = '切换过渡';
+          else if (md.p.missing[hIdx] || md.cs.some(c => c.missing[hIdx])) why = '缺数';
+          else if (md.p.abnormal[hIdx]) why = '功率异常';
+          else if (powerVal === null || v.includes(null)) why = '测点卡值';
 
-          let at = null;
-          if (why) {
-            drop[why]++;
-          } else {
-            at = new Array(numConds);
-            for (let ci = 0; ci < numConds; ci++) {
-              at[ci] = binIndex(v[ci], condMeta[ci].w10000);
-            }
-            const key = at.join(',');
-            let b = binMap.get(key);
-            if (!b) {
-              b = {
-                at,
-                h0: 0, h1: 0,
-                p0Sum: 0, p1Sum: 0,
-                c0Sum: new Float64Array(numConds),
-                c1Sum: new Float64Array(numConds),
-              };
-              binMap.set(key, b);
-            }
-            if (kind === 'base') {
-              baseHours++;
-              b.h0++;
-              b.p0Sum += powerVal;
-              for (let ci = 0; ci < numConds; ci++) b.c0Sum[ci] += v[ci];
-            } else {
-              aiHours++;
-              b.h1++;
-              b.p1Sum += powerVal;
-              for (let ci = 0; ci < numConds; ci++) b.c1Sum[ci] += v[ci];
-            }
-          }
-
-          samples.push({ kind, seg: segNo, t, power: powerVal, v, at, why });
+          samples.push({ kind, seg: segNo, t, power: powerVal, v, at: null, why });
         }
       }
+    }
+    return samples;
+  }
+
+  const indexes = (s, scales) => s.v.map((value, i) => binIndex(value, scales[i]));
+
+  function compute(input) {
+    return aggregate(cleanSamples(input), input.conds.map(c => c.width), input.transitionHours ?? 2);
+  }
+
+  // 指标、推荐预览共用一套分档与加权汇总。传入新样本，避免修改上次查询。
+  function aggregate(samples, widths, transitionHours) {
+    const numConds = widths.length, scales = widths.map(w => parseWidth(w).w10000);
+    const drop = { '切换过渡': 0, '缺数': 0, '功率异常': 0, '测点卡值': 0 };
+    const binMap = new Map();
+    let baseHours = 0, aiHours = 0;
+    for (const s of samples) {
+      if (s.why) { drop[s.why]++; continue; }
+      const at = s.at = indexes(s, scales);
+      const key = at.join(',');
+      let b = binMap.get(key);
+      if (!b) {
+        b = { at, h0: 0, h1: 0, p0Sum: 0, p1Sum: 0,
+          c0Sum: new Float64Array(numConds), c1Sum: new Float64Array(numConds) };
+        binMap.set(key, b);
+      }
+      if (s.kind === 'base') {
+        baseHours++;
+        b.h0++;
+        b.p0Sum += s.power;
+        for (let i = 0; i < numConds; i++) b.c0Sum[i] += s.v[i];
+      } else {
+        aiHours++;
+        b.h1++;
+        b.p1Sum += s.power;
+        for (let i = 0; i < numConds; i++) b.c1Sum[i] += s.v[i];
+      }
+    }
+    for (const s of samples) {
+      const b = s.at && binMap.get(s.at.join(','));
+      s.status = s.why ? '已剔除' : b.h0 && b.h1 ? '已参与' : b.h0 ? '节能无此工况' : '初始无此工况';
     }
 
     const rawBins = Array.from(binMap.values());
@@ -484,6 +464,8 @@
       bins,
       hours,
       baseOk,
+      transitionHours,
+      matchedBins: bins.filter(b => b.ok).length,
       p0,
       p1,
       save,
@@ -497,79 +479,198 @@
     };
   }
 
-  // 匹配的时间太少时，找一个改动最小、能匹配上一半以上的设置
-  const GOOD = 50;                    // 匹配覆盖率（%）到这个数就不再往下试
-  const DAY_HOURS = 18;               // 一天里有效样本不到这么多小时的，不建议
-  const MAX_SEG = 10, MAX_HOURS = 8784;   // 每类最多 10 段、合计 366 天，加完超过的不建议
-  const GAIN = 10;                    // 匹配覆盖率提高不到这么多个百分点的，不值得改
+  const GOOD = 50, GAIN = 10;
+  const MAX_SEG = 10, MAX_HOURS = 8784, MAX_ADD = 7;
   const KW = new Set(['W', 'kW', 'MW']);
 
-  // 建议的档宽：第 1 级温度 1 ℃、相对湿度 5 %RH、功率类取节能工况平均值的 5%（1 位有效数字），第 2 级翻倍；比现在窄的不动
-  function widerWidths(conds, avg, level) {
-    return conds.map((c, i) => {
-      const w = c.unit === '℃' ? level : c.unit === '%RH' ? 5 * level
-        : KW.has(c.unit) ? Math.max(0.01, Math.round(Number((Math.abs(avg[i]) * 0.05 * level).toPrecision(1)) * 100) / 100) : 0;
-      return w > Number(c.width) ? String(w) : c.width;
-    });
+  // 取左闭右开区间的补集，保留当天已经结束的整小时。
+  function freeSlots(start, end, busy) {
+    const out = [];
+    for (const [a, b] of mergeKindSegs(busy, end)) {
+      if (start < a) out.push([start, a]);
+      start = Math.max(start, b);
+    }
+    if (start < end) out.push([start, end]);
+    return out;
   }
 
-  /**
-   * input 同 compute；days 为可以加进初始工况的整天 [[start, end], ...]，按时间从早到晚。
-   * 返回 { widths, days, hours, aiHours, coverage }；没有明显更好的返回 null
-   */
-  function suggest(input, days) {
-    const run = (widths, base) => compute({ ...input, conds: input.conds.map((c, i) => ({ ...c, width: widths[i] })), segs: { base, ai: input.segs.ai } });
-    const current = input.conds.map((c) => c.width);
-    const r0 = run(current, input.segs.base);
-    if (!r0.aiHours) return null;
-    const ai = r0.samples.filter((s) => s.kind === 'ai' && !s.why);
-    const avg = current.map((_, i) => ai.reduce((t, s) => t + s.v[i], 0) / ai.length);
-
-    // 每次挑能多匹配最多小时的一天，一样多时取晚的；匹配到八成、多不出 5% 或满 7 天就停
-    function pickDays(widths) {
-      const have = new Set(run(widths, input.segs.base).bins.filter((b) => b.h0).map((b) => b.at.join()));
-      const all = run(widths, days);
-      const need = new Map(all.bins.filter((b) => b.h1 && !have.has(b.at.join())).map((b) => [b.at.join(), b.h1]));
-      let left = 0;
-      need.forEach((h) => { left += h; });
-      const list = days.map((d) => ({ d, keys: all.samples.filter((s) => s.kind === 'base' && !s.why && s.t >= d[0] && s.t < d[1]).map((s) => s.at.join()) }))
-        .filter((x) => x.keys.length >= DAY_HOURS).map((x) => ({ d: x.d, keys: new Set(x.keys) }));
-      const picked = [];
-      while (picked.length < 7 && left > 0.2 * all.aiHours) {
-        let best = null, most = 0;
-        list.forEach((x) => {
-          let h = 0;
-          x.keys.forEach((k) => { h += need.get(k) || 0; });
-          if (h >= most && h > 0) { best = x; most = h; }
-        });
-        if (!best || most < 0.05 * all.aiHours) break;
-        picked.push(best.d);
-        best.keys.forEach((k) => need.delete(k));
-        left -= most;
+  function candidatePeriods({ segs, now }, clock) {
+    const ai = mergeKindSegs(segs.ai, now);
+    if (!ai.length) return [];
+    const day = (t, n) => clock.addDay(clock.hourText(t).slice(0, 10), n);
+    const midnight = d => clock.sec(d + 'T00:00');
+    const first = day(ai[0][0], -30);
+    const end = Math.min(now, midnight(day(ai[ai.length - 1][1] - 1, 31)));
+    const gaps = freeSlots(midnight(first), end, segs.base.concat(segs.ai));
+    const periods = [];
+    for (let [a, b] of gaps) {
+      while (a < b) {
+        const stop = Math.min(b, midnight(day(a, 1)));
+        periods.push([a, stop]);
+        a = stop;
       }
-      return picked.sort((a, b) => a[0] - b[0]);
     }
-
-    let best = null;
-    const tried = new Set();
-    for (const [level, more] of [[0, true], [1, false], [1, true], [2, false], [2, true]]) {
-      const widths = level ? widerWidths(input.conds, avg, level) : current;
-      const add = more ? pickDays(widths) : [];
-      const key = widths.join() + '|' + add.join();
-      if (tried.has(key) || (!add.length && widths.join() === current.join())) continue;
-      tried.add(key);
-      const base = input.segs.base.concat(add);
-      const merged = mergeKindSegs(base, input.now);
-      if (merged.length > MAX_SEG || merged.reduce((t, [a, b]) => t + b - a, 0) > MAX_HOURS * HOUR) continue;
-      const r = run(widths, base);
-      if (r.coverage < r0.coverage + GAIN) continue;
-      if (!best || r.coverage > best.coverage) best = { widths, days: add, hours: r.hours, aiHours: r.aiHours, coverage: r.coverage };
-      if (r.coverage >= GOOD) break;
-    }
-    return best;
+    return periods;
   }
 
-  const api = { compute, fetchRanges, suggest, GOOD, num, rangeText };
+  // 按 5%～20% 逐个百分点试，功率保留一位有效数字。四舍五入会越过 20% 时向下取。
+  function widthSteps(conds, ai) {
+    const means = conds.map((_, i) => Math.abs(ai.reduce((sum, s) => sum + s.v[i], 0) / ai.length));
+    const steps = [conds.map(c => c.width)];
+    for (let pct = 5; pct <= 20; pct++) {
+      const prev = steps[steps.length - 1];
+      const next = conds.map((c, i) => {
+        let w = 0;
+        if (c.unit === '℃') w = pct < 10 ? 1 : 2;
+        if (c.unit === '%RH') w = pct < 10 ? 5 : 10;
+        if (KW.has(c.unit) && means[i] > 0) {
+          const limit = means[i] / 5;
+          const step = Math.max(0.01, 10 ** Math.floor(Math.log10(means[i] * pct / 100)));
+          const rounded = Math.round(means[i] * pct / (100 * step));
+          const cap = Math.floor(limit / step + 1e-10);
+          w = Number((Math.min(cap, Math.max(1, rounded)) * step).toFixed(2));
+        }
+        return w > Number(prev[i]) && String(w).length <= 9 ? String(w) : prev[i];
+      });
+      if (next.some((w, i) => w !== prev[i])) steps.push(next);
+    }
+    return steps;
+  }
+
+  // 每次只清洗一次补充范围。以日界、已选时段和无效小时分开，不按节电效果挑小时。
+  function candidates(input, periods, ai, stats) {
+    const { segs, now } = input;
+    const cut = (input.transitionHours ?? 2) * HOUR;
+    const merged = mergeKindSegs(segs.ai, now);
+    const ends = new Set(merged.map(s => s[1]));
+    const affected = new Map(merged.map(([a, b]) => [a, ai.filter(s => s.t >= a && s.t < Math.min(b, a + cut))]));
+    const extra = cleanSamples({ ...input, segs: { base: periods, ai: [] } });
+    const runs = [];
+    for (const s of extra) {
+      stats.free++;
+      if (s.why) { stats.drop[s.why]++; continue; }
+      const prev = runs[runs.length - 1];
+      if (prev && prev.seg === s.seg && prev.end === s.t) {
+        prev.end += HOUR;
+        prev.rows.push(s);
+      } else {
+        runs.push({ seg: s.seg, start: s.t, end: s.t + HOUR, rows: [s] });
+      }
+    }
+    const choices = [];
+    for (const { start, end, rows } of runs) {
+      const keep = ends.has(start) ? rows.slice(cut / HOUR) : rows;
+      stats.drop['切换过渡'] += rows.length - keep.length;
+      stats.valid += keep.length;
+      if (keep.length) choices.push({ period: [start, end], keep, remove: affected.get(end) || [] });
+    }
+    return choices;
+  }
+
+  // 预先按档统计可匹配小时。每补一段，只需增添它的初始档并扣掉新触发的节能过渡。
+  function tryWidths(input, widths, base, ai, choices, stats) {
+    const scales = widths.map(w => parseWidth(w).w10000);
+    const key = s => indexes(s, scales).join(',');
+    const have = new Set(base.map(key)), counts = new Map();
+    let matched = 0, total = ai.length;
+    for (const s of ai) {
+      const k = key(s);
+      counts.set(k, (counts.get(k) || 0) + 1);
+      if (have.has(k)) matched++;
+    }
+    const picked = [];
+    const score = () => ({ widths, hours: matched, aiHours: total, coverage: 100 * matched / total, picked: picked.slice() });
+    const plain = score();
+    if (!choices.length || matched * 5 >= total * 4) return { plain };
+    const list = choices.map(c => ({ ...c, keys: new Set(c.keep.map(key)), cuts: c.remove.map(key) }));
+    let segments = input.segs.base;
+    let duration = mergeKindSegs(segments, input.now).reduce((sum, [a,b]) => sum + (b-a) / HOUR, 0);
+    while (picked.length < MAX_ADD && matched * 5 < total * 4) {
+      let best, most = 0;
+      for (const x of list) {
+        if (picked.includes(x)) continue;
+        let gain = 0;
+        for (const k of x.keys) if (!have.has(k)) gain += counts.get(k) || 0;
+        if (gain === 0) continue;
+        for (const k of x.cuts) if (have.has(k) || x.keys.has(k)) gain--;
+        if (gain <= 0) { stats.lostToTransition = true; continue; }
+        const [a, b] = x.period;
+        if (duration + (b-a) / HOUR > MAX_HOURS) { stats.tooLong = true; continue; }
+        if (mergeKindSegs(segments.concat([x.period]), Infinity).length > MAX_SEG) { stats.tooMany = true; continue; }
+        if (gain * 20 < total) { stats.smallGain = true; continue; }
+        if (gain > most || (gain === most && a > best.period[0])) { best = x; most = gain; }
+      }
+      if (!best) break;
+      picked.push(best);
+      segments = segments.concat([best.period]);
+      duration += (best.period[1] - best.period[0]) / HOUR;
+      for (const k of best.keys) have.add(k);
+      for (const k of best.cuts) counts.set(k, counts.get(k) - 1);
+      matched += most;
+      total -= best.cuts.length;
+    }
+    return { plain, added: picked.length ? score() : null };
+  }
+
+  // current 为页面本次查询的快照。传入快照时，series 只需包含候选时段及其前后扩取数据。
+  function analyze(input, periods, current = compute(input)) {
+    const stats = { free: 0, valid: 0, drop: { '切换过渡': 0, '缺数': 0, '功率异常': 0, '测点卡值': 0 } };
+    const report = { stats, trials: [], suggestion: null, alternative: null };
+    if (!current.aiHours || current.coverage >= GOOD) return report;
+    const valid = kind => current.samples.filter(s => s.kind === kind && !s.why);
+    const base = valid('base'), ai = valid('ai');
+    const choices = candidates(input, periods, ai, stats);
+    const steps = widthSteps(input.conds, ai);
+    let best = null, plainBest = null;
+    // 达到 50% 时保留最先到达的较窄档，否则取提升最大的方案。用整数比较 10 个百分点。
+    function prefer(before, trial) {
+      if (!trial || (before && before.coverage >= GOOD)) return before;
+      if (100 * (trial.hours * current.aiHours - current.hours * trial.aiHours) < GAIN * current.aiHours * trial.aiHours) return before;
+      return !before || trial.coverage > before.coverage ? trial : before;
+    }
+    for (const widths of steps) {
+      const { plain, added } = tryWidths(input, widths, base, ai, choices, stats);
+      const summary = x => x && ({ hours: x.hours, aiHours: x.aiHours, coverage: x.coverage,
+        periods: mergeKindSegs(x.picked.map(p => p.period), input.now) });
+      report.trials.push({ widths, plain: summary(plain), added: summary(added) });
+      plainBest = prefer(plainBest, plain);
+      best = prefer(prefer(best, plain), added);
+    }
+
+    // 用相同的分档、加权口径回算选中结果，给出可比档内负荷差，不将预览写入本次结果。
+    function preview(plan) {
+      if (!plan) return null;
+      const { widths, picked } = plan;
+      const days = mergeKindSegs(picked.map(p => p.period), input.now);
+      const removed = new Set(picked.flatMap(p => p.remove));
+      const rows = base.concat(picked.flatMap(p => p.keep), ai.filter(s => !removed.has(s)));
+      const r = aggregate(rows.map(s => ({ ...s })), widths, current.transitionHours);
+      const loads = [];
+      input.conds.forEach((c, i) => {
+        if (KW.has(c.unit)) {
+          const [before, after] = r.condAvg[i];
+          loads.push({ i, before, after, diff: before - after });
+        }
+      });
+      return { widths, days, loads, hours: r.hours, aiHours: r.aiHours, coverage: r.coverage, baseOk: r.baseOk };
+    }
+    report.suggestion = preview(best);
+    if (best && best.picked.length) report.alternative = preview(plainBest);
+    // 无匹配时区分单个条件就不相交和多个条件无法同时满足。只描述本组实际试过的边界。
+    if (!best && !current.hours && (base.length || stats.valid)) {
+      const pool = base.concat(choices.flatMap(c => c.keep));
+      stats.disjoint = [];
+      steps[steps.length - 1].forEach((width, i) => {
+        const scale = parseWidth(width).w10000;
+        const seen = new Set(pool.map(s => binIndex(s.v[i], scale)));
+        if (!ai.some(s => seen.has(binIndex(s.v[i], scale)))) stats.disjoint.push(i);
+      });
+    }
+    return report;
+  }
+
+  const suggest = (input, periods) => analyze(input, periods).suggestion;
+  const api = { compute, fetchRanges, inspectHour, freeSlots, candidatePeriods, analyze, suggest, GOOD, GAIN, num, rangeText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SavingEngine = api;
 })();

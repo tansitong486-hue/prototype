@@ -1,5 +1,5 @@
 /* 节能对比、对比方案两页共用：演示对象树、方案存取、演示数据（真实产品取所选测点的 5 分钟数据）
-   时段选择在 saving-compare-segments.js，计算在 saving-compare-engine.js，和现场页面 17-saving-compare/site 里的是同一份 */
+   时段选择在 saving-compare-segments.js，计算在 saving-compare-engine.js，使用 v3.1 讨论稿规则 */
 window.SavingCompare = (function () {
   const HALF = 1800000, HOUR = 3600000;
   const DAY0 = new Date(2026, 10, 1).getTime();
@@ -207,7 +207,7 @@ window.SavingCompare = (function () {
       v: scheme.conds.map(c => mean(c.key))
     };
   }
-  /** 演示用的 5 分钟数据：每小时 12 个点，平均值等于这个小时的样本；ranges、segs 都是秒 */
+  /** 演示用的 5 分钟数据：每小时 12 个点，包含功率冻结和零值示例；ranges、segs 都是秒 */
   function series(sys, scheme, segs, ranges) {
     const keys = [scheme.power].concat(scheme.conds.map(c => c.key)), out = {};
     keys.forEach(k => { out[k] = []; });
@@ -218,7 +218,17 @@ window.SavingCompare = (function () {
         if (x.missing) continue;
         [x.power].concat(x.v).forEach((v, i) => {
           const still = x.stuck && ['wb', 'db', 'env'].includes(keys[i].split('.')[1]);   // 卡值时段里数值不动，其余时候小幅波动
-          for (let k = 0; k < 12; k++) out[keys[i]].push([t + k * 300, still ? v : v + (k % 2 ? 0.02 : -0.02)]);
+          const demo = i === 0 && sys === 'G12' && scheme.power === 'hvac.pw' && Seg.hourText(t).startsWith('2026-12-05');
+          for (let k = 0; k < 12; k++) {
+            const time = t + k * 300;
+            let reading = still ? v : v + (k % 2 ? 0.02 : -0.02);
+            if (demo) {
+              const minute = new Date(t * 1000).getHours() * 60 + k * 5;
+              if (minute >= 650 && minute <= 725) reading = 530;
+              if (minute === 765 || minute === 770) reading = 0;
+            }
+            out[keys[i]].push([time, reading]);
+          }
         });
       }
     });

@@ -869,6 +869,7 @@
     }
   </style>
   <link rel="stylesheet" href="annotation-styles.css">
+  <link rel="stylesheet" href="components/saving-compare-review.css">
 </head>
 <body>
   <div class="layout">
@@ -885,8 +886,8 @@
             <span class="anno-tag">版本信息</span>
             <div class="anno-body">
               <p><b>当前版本：</b>v3.1（初版）</p>
-              <p><b>更新日期：</b>2026-12-16</p>
-              <p><b>变更概述：</b>新增页面。选一个对比方案，带出它的档宽和初始、节能工况时段，按工况条件分档，只在所有条件都落在同一档时比功率，给出同工况节能率、平均每小时节电量、平均功率和匹配覆盖率。</p>
+              <p><b>更新日期：</b>2026-12-17</p>
+              <p><b>变更概述：</b>新增页面。选一个对比方案，带出档宽、切换过渡时长和两类时段，按工况条件分档，只在所有条件都落在同一档时比功率，给出同工况节能率、平均每小时节电量、平均功率和匹配覆盖率。支持补小时与逐级试档宽，可逐小时复核。</p>
               <p><b>本页说明：</b>演示数据：G11 是开 AI 前一周对开 AI 后到现在，有 3 个和 5 个工况条件的方案；G12 是一天开 AI、一天不开的交替测试。规则见 v3.1 节能对比需求文档。</p>
             </div>
           </div>
@@ -938,7 +939,8 @@
                 <p><b>关联模块：</b>对比条件</p>
                 <ul>
                   <li><b>对比方案：</b>列出当前系统的方案，取数失效的不列。前端缓存上次选的方案，没有就选第一个。比哪个功率、有几个工况条件都由方案决定。</li>
-                  <li><b>档宽：</b>方案有几个工况条件就有几个档宽框，名称为「对象 · 测点档宽」，单位跟测点走；带出方案里的默认档宽，可以改，大于 0、最多 2 位小数。</li>
+                  <li><b>档宽：</b>每个条件带出默认档宽，单位跟测点走，可改为正数，最多 2 位小数。</li>
+                  <li><b>切换过渡时长：</b>0～3 整小时，默认 2。同类相接先合并，异类相接扣后一段开头，首段、有间隔或选 0 不扣。</li>
                   <li><b>初始 / 节能工况时段：</b>带出方案里配的，可以改；方案没配的那类，沿用页面上现在的。每类最多 10 段，框里写起止和时长，整天结束写 24:00。「至今」算到查询时的当前整点；没到的时间先不算。</li>
                 </ul>
               </div>
@@ -950,10 +952,10 @@
               <div class="anno-body">
                 <p><b>关联模块：</b>对比条件按钮</p>
                 <ul>
-                  <li><b>打开页面、切换方案：</b>带出方案的档宽和时段，两类时段都有就直接查询；缺哪类，结果区就提示选哪类。</li>
-                  <li><b>查询：</b>改了档宽或时段，点查询才重新计算，方案不变。</li>
-                  <li><b>保存到方案：</b>把页面上的档宽和时段存回当前方案，对所有用户生效，提示「已保存到方案「X」」。权限同核算方案编辑，没权限不显示。</li>
-                  <li><b>导出：</b>查询成功后可点（没有可比档也可以），导出 Excel：查询条件、分档明细、样本明细；改了条件后置灰，重新查询后恢复。</li>
+                  <li><b>打开页面、切换方案：</b>带出方案的档宽、切换过渡时长和时段，两类时段都有就直接查询；缺哪类，结果区就提示选哪类。</li>
+                  <li><b>查询：</b>改了档宽、切换过渡时长或时段，点查询才重新计算，方案不变。</li>
+                  <li><b>保存到方案：</b>把页面上的档宽、切换过渡时长和时段存回当前方案，对所有用户生效，提示「已保存到方案「X」」。权限同核算方案编辑，没权限不显示。</li>
+                  <li><b>导出：</b>查询成功后可点（没有可比档也可以），导出 Excel 的查询条件含过渡时长、参与小时和档数，分档明细和样本明细按查询结果输出；改了条件后置灰，重新查询后恢复。</li>
                 </ul>
               </div>
             </div>
@@ -980,6 +982,7 @@
                 <p><b>关联模块：</b>查询校验（依次判断，提示第一处）</p>
                 <ul>
                   <li>档宽：「请填写「{对象 · 测点}」的档宽」「「{对象 · 测点}」的档宽须大于 0，最多 2 位小数」。</li>
+                  <li>过渡时长为空或超出选项：「请选择切换过渡时长」。</li>
                   <li>时段没选：「请选择初始工况时段」「请选择节能工况时段」；空着的行不算。</li>
                   <li>重叠（首尾相接不算，「至今」按一直没结束判断）：「初始工况第 N 段与第 M 段重叠」「初始工况和节能工况时段有重叠」。</li>
                   <li>合计：「每类时段合计不能超过 366 天」。</li>
@@ -998,6 +1001,10 @@
                     <select class="q-select" id="schemeSel"></select>
                   </div>
                   <div class="q-widths" id="widthFields"></div>
+                  <div class="q-field">
+                    <label class="q-label" for="transitionHours">切换过渡时长</label>
+                    <select id="transitionHours" class="q-select" style="min-width:132px"><option value="0">0 小时</option><option value="1">1 小时</option><option value="2" selected>2 小时</option><option value="3">3 小时</option></select>
+                  </div>
                 </div>
                 <div class="query-row">
                   <div class="q-field period-group">
@@ -1027,12 +1034,22 @@
               <span class="anno-version">v3.1</span>
               <span class="anno-source">需求文档</span>
               <div class="anno-body">
+                <p><b>关联模块：</b>样本筛选</p>
+                <p>对比功率先去掉非正值。每 5 分钟检查一次，连续 12 个正值极差小于 0.01 kW 判卡值。温湿度、功率类工况条件（不含设定值）看 6 小时，至少 36 点且首末相隔至少 5 小时（待评审），极差小于 0.01 判卡值。功率统一按 kW 比较。</p>
+                <p>各测点排除卡值后，每小时留足 6 点就取均值。整小时只记首个原因，依次为切换过渡、缺数、功率异常、测点卡值。补时段后按新边界重算。</p>
+              </div>
+            </div>
+            <div class="anno anno-data" data-version="v3.1">
+              <span class="anno-tag">数据逻辑</span>
+              <span class="anno-version">v3.1</span>
+              <span class="anno-source">需求文档</span>
+              <div class="anno-body">
                 <p><b>关联模块：</b>对比结果</p>
                 <ul>
                   <li><b>可比档：</b>每小时一个样本；所有工况条件都落在同一档，两段各有至少 1 小时，就是可比档，只汇总可比档。</li>
                   <li><b>初始/节能平均功率：</b>可比档的平均功率，两边都按节能工况小时数加权，下方写本次比的是哪个功率。</li>
                   <li><b>平均每小时节电量</b> = 初始平均功率 − 节能平均功率，即同样工况下每小时少用多少电。<b>同工况节能率</b> = 平均每小时节电量 ÷ 初始平均功率。</li>
-                  <li><b>匹配覆盖率</b> = 可比档内节能工况小时数 ÷ 节能工况有效小时数，只展示，不设门槛。</li>
+                  <li><b>匹配覆盖率</b> = 可比档内节能工况小时数 ÷ 节能工况有效小时数，同时列出参与对比的两类小时数和可比档数，无匹配均为 0。</li>
                 </ul>
               </div>
             </div>
@@ -1057,20 +1074,30 @@
               <div class="anno-body">
                 <p><b>关联模块：</b>比不出结果、匹配太少</p>
                 <ul>
-                  <li>比不出结果：不显示指标和图，写原因和怎么调。有一类没有有效样本时写「节能工况没有有效样本，比不出结果」；都有但没落在同一档时写「两段时间没有相同的工况，比不出结果」，下面写两段各条件的范围。</li>
-                  <li>匹配覆盖率低于 50%：给一组更合适的设置和能匹配多少，点「按建议查询」就套用并查询，不改方案；前后 30 天没有更合适的，提示多等几天或交替着测。改了条件还没查询时收起。</li>
+                  <li>比不出结果：不显示指标和图，写原因和怎么调。有一类没有有效样本时写「节能工况没有有效样本，比不出结果」；都有但没落在同一档时写「两段时间没有相同的工况，比不出结果」，展开试算明细看两段各条件的范围。</li>
+                  <li>匹配覆盖率低于 50% 且节能有有效样本时，先试补初始小时，再逐级放宽档宽。无推荐时说明空闲和有效小时、限制及试算结果。</li>
                 </ul>
+              </div>
+            </div>
+            <div class="anno anno-ux" data-version="v3.1">
+              <span class="anno-tag">交互说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+              <div class="anno-body">
+                <p><b>关联模块：</b>调整建议</p>
+                <p>前后 30 天内按整小时补未占用的初始时段，包含今天已结束的小时。默认只显示主建议，展开试算明细再看负荷差、备选和范围。先确认没开 AI，再点「按建议查询」。不方便补时段时，有备选可只改档宽。两种操作均保留过渡设置，不保存方案。</p>
+                <p>功率类按节能样本均值绝对值的 5%～20% 逐级试，展示可比档内两组均值和差值。查看试算明细可逐档核对覆盖率。至少提高 10 个百分点才推荐，优先较窄且达到 50% 的档宽。修改条件后收起。</p>
               </div>
             </div>
             <div class="section-card">
               <div class="section-head">
                 <div class="section-title">对比结果</div>
+                <button type="button" class="sc-link is-hidden" id="seeHistory">逐小时明细</button>
               </div>
+              <p class="sc-query-note is-hidden" id="oldResult">条件已修改，下方仍为上次查询结果。</p>
               <div class="empty-state is-hidden" id="emptyState"></div>
-              <div class="fix-box is-hidden" id="fixBox"></div>
+              <div class="fix-box sc-advice is-hidden" id="fixBox" aria-live="polite"></div>
               <div id="resultBody">
                 <div class="metrics-container cols-4" id="metricsContainer"></div>
-                <div class="sample-line" id="sampleLine"></div>
+                <div class="sample-line"><div id="matchedLine" style="font-size:13px;font-weight:600;margin-bottom:3px"></div><div id="sampleLine"></div></div>
               </div>
             </div>
           </section>
@@ -1109,17 +1136,15 @@
                 <p><b>关联模块：</b>分档明细</p>
                 <ul>
                   <li><b>工况档：</b>一列写出这一档的标准，方案有几个工况条件就写几个，每个为「测点 范围 单位」；测点和其他条件或对比功率重名时前面带对象名，悬停看全称，放不下就换行。</li>
-                  <li>列出节能工况出现过的档，按工况条件从低到高排，每页 20 档。</li>
+                  <li>未匹配时默认收起。列出节能工况出现过的档，按工况条件从低到高排，每页 20 档。</li>
                   <li><b>状态：</b>可比 / 初始无此工况。不可比档的每小时节电量、节能率显示「—」，平均功率有值就照常显示。</li>
                   <li>末行「可比档汇总」只算可比档，每页都显示：小时数相加，其余等于上面的对比结果。下面的「工况平均」写初始 / 节能两段各工况条件的平均值，两个数越接近，说明工况越一致；差得多就把档宽调小再查。</li>
                   <li>小时数为整数；功率、每小时节电量 1 位小数，节能率 2 位小数。</li>
                 </ul>
               </div>
             </div>
-            <div class="section-card">
-              <div class="section-head">
-                <div class="section-title">分档明细</div>
-              </div>
+            <details class="section-card sc-bins" id="detailCard">
+              <summary>分档明细</summary>
               <div class="table-wrap">
                 <table class="data-table">
                   <thead id="detailHead"></thead>
@@ -1127,7 +1152,18 @@
                 </table>
               </div>
               <div class="pager" id="pager"></div>
+            </details>
+          </section>
+          <section class="proto-module" data-module="history" id="historyModule">
+            <div class="anno anno-data" data-version="v3.1">
+              <span class="anno-tag">产品说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
+              <div class="anno-body">
+                <p><b>关联模块：</b>逐小时明细</p>
+                <p>点「逐小时明细」打开弹窗看本次查询全部小时，点分档小时数看该档。按 Esc 或点右上角关闭。按工况、状态、日期筛选，24 行一页。列出时间、所属段、参与状态、对比功率及每个条件的均值和所在档。未匹配说明哪类没有该档，剔除写首个原因。</p>
+                <p>点「核对」展开 12 个五分钟归整点、原单位、排除标记和保留点数。筛选不影响结果和导出的全部小时。未结束的小时不列。</p>
+              </div>
             </div>
+            <dialog class="sc-history" id="historyCard" aria-label="逐小时明细"></dialog>
           </section>
         </div>
       </main>
@@ -1137,9 +1173,11 @@
   <div class="toast" id="toast"></div>
 
   <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="节能对比"></script>
+  <script src="components/xlsx-mini.js"></script>
   <script src="components/saving-compare-engine.js"></script>
   <script src="components/saving-compare-segments.js"></script>
   <script src="components/saving-compare-data.js"></script>
+  <script src="components/saving-compare-review.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const SC = window.SavingCompare, E = window.SavingEngine;
@@ -1151,15 +1189,17 @@
       let sysKey = SC.cachedSystem();
       let schemes = [];
       let widths = [];                 // 当前各工况条件的档宽（输入的文本）
-      let result = null, page = 1;
+      let result = null, page = 1, openHistory;
+      const review = window.SavingReview;
 
-      // ---------- 计算：和现场页面同一份引擎，数据换成演示数据 ----------
-      function compute(cond) {
-        const { scheme } = cond, ws = cond.widths.map(w => String(Number(w))), now = SC.nowHour();
-        const point = key => { const p = SC.parse(sysKey, key); return { id: key, name: p.item.name, unit: p.item.unit }; };
+      // ---------- 计算：按 v3.1 讨论稿处理演示数据 ----------
+      function compute(cond, now = SC.nowHour()) {
+        const { scheme } = cond, ws = cond.widths.map(w => String(Number(w)));
+        const point = key => { const p = SC.parse(sysKey, key); return { id: key, name: p.item.name, text: SC.keyText(sysKey,key), unit: p.item.unit }; };
         const secs = l => l.map(s => [SC.sec(s[0]), s[1] ? SC.sec(s[1]) : null]);
-        const input = { now, power: point(scheme.power), conds: scheme.conds.map((c, i) => Object.assign(point(c.key), { width: ws[i] })), segs: { base: secs(cond.segs.base), ai: secs(cond.segs.ai) } };
-        const r = E.compute(Object.assign({ series: SC.series(sysKey, scheme, input.segs, E.fetchRanges(input.segs, now)) }, input));
+        const input = { now, transitionHours: cond.transitionHours, power: point(scheme.power), conds: scheme.conds.map((c, i) => Object.assign(point(c.key), { width: ws[i] })), segs: { base: secs(cond.segs.base), ai: secs(cond.segs.ai) } };
+        input.series = SC.series(sysKey, scheme, input.segs, E.fetchRanges(input.segs, now));
+        const r = E.compute(input);
         const ongoing = cond.segs.base.concat(cond.segs.ai).some(s => SC.segEnd(s) > now);
         return Object.assign(r, { scheme, ws, input, used: cond.segs, until: ongoing ? SC.hourText(now).replace('T', ' ') : '' });
       }
@@ -1182,15 +1222,18 @@
       }
       const queryBody = document.querySelector('.query-body');
       // 改了条件还没重新查询时，导出置灰
-      const markDirty = () => { exportBtn.disabled = true; queryError.textContent = ''; $('fixBox').classList.add('is-hidden'); };
+      const markDirty = () => { $('oldResult').classList.toggle('is-hidden', $('historyModule').classList.contains('is-hidden')); exportBtn.disabled = true; queryError.textContent = ''; $('fixBox').classList.add('is-hidden'); };
       const segEd = SC.segEditor(queryBody, markDirty);
+      const transition = $('transitionHours');
+      transition.addEventListener('change', markDirty);
       $('widthFields').addEventListener('input', e => {
         widths[Number(e.target.dataset.w)] = e.target.value;
         markDirty();
       });
-      /** 带出方案里的档宽和时段；方案没配的那类时段，沿用页面上现在的 */
+      /** 带出方案里的档宽、切换过渡时长和时段；方案没配的那类时段，沿用页面上现在的 */
       function takeScheme() {
         const s = currentScheme(), now = segEd.get();
+        transition.value = String(s.transitionHours ?? 2);
         widths = s.conds.map(c => String(c.w));
         renderWidths();
         segEd.set({ base: s.base.length ? s.base : now.base, ai: s.ai.length ? s.ai : now.ai });
@@ -1198,13 +1241,14 @@
       }
       schemeSel.addEventListener('change', () => { SC.cacheScheme(sysKey, schemeSel.value); takeScheme(); });
 
-      const currentCond = () => ({ scheme: currentScheme(), widths: widths.map(w => w.trim()), segs: segEd.get() });
+      const currentCond = () => ({ scheme: currentScheme(), transitionHours: Number(transition.value), widths: widths.map(w => w.trim()), segs: segEd.get() });
       /** 先看档宽再看时段，返回第一处问题；查询时两类时段都要有 */
       function validate(c, forQuery) {
         for (let i = 0; i < c.widths.length; i++) {
           const w = SC.widthError(c.widths[i]), name = SC.keyText(sysKey, c.scheme.conds[i].key);
           if (w) return w === 'empty' ? `请填写「${name}」的档宽` : `「${name}」的档宽须大于 0，最多 2 位小数`;
         }
+        if (!transition.value) return '请选择切换过渡时长';
         return SC.segError(c.segs, forQuery);
       }
 
@@ -1220,6 +1264,9 @@
 
       function showEmpty(html) {
         const empty = !!html;
+        $('historyModule').classList.toggle('is-hidden', empty);
+        $('seeHistory').classList.toggle('is-hidden', empty);
+        $('oldResult').classList.add('is-hidden');
         $('resultBody').classList.toggle('is-hidden', empty);
         $('fixBox').classList.add('is-hidden');
         $('emptyState').classList.toggle('is-hidden', !empty);
@@ -1237,13 +1284,15 @@
       /** 比不出结果时，写明原因和怎么调 */
       function whyNone(res) {
         const lack = [['初始工况', res.baseHours], ['节能工况', res.aiHours]].filter(x => !x[1]).map(x => x[0]);
-        if (lack.length) return `<b>${lack.join('和')}没有有效样本，比不出结果</b><p>每段开头 2 小时不参与对比，请选长一点的时段，或换一段时间</p>`;
-        const name = labels(res.scheme), span = (kind, i) => { const v = res.samples.filter(s => s.kind === kind && !s.why).map(s => s.v[i]); return `${num(Math.min(...v), 1)}～${num(Math.max(...v), 1)}`; };
-        return '<b>两段时间没有相同的工况，比不出结果</b>'
-          + res.scheme.conds.map((c, i) => {
-            const u = SC.unitOf(sysKey, c.key) && ' ' + SC.unitOf(sysKey, c.key);
-            return `<p>${name[i]}：初始 ${span('base', i)}${u}，节能 ${span('ai', i)}${u}</p>`;
-          }).join('');
+        if (lack.length) {
+          const onlyTransition = ['base', 'ai'].filter(k => !res[k + 'Hours']).every(k => {
+            const rows = res.samples.filter(x => x.kind === k);
+            return rows.length && rows.every(x => x.why === '切换过渡');
+          });
+          const tip = onlyTransition ? `切换后前 ${res.input.transitionHours} 小时不参与对比，请延长时段或缩短切换过渡时长` : '请检查所选时段和测点数据，或换一段时间';
+          return `<b>${lack.join('和')}没有有效样本，比不出结果</b>${review.noSampleReason(res)}<p>${tip}</p>`;
+        }
+        return '<b>未匹配到相同工况，暂时无法计算节能率。</b><p>' + review.mismatch(res,res.input,labels(res.scheme)) + '</p>';
       }
 
       function renderResult(res) {
@@ -1254,42 +1303,39 @@
         $('emptyState').classList.toggle('is-hidden', !none);
         ['metricsContainer', 'chartModule'].forEach(k => $(k).classList.toggle('is-hidden', none));
         $('detailModule').classList.toggle('is-hidden', !res.aiHours);
+        $('detailCard').open = !none;
         if (!none) $('metricsContainer').innerHTML = metric(ICON.rate, '同工况节能率', pct(res.rate), '%')
           + metric(ICON.energy, '平均每小时节电量', num(res.save, 1), 'kWh')
           + metric(ICON.power, '初始/节能平均功率', `${num(res.p0, 1)}/${num(res.p1, 1)}`, 'kW', SC.keyText(sysKey, res.scheme.power))
           + metric(ICON.cover, '匹配覆盖率', num(res.coverage, 1), '%', `可比 ${num(res.hours)} / 节能工况 ${num(res.aiHours)} 小时`);
         const drops = Object.entries(res.drop).filter(([, h]) => h > 0).map(([k, h]) => `${k} ${num(h)} 小时`);
-        $('sampleLine').textContent = (res.until ? `数据截至 ${res.until}；` : '') + `有效样本：初始工况 ${num(res.baseHours)} 小时，节能工况 ${num(res.aiHours)} 小时` + (drops.length ? `；剔除：${drops.join('，')}` : '');
+        $('matchedLine').classList.toggle('is-hidden', none);
+        $('matchedLine').textContent = `参与对比：初始 ${num(res.baseOk)} 小时，节能 ${num(res.hours)} 小时，可比 ${num(res.matchedBins)} 档`;
+        $('sampleLine').textContent = review.sampleSummary(res, res.until);
+        $('seeHistory').classList.toggle('is-hidden', !res.samples.length);
         if (!none) renderHeat();
         if (res.aiHours) renderDetail();
-        advise();
+        openHistory = review.history($('historyCard'), res.input, res, SC);
+        const system = sysKey;
+        review.advise({
+          box: $('fixBox'), input: res.input, result: res, clock: SC, names: labels(res.scheme),
+          active: () => result === res && !exportBtn.disabled,
+          errorText: (_, text) => text,
+          load: ranges => SC.series(system, res.scheme, res.input.segs, ranges),
+          apply(ws, base) {
+            widths = ws;
+            renderWidths();
+            segEd.set({ base, ai: res.used.ai });
+            markDirty();
+            runQuery(false, res.input.now);
+          }
+        });
       }
-
-      /** 匹配的时间太少时，算好该怎么设，点一下就套用 */
-      function advise() {
-        const r = result, box = $('fixBox'), low = r.aiHours > 0 && !(r.coverage >= E.GOOD), lead = r.hours ? '匹配的时间偏少，结果代表性不够。' : '', name = labels(r.scheme);
-        box.classList.toggle('is-hidden', !low);
-        if (!low) return;
-        const { conds, segs, now } = r.input, sec = d => SC.sec(d + 'T00:00'), md = t => SC.hourText(t).slice(5, 10);
-        // 节能工况前后 30 天内、到昨天为止，没被两类时段占用的整天，都可以加进初始工况
-        const days = [], end = s => (s[1] === null ? now : s[1]), around = (t, n) => SC.addDay(SC.hourText(t).slice(0, 10), n);
-        const last30 = sec(around(Math.min(now, Math.max(...segs.ai.map(end))) - 1, 31));
-        for (let d = around(Math.min(...segs.ai.map(s => s[0])), -30); sec(SC.addDay(d, 1)) <= Math.min(now, last30); d = SC.addDay(d, 1)) {
-          const a = sec(d), b = sec(SC.addDay(d, 1));
-          if (!segs.base.concat(segs.ai).some(s => s[0] < b && end(s) > a)) days.push([a, b]);
-        }
-        const g = E.suggest(Object.assign({ series: SC.series(sysKey, r.scheme, segs, E.fetchRanges({ base: segs.base.concat(days), ai: segs.ai }, now)) }, r.input), days);
-        if (!g) { box.innerHTML = `<p>${lead}节能工况前后 30 天里，没有天气、负荷更接近的日子。可以多等几天再比，或者一天开 AI、一天不开，交替着测。</p>`; return; }
-        const join = l => l.reduce((o, [a, b]) => { const z = o[o.length - 1]; if (z && z[1] === a) z[1] = b; else o.push([a, b]); return o; }, []);
-        const dates = join(g.days).map(([a, b]) => (b - a > 90000 ? `${md(a)}～${md(b - 1)}` : md(a))).join('、');
-        const how = [dates && `初始工况加上 ${dates}`].concat(conds.map((c, i) => g.widths[i] !== c.width && `${name[i]}档宽改成 ${g.widths[i]} ${c.unit}`)).filter(Boolean).join('，');
-        box.innerHTML = `<p>${lead}<b>建议${how}</b>，能匹配 ${num(g.hours)}/${num(g.aiHours)} 小时（${num(g.coverage, 1)}%）。${dates ? '加的日期请先确认没开 AI。' : ''}</p><button type="button" class="btn-pill">按建议查询</button>`;
-        box.querySelector('button').onclick = () => {
-          widths = g.widths.slice(); renderWidths();
-          segEd.set({ base: join(r.used.base.concat(g.days.map(d => d.map(SC.hourText))).sort((a, b) => (a[0] < b[0] ? -1 : 1))), ai: r.used.ai });
-          markDirty(); runQuery();
-        };
-      }
+      $('seeHistory').onclick = () => openHistory();
+      $('detailBody').addEventListener('click', e => {
+        const button = e.target.closest('[data-hour-bin]');
+        if (button) openHistory(button.dataset.hourBin);
+      });
 
       // ---------- 不同工况下的节能率：透视热力图，第一个工况条件横排，其余条件的组合竖排 ----------
       const byOrder = (a, b) => { const i = a.findIndex((n, k) => n !== b[k]); return i < 0 ? 0 : a[i] - b[i]; };
@@ -1360,22 +1406,15 @@
       // ---------- 分档明细 ----------
       function renderDetail() {
         const res = result, conds = res.scheme.conds;
-        const head = ['工况档', '状态', '初始/节能小时数', '初始/节能平均功率（kW）', '每小时节电量（kWh）', '节能率（%）'].map(t => `<th>${t}</th>`);
         const label = labels(res.scheme);   // 方案有几个工况条件就写几个
         const condList = (text, lead) => `<div class="bin-conds">${lead ? `<span>${lead}</span>` : ''}${conds.map((c, i) => `<span title="${SC.keyText(sysKey, c.key)}"><em>${label[i]}</em>${text(i)} ${SC.unitOf(sysKey, c.key)}</span>`).join('')}</div>`;
-        $('detailHead').innerHTML = `<tr>${head.join('')}</tr>`;
         const rows = res.bins.filter(b => b.h1 > 0);
         const pages = Math.max(1, Math.ceil(rows.length / PAGE));
         page = Math.min(page, pages);
         const tr = (cells, cls) => `<tr${cls ? ` class="${cls}"` : ''}>${cells.map((c, i) => `<td${i ? '' : ' class="bin-cell"'}>${c}</td>`).join('')}</tr>`;
-        $('detailBody').innerHTML = rows.slice((page - 1) * PAGE, page * PAGE).map(b => tr([
-          condList(i => range(i, b.at[i], res.ws)),
-          `<span class="status-tag${b.ok ? ' ok' : ''}">${b.status}</span>`, `${num(b.h0)}/${num(b.h1)}`, `${num(b.p0, 1)}/${num(b.p1, 1)}`,
-          b.ok ? num(b.save, 1) : '—', b.ok ? pct(b.rate) : '—'
-        ])).join('') + tr([
-          '可比档汇总' + (res.rate == null ? '' : condList(i => `${num(res.condAvg[i][0], 1)}/${num(res.condAvg[i][1], 1)}`, '工况平均（初始/节能）')),
-          '', `${num(res.baseOk)}/${num(res.hours)}`, res.rate == null ? '—' : `${num(res.p0, 1)}/${num(res.p1, 1)}`, num(res.save, 1), pct(res.rate)
-        ], 'is-total');
+        const table = review.binTable(res, rows, rows.slice((page - 1) * PAGE, page * PAGE), condList, (i,n) => range(i,n,res.ws), tr);
+        $('detailHead').innerHTML = table.head;
+        $('detailBody').innerHTML = table.body;
         $('pager').innerHTML = `<span>共 ${rows.length} 档</span>` + (pages > 1 ? `<button type="button" data-go="-1"${page === 1 ? ' disabled' : ''}>上一页</button><span>${page} / ${pages}</span><button type="button" data-go="1"${page === pages ? ' disabled' : ''}>下一页</button>` : '');
       }
       $('pager').addEventListener('click', e => {
@@ -1384,11 +1423,11 @@
       });
 
       // ---------- 查询、保存到方案、导出 ----------
-      function runQuery(clearOnError) {
+      function runQuery(clearOnError, now) {
         const c = currentCond(), err = validate(c, true);
         queryError.textContent = err;
         if (err) { if (clearOnError === true) showEmpty('确认对比条件后查询'); return; }
-        renderResult(compute({ scheme: c.scheme, widths: c.widths, segs: SC.filled(c.segs) }));
+        renderResult(compute({ scheme: c.scheme, transitionHours: c.transitionHours, widths: c.widths, segs: SC.filled(c.segs) }, now));
       }
       /** 打开页面、切换方案：两类时段都有就直接查询，缺哪类就提示选哪类 */
       function autoQuery() {
@@ -1408,7 +1447,7 @@
         schemes = SC.loadSchemes(sysKey).filter(s => !SC.isBroken(sysKey, s));
         schemeSel.innerHTML = schemes.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
         const none = !schemes.length;
-        schemeSel.disabled = $('queryBtn').disabled = $('saveSchemeBtn').disabled = none;
+        transition.disabled = schemeSel.disabled = $('queryBtn').disabled = $('saveSchemeBtn').disabled = none;
         queryError.textContent = '';
         segEd.set(takeBack() || { base: [], ai: [] });
         if (none) { widths = []; renderWidths(); showEmpty('当前系统还没有对比方案<a class="empty-link" id="goScheme">去新增</a>'); return; }
@@ -1429,7 +1468,7 @@
         if (err) return;
         const list = SC.loadSchemes(sysKey), s = list.find(x => x.id === c.scheme.id);
         s.conds.forEach((x, i) => { x.w = Number(c.widths[i]); });
-        Object.assign(s, SC.filled(c.segs), { savedAt: Date.now() });
+        Object.assign(s, SC.filled(c.segs), { transitionHours: c.transitionHours, savedAt: Date.now() });
         SC.saveSchemes(sysKey, list);
         Object.assign(c.scheme, s);
         toast(`已保存到方案「${s.name}」`);
@@ -1437,7 +1476,37 @@
       exportBtn.addEventListener('click', () => {
         const d = new Date();
         const pad = n => String(n).padStart(2, '0');
-        alert(`导出 节能对比_${SC.SYSTEMS[sysKey].name}_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}.xlsx\n工作表：查询条件、分档明细、样本明细`);
+        const r = result, system = SC.SYSTEMS[sysKey].name, conds = r.input.conds;
+        const key = c => SC.keyText(sysKey, c.id);
+        const val = (x, n = 1) => x == null ? '—' : Number(num(x, n).replace(/,/g, ''));
+        const stamp = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}`;
+        const query = [
+          ['查询条件', '取值'], ['空调系统', system], ['对比方案', r.scheme.name], ['对比功率', key(r.input.power)],
+          ...conds.map((c, i) => [`工况条件 ${i+1}`, `${key(c)}　档宽 ${c.width} ${c.unit}`]),
+          ['切换过渡时长（小时）', r.input.transitionHours],
+          ...SC.KINDS.flatMap(k => r.used[k].map((seg, i) => [`${SC.SEG_NAME[k]}时段 ${i+1}`, SC.segText(seg)])),
+          ['数据截至', SC.hourText(r.input.now).replace('T', ' ')], ['导出时间', d.toLocaleString('zh-CN')],
+          ['参与对比的初始小时数', r.baseOk], ['参与对比的节能小时数', r.hours], ['可比档数', r.matchedBins],
+          ['初始工况有效小时数', r.baseHours], ['节能工况有效小时数', r.aiHours],
+          ...Object.entries(r.drop).map(([k, h]) => [`剔除：${k}（小时）`, h]),
+          ['初始平均功率（kW）', val(r.p0)], ['节能平均功率（kW）', val(r.p1)],
+          ['平均每小时节电量（kWh）', val(r.save)], ['同工况节能率（%）', val(r.rate, 2)], ['匹配覆盖率（%）', val(r.coverage)]
+        ];
+        const headings = conds.map(c => key(c) + (c.unit ? `（${c.unit}）` : ''));
+        const bins = [[...headings, '状态', '初始小时数', '节能小时数', '初始平均功率（kW）', '节能平均功率（kW）', '每小时节电量（kWh）', '节能率（%）']];
+        for (const b of r.bins.filter(b => b.h1)) bins.push([...b.at.map((n, i) => range(i,n,r.ws)), b.status, b.h0, b.h1, val(b.p0), val(b.p1), val(b.save), val(b.rate,2)]);
+        bins.push([...conds.map((_,i) => r.condAvg ? r.condAvg[i].map(v => num(v,1)).join('/') : '—'), '可比档汇总', r.baseOk, r.hours, val(r.p0), val(r.p1), val(r.save), val(r.rate,2)]);
+        const samples = [['时间','所属时段','对比功率（kW）', ...headings.flatMap(h => [h,h+'所在档']), '参与状态','是否剔除','剔除原因']];
+        for (const x of r.samples) {
+          const time = SC.hourText(x.t).replace('T',' ');
+          samples.push([`${time}–${pad(Number(time.slice(11,13))+1)}:00`, `${x.kind==='base'?'初始':'节能'}第 ${x.seg} 段`, val(x.power),
+            ...x.v.flatMap((v,i) => [val(v,2), x.at ? range(i,x.at[i],r.ws) : '—']), x.status, x.why?'是':'否', x.why || '—']);
+        }
+        XlsxMini.write(`节能对比_${system.replace(/[\\/:*?"<>|]/g,'_')}_${stamp}.xlsx`, [
+          {name:'查询条件', rows:query, colWidths:[32,58]},
+          {name:'分档明细', rows:bins, colWidths:bins[0].map(h => Math.max(18,h.length*2+4))},
+          {name:'样本明细', rows:samples, colWidths:samples[0].map(h => Math.max(28,h.length*2+4))}
+        ]);
       });
       const goScheme = () => {
         try { sessionStorage.setItem(BACK_KEY, JSON.stringify(Object.assign({ sys: sysKey }, segEd.get()))); } catch (e) { /* 无存储时不带回 */ }

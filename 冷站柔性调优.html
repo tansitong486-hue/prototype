@@ -52,14 +52,14 @@
     .page-header {
       /* 对齐冷站全局寻优：圆角白底板卡片 + sticky（左右留灰底，勿通栏） */
       display:flex; justify-content:space-between; align-items:center;
-      padding:0 16px; height:46px; flex-shrink:0;
-      margin:8px 20px 0;
+      padding:0 16px; height:48px; flex-shrink:0;
+      margin:16px 16px 0;
       background:var(--bg-card);
       border:1px solid rgba(232,238,243,.95);
       border-radius:var(--radius-lg);
       box-shadow:var(--shadow-card), 0 0 0 100vmax var(--bg-body);
-      clip-path:inset(-8px -100vmax -2px -100vmax);
-      position:sticky; top:8px; z-index:40;
+      clip-path:inset(-16px -100vmax -2px -100vmax);
+      position:sticky; top:16px; z-index:40;
     }
     .page-header-left {
       display:flex; align-items:center; gap:12px; min-width:0; max-width:calc(100% - 80px);
@@ -742,10 +742,11 @@
 
     /* 状态条 */
     .fx-strip {
-      flex:none; display:flex; align-items:center; height:56px; margin:8px 20px 0; padding:0 12px 0 6px;
+      flex:none; display:flex; align-items:center; height:56px; margin:8px 16px 0; padding:0 12px 0 6px;
       background:#fff; border:1px solid rgba(232,238,243,.95); border-radius:var(--radius-lg);
       box-shadow:var(--shadow-sm); position:relative; z-index:30;
     }
+    .fx-strip,.page-header {border:none;border-radius:8px;box-shadow:0 2px 8px rgba(31,37,77,.08)}
     .fx-seg { position:relative; }
     .fx-seg + .fx-seg { margin-left:13px; }
     .fx-seg + .fx-seg::before { content:''; position:absolute; left:-7px; top:8px; bottom:8px; width:1px; background:var(--border-light); }
@@ -784,7 +785,7 @@
     .fx-acts .btn.stop:hover { background:#FDECEC; border-color:var(--fx-bad); color:var(--fx-bad); }
 
     /* 三维场景 */
-    .fx-body { flex:1 1 0; min-height:430px; margin:8px 20px 0; display:flex; flex-direction:column; position:relative; overflow:hidden; border-radius:var(--radius-lg) var(--radius-lg) 0 0; }
+    .fx-body { flex:1 1 0; min-height:430px; margin:8px 16px 0; display:flex; flex-direction:column; position:relative; overflow:hidden; border-radius:var(--radius-lg) var(--radius-lg) 0 0; }
     .fx-stage {
       flex:1; min-height:0; position:relative; isolation:isolate; overflow:hidden; border-radius:var(--radius-lg); user-select:none;
       --t:#EAF2FA; --t2:#A3B6C8; --gl:rgba(9,22,36,.66); --gb:rgba(255,255,255,.1); --hv:rgba(255,255,255,.07); --acc:#5CC8FF; --good:#4ADE95;
@@ -1235,6 +1236,7 @@
           </ul>
         </div>
       </div>
+      <div class="anno anno-ux" data-version="v3.1"><span class="anno-tag">交互说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档 · 13.2</span><div class="anno-body"><p><b>关联模块：</b>切机避让</p><p>分步或群控启停未完成、设备刚启停时，在策略条下方用浅蓝色结论卡显示「本轮跳过」和当前动作。保留上一轮建议，手动下发、工单推送均禁用，一键回退可用。寻优记录保留被跳过的轮次和原因。</p></div></div>
       <div class="fx-strip">
         <div class="fx-seg" id="segOpt">
           <button class="fx-seg-b" type="button" aria-expanded="false">
@@ -1376,6 +1378,7 @@
           <p><b>切换冷站：</b>场景随左上角所选冷站切换，水冷系统含蓄冷罐、冷水主机、板换、冷冻泵、冷却泵、冷却塔，风冷系统含蓄冷罐、风冷机组、冷冻泵。</p>
         </div>
       </div>
+      <div class="run-status" id="flexBlock" role="status" hidden></div>
       <div class="fx-body" id="fxBody">
         <div class="fx-stage" id="fxStage" data-phase="night">
           <div class="fx-world" id="fxWorld"></div>
@@ -1417,7 +1420,7 @@
           </div>
 
       <!-- TAB: 寻优记录 -->
-      <div class="content-body tab-pane active" id="pane-optRecord">
+      <div class="content-body tab-pane active" id="pane-optRecord"><div class="run-skip" id="flexSkip" hidden></div>
         <div class="anno anno-ux" data-version="v3.1">
           <span class="anno-tag">交互说明</span>
           <span class="anno-version">v3.1</span>
@@ -1476,7 +1479,7 @@
             <select class="filter-input" id="recordTimeInput" aria-label="轮次" style="min-width:104px;"></select>
             <button class="step-btn" type="button" title="下一轮" data-round="-1">›</button>
             <span class="round-confidence" id="roundConfidence">当前轮次 <span class="confidence-pill low">数据积累中</span></span>
-            <span class="round-confidence" id="roundBoundary">边界规则：工作日白天</span>
+            <span class="round-confidence" id="roundBoundary">边界规则：高负荷保障</span>
           </div>
           <div class="filter-group" id="varTypeFilter" aria-label="变量分类">
             <span class="var-tag active" data-filter="all">全部</span>
@@ -2331,6 +2334,7 @@
 <!-- v2.9：手动下发成功提示 -->
 <div class="page-toast" id="pageToast"></div>
 
+<script src="components/switch-execution.js"></script>
 <script src="components/analog-rule-table.js"></script>
 <script>
 
@@ -2647,7 +2651,7 @@ const fxEnvWater = (a, b, c, d, w) => [['冷冻水 供 / 回', `${a} / ${b} ℃`
 const STATIONS = {
   '3#数据中心水冷冷水系统': { on:true, ready:true, period:5, left:192, latest:'2026-12-15 18:37:54', boundary:'3号冷站安全边界 v1', safety:'冷水主机回退策略', conf:'high', rule:'', sum:'本轮调整 11 台设备，冷冻泵、冷却泵频率下调，预计总功率减少 37 kW。',
     img:'scene', dev:SCENE_3_DEV, sug:SUG_3, data:DATA_3, q:7054, p:738.61, save:37, env:fxEnvWater('17.4', '22.4', '23.5', '28.1', '16.4') },
-  'A路冷水系统': { on:true, ready:true, period:5, left:192, latest:'2026-10-20 14:05:00', boundary:'A路冷站安全边界', safety:'温度超限紧急增冷回退策略', conf:'low', rule:'工作日白天', sum:'本轮转写 6 个群控设定点，预计总功率减少 32 kW。',
+  'A路冷水系统': { on:true, ready:true, period:5, left:192, latest:'2026-10-20 14:05:00', boundary:'A路冷站安全边界', safety:'温度超限紧急增冷回退策略', conf:'low', rule:'高负荷保障', sum:'本轮转写 6 个群控设定点，预计总功率减少 32 kW。',
     img:'scene-a', dev:fxWaterScene('A路冷水系统', [2, 5], [2], [3, 6], [1, 2]), sug:SUG_A, data:DATA_A, q:5860, p:945, save:32, env:fxEnvWater('10.0', '15.0', '15.9', '20.9', '9.6') },
   'B路风冷冷水系统': { on:false, ready:true, period:5, left:300, latest:'2026-03-17 13:25:00', boundary:'B路风冷安全边界', safety:'', conf:'low', rule:'',
     img:'scene-b', dev:SCENE_B_DEV, sug:fxFromData(DATA, SCENE_B_DEV), data:DATA, q:1850, p:520, save:17, env:[['冷冻水 供 / 回', '6.3 / 12.8 ℃'], ['室外干球', '18.6 ℃']] },
@@ -2908,6 +2912,7 @@ function setColdStation(systemName, persist) {
   if (select) select.value = selectedName;
   if (persist) writeColdStation(selectedName);
   setStationMode(tab);
+  flexInterlock();
 }
 
 function initColdStationTopNav() {
@@ -3066,7 +3071,11 @@ const DISPATCH_DATA = [
     dspRow('冷冻水总管/目标温差', '5.20', '5.45', '℃'), dspRow('1#风冷冷水机组/冷冻水出水温度设定', '6.50', '6.25', '℃')] }
 ];
 function dispatchBatches(strategy) {
-  return DISPATCH_DATA.filter(b => b.station === currentStationName() && (!strategy || b.strategy === strategy));
+  const local=SwitchRun.state(currentStationName()).all.filter(x=>x.page==='flex').map(g=>({
+    station:currentStationName(),strategy:SwitchRun.esc(g.policy),user:'系统管理员',time:g.at,result:g.status,
+    rows:g.fields.map(r=>({target:SwitchRun.esc(r.target),actual:SwitchRun.esc(r.actual),dispatch:SwitchRun.esc(r.dispatch),unit:SwitchRun.esc(r.unit)}))
+  }));
+  return local.concat(DISPATCH_DATA).filter(b => b.station === currentStationName() && (!strategy || b.strategy === strategy));
 }
 /* 查看回退记录：打开下发记录，并筛到当前安全回退策略 */
 function openRollbackLog() {
@@ -3146,6 +3155,7 @@ function stopAndRollback() {
 }
 /* 工单推送：只列和当前值不同的参数，与手动下发同一批 */
 function openOrder() {
+  if (SwitchRun.state().reason) return showPageToast(SwitchRun.state().reason);
   document.querySelector('#modalPwdConfirm .modal-title').textContent = '工单推送 · ' + currentStationName();
   const rows = fxRows();
   document.getElementById('orderTable').innerHTML = '<thead><tr><th>调整参数</th><th>当前值</th><th>目标值</th></tr></thead><tbody>' +
@@ -3171,6 +3181,10 @@ function askToggleOpt() {
 function onPwdConfirm() {
   closeModal('modalPwd');
   closeModal('modalDispatch');
+  if (SwitchRun.state().reason && ['确认下发','工单推送'].includes(pendingPwdAction)) {
+    pendingPwdAction=null; return showPageToast(SwitchRun.state().reason);
+  }
+  if (/回退/.test(pendingPwdAction||'')) SwitchRun.abort(currentStationName(),'触发安全回退');
   if (pendingPwdAction === 'toggleOpt' || pendingPwdAction === '停止并回退') {
     const s = station();
     showPageToast(pendingPwdAction === '停止并回退' ? '寻优已停止，回退指令已发送' : s.on ? '寻优已停止' : '寻优已开始');
@@ -3196,10 +3210,9 @@ function onPwdConfirm() {
     showPageToast(name ? '策略已切换' : '已改为不选定');
   } else if (pendingPwdAction === '确认下发') {
     // v2.9：手动下发（带转写规则）密码校验通过
-    const t = new Date(station().latest.replace(' ', 'T')); t.setMinutes(t.getMinutes() + 3);
-    const p2 = n => String(n).padStart(2, '0');
-    DISPATCH_DATA.unshift({ station:currentStationName(), strategy:DELIVER_STRATEGY_BY_STATION[currentStationName()], user:'系统管理员', result:'成功', rows:pendingDispatch,
-      time:`${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}:00` });
+    SwitchRun.start(currentStationName(),{page:'flex',source:station().latest,round:station().latest,
+      policy:DELIVER_STRATEGY_BY_STATION[currentStationName()],actor:'手动下发',fields:pendingDispatch,
+      tail:pendingDispatch.map(r=>r.target+'　'+r.actual+' → '+r.dispatch)});
     fxSug().forEach(g => g.rows.forEach(r => { r.sent = pendingDispatch.some(d => d.target === r.target + '/' + r.point); }));
     renderDispatchTable(); renderPanel(); renderFoot();
     showPageToast('下发指令已发送');
@@ -3254,6 +3267,7 @@ function dispatchDiff(cur, val) {
   return isNaN(d) ? '' : d === 0 ? '无变化' : (d > 0 ? '+' : '') + d;
 }
 function openDispatch(mode) {
+  if (!/回退/.test(mode) && SwitchRun.state().reason) return showPageToast(SwitchRun.state().reason);
   const isRollback = mode === '一键回退';
   document.getElementById('dispatchTitle').textContent = isRollback ? '一键回退' : '核对下发参数';
   document.getElementById('dispatchSub').textContent = isRollback ? station().safety : station().latest + ' 寻优';
@@ -3605,6 +3619,7 @@ function renderPanel() {
   if (deliverMode === 'manual') { popM.disabled = !!why; popM.title = why; }
   popO.disabled = !s.on; popO.title = !s.ready ? '还没有配置柔性寻优规则' : s.on ? '' : '寻优已停止';
   manual.textContent = '手动下发';
+  flexInterlock();
   if (fxFocus) {
     const d = fxDev(fxFocus), mine = d[0] === 'GC' && isBaDemoStation() && deliverRuleConfig ? rows : rows.filter(o => o.r.dev === d[0]), obj = s.data.find(o => o.name === (d[6] || d[3]));
     const tags = [d[4] ? '运行' : '停机', d[5] ? '投出' : '投入'].concat(mine.length ? '参与寻优' : []);
@@ -3715,6 +3730,7 @@ function fxCloseSegs(except) {
   setInterval(() => {
     const s = station();
     if (!s.on) return;
+    if (SwitchRun.state().reason) {flexInterlock();return;}
     s.left--;
     if (s.wait && --s.wait === 0) { s.latest = fxTime(new Date()); s.left = s.period * 60; fxRound(); }
     else if (s.left <= -6) {
@@ -3734,8 +3750,30 @@ function fxCloseSegs(except) {
   }, 1000);
 })();
 
+function flexInterlock(){
+  const name=currentStationName(),s=SwitchRun.state(name),msg=s.reason;
+  const bar=fx$('flexBlock'),skip=fx$('flexSkip');
+  SwitchRun.notice(bar,msg?'本轮跳过':'',msg+'。保留上一轮建议，暂停下发。');
+  if(msg) {
+    for(const id of ['btnManualDeliver','deliverManual','deliverOrder','orderOk']) {
+      const x=fx$(id);x.disabled=true;x.title=msg;
+    }
+    fx$('footOpt').textContent='本轮跳过 · 切机中';
+    fx$('optNext').textContent='等待切机结束';
+    if(fx$('modalPwdConfirm').classList.contains('show')) closeModal('modalPwdConfirm');
+    if(fx$('modalDispatch').classList.contains('show') && !fx$('dispatchConfirmBtn').textContent.includes('回退')) closeModal('modalDispatch');
+    closeModal('modalOrder');
+    if(station()?.on && SwitchRun.get('skipFlex/'+name)?.id!==(s.latest?.id||'external'))
+      SwitchRun.put('skipFlex/'+name, {id:s.latest?.id||'external',at:SwitchRun.stamp(new Date()),why:msg});
+  }
+  const past=SwitchRun.get('skipFlex/'+name);
+  skip.hidden=!past;skip.textContent=past?past.at+'　 本轮跳过 · '+past.why:'';
+}
 initColdStationTopNav();
 initObjectivePreferenceControls();
+function redrawFlex(){renderStrip();renderPanel();renderFoot();flexInterlock();renderDispatchTable();}
+SwitchRun.panel(fx$('flexBlock'),currentStationName,redrawFlex);
+SwitchRun.watch(currentStationName,redrawFlex);
 
 /* 从其他页面直达：地址带 ?tab=dispatchRecord 或 ?tab=optRecord 时，进页面就打开对应记录 */
 const fxOpenTab = new URLSearchParams(location.search).get('tab');

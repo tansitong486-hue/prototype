@@ -649,7 +649,7 @@ flows:
 
   - id: flow.saving_compare
     name: 节能对比
-    purpose: 刚部署完快速看开 AI 前后效果：「对比方案」配好对比功率、1～5 个工况条件（各带默认档宽）和初始、节能工况时段，「节能对比」选方案就带出并直接出结果，所有条件落在同一档才比功率，出同工况节能率、平均每小时节电量、平均功率和匹配覆盖率；不改核算结果
+    purpose: 刚部署完快速看开 AI 前后效果：「对比方案」配好对比功率、1～5 个工况条件（各带默认档宽）、切换过渡时长和两类时段，「节能对比」选方案就带出并直接出结果，所有条件落在同一档才比功率，出同工况节能率、平均每小时节电量、平均功率、匹配覆盖率、参与小时及可比档数；不改核算结果
     steps:
       - page_id: page.energy_saving_compare
       - page_id: page.energy_saving_compare_scheme
@@ -748,15 +748,15 @@ flows:
 requirements:
   - id: req.v31.cold_overview
     version: v3.1
-    status: 规划中
+    status: 评审后修订稿
     domain: cold_station_opt
     prd_path: 04-需求文档/AI节能v3.1 版本/冷站总览需求文档.md
     prototype_pages:
       - 冷站总览.html
-    upstream: [req.v25.energy_consume]
+    upstream: [req.v25.energy_consume, req.v31.global_opt_auto_dispatch]
     downstream: []
     algo_vs_ui: ui
-    notes: v3.1 需求 2（O6 KR6.1）：冷站总览，实时值读水冷冷水系统测点，实时 COP = 实时制冷量 1_1300_0 ÷ 总功率 1_167_0（不读只存整数的 1_1900_0），设备分项能效及其历史趋势读 1_1908_0–1_1911_0；没接冷量表或电表的冷站改用实时数据当主数字、不显示能效日历；运行冷机负荷率为冷水系统新增测点（只算运行中的冷水机组），实时运行各项复用冷站寻优页的历史趋势弹窗，今日 / 本月 / 本年电量冷量查 v2.5 需求 5 A1（用电量只取冷水系统总表）；设备分项没单独计量的行隐藏；不显示节能量和节能收益
+    notes: v3.1 需求 2（O6 KR6.1）：冷站总览，实时值读水冷冷水系统测点，实时 COP = 实时制冷量 1_1300_0 ÷ 总功率 1_167_0（不读只存整数的 1_1900_0），设备分项能效及其历史趋势读 1_1908_0–1_1911_0；没接冷量表或电表的冷站改用实时数据当主数字、不显示能效日历；运行冷机负荷率为冷水系统新增测点（只算运行中的冷水机组），实时运行各项复用冷站寻优页的历史趋势弹窗，今日 / 本月 / 本年电量冷量查 v2.5 需求 5 A1（用电量只取冷水系统总表）；设备分项没单独计量的行隐藏；不显示节能量和节能收益 按整次成功统计，支持执行中、成功和失败。
 
   - id: req.v31.saving_accounting
     version: v3.1
@@ -782,32 +782,32 @@ requirements:
     upstream: [req.v31.saving_accounting, req.v25.metric_selector]
     downstream: []
     algo_vs_ui: algo_and_ui
-    notes: v3.1 需求 3（并入需求池 #87）：侧栏「节能效果评估」新增「节能对比」页，子页「对比方案」。方案 = 对比功率（一个对象的一个功率测点）+ 1～5 个同时满足的工况条件（各一个测点 + 默认档宽）+ 初始工况时段 + 节能工况时段（可以先配一部分，结束不填就是至今，也可以填还没到的时间）；档宽和时段对比时可改，改好能「保存到方案」；对象和测点自己选，直接用报表「按实例添加」组件（v2.5 需求 12，默认能效视图），系统不预置，方案只有编辑和删除。初始 / 节能工况时段可多段（交替测试），每小时一个样本，按切换过渡、缺数、功率异常、测点卡值剔除；两段各 ≥ 1 小时的档才可比，只比平均功率，平均每小时节电量 = 平均功率差，不出合计；图为多维热力图，一个格子一个工况档，第一个条件横排、其余条件做左边多级表头；内部和客户都能看同工况节能率（改专题 13 决策 1）；不设覆盖率门槛，低于 50% 时给调整建议。原型两页共用 components/saving-compare-data.js、saving-compare-segments.js、saving-compare-engine.js（后两个和 桌面工程 cold-station-web 的 pages/saving-compare/site 同一份）
+    notes: v3.1 需求 3（并入需求池 #87）：侧栏「节能效果评估」新增「节能对比」页，子页「对比方案」。方案 = 对比功率（一个对象的一个功率测点）+ 1～5 个同时满足的工况条件（各一个测点 + 默认档宽）+ 初始工况时段 + 节能工况时段（可以先配一部分，结束不填就是至今，也可以填还没到的时间）；档宽、切换过渡时长和时段对比时可改，改好能「保存到方案」；对象和测点自己选，直接用报表「按实例添加」组件（v2.5 需求 12，默认能效视图），系统不预置，方案只有编辑和删除。初始 / 节能工况时段可多段（交替测试），每小时一个样本，仅异类相接扣后一段开头 0～3 小时（默认 2），对比功率排除非正值并按 1 小时判卡值，适用工况按 6 小时判卡值，各测点清洗后至少 6 点。展示两类参与小时数和可比档数；两段各 ≥ 1 小时的档才可比，只比平均功率，平均每小时节电量 = 平均功率差，不出合计；图为多维热力图，一个格子一个工况档，第一个条件横排、其余条件做左边多级表头；内部和客户都能看同工况节能率（改专题 13 决策 1）；不设覆盖率门槛，低于 50% 时先试按小时补初始时段，再逐级试档宽（功率类放宽上限为节能样本均值绝对值的 20%）。主建议直接套用，备选与试算依据折叠，无推荐写原因。对比结果或分档进入逐小时明细弹窗，可核对五分钟点。节能对比页使用 components/saving-compare-review.js 和 saving-compare-review.css。原型两页共用 components/saving-compare-data.js、saving-compare-segments.js、saving-compare-engine.js、xlsx-mini.js。计算按讨论稿，现场版本需单独核验
 
   - id: req.v31.cold_opt_page_refresh
     version: v3.1
-    status: 规划中
+    status: 评审后修订稿
     domain: cold_station_opt
     prd_path: 04-需求文档/AI节能v3.1 版本/冷站全局寻优页面改版需求文档.md
     prototype_pages:
       - 冷站柔性调优.html
       - 冷站全局寻优.html
-    upstream: [req.v29.global_opt_system_graph]
+    upstream: [req.v29.global_opt_system_graph, req.v31.global_opt_auto_dispatch]
     downstream: []
     algo_vs_ui: ui
-    notes: v3.1 需求 7（需求池 #131）：柔性寻优、全局寻优同一布局——策略条、三维组态、底部抽屉；全局寻优另在三维上方增加本轮结论和候选组合（非推荐方案只看不下发），本轮结论没有别处看不到的内容时整条不显示，省多少只在三维组态的可节电里写。三维里的内容由组态工程提供。柔性寻优文档：04-需求文档/AI节能v3.1 版本/冷站柔性寻优页面改版需求文档.md
+    notes: v3.1 需求 7（需求池 #131）：柔性寻优、全局寻优同一布局——策略条、三维组态、底部抽屉；全局寻优另在三维上方增加本轮结论和候选组合（非推荐方案只看不下发），本轮结论没有别处看不到的内容时整条不显示，省多少只在三维组态的可节电里写。三维里的内容由组态工程提供。柔性寻优文档：04-需求文档/AI节能v3.1 版本/冷站柔性寻优页面改版需求文档.md 全局只配置两项单机保护，按站回显。切机时全局和柔性跳过，暂停手动下发和工单。
 
   - id: req.v31.long_period_page
     version: v3.1
-    status: 规划中
+    status: 评审后修订稿
     domain: cold_station_opt
     prd_path: 04-需求文档/AI节能v3.1 版本/冷站长周期寻优页面改版需求文档.md
     prototype_pages:
       - 冷站长周期寻优.html
-    upstream: []
+    upstream: [req.v31.global_opt_auto_dispatch]
     downstream: []
     algo_vs_ui: ui
-    notes: v3.1 需求 9（需求池 #133）：以一条共用时间轴为主，点某小时看组合、参数和原因；寻优记录、逐时明细、下发记录收进底部抽屉，工况策略库是弹窗。页面代码和 20.149 的 桌面工程 cold-station-web 的 pages/long/site 同一套
+    notes: v3.1 需求 9（需求池 #133）：以一条共用时间轴为主，点某小时看组合、参数和原因；寻优记录、逐时明细、下发记录收进底部抽屉，工况策略库是弹窗。页面代码和 20.149 的 桌面工程 cold-station-web 的 pages/long/site 同一套 切机中继续规划并暂停首时段下发，执行结果关联来源。
 
   - id: req.v31.cold_sim_compare
     version: v3.1
@@ -860,7 +860,7 @@ requirements:
       - 机房寻优-柔性寻优.html
       - 机房寻优-加减机寻优.html
     upstream: []
-    downstream: []
+    downstream: [req.v31.global_opt_auto_dispatch]
     algo_vs_ui: algo_and_ui
     notes: v3.1 需求 6（需求池 #130）：安全边界页新增「边界规则」（创建、编辑共用 components/boundary-rules.js），按当前实测值调整实例变量的软边界，同一实例同一变量多条命中取交集，交集为空则本轮寻优失败并记录原因、不下发；每轮寻优开始时算出生效边界、全轮共用；长周期全时域共用本轮边界，策略库候选复核通过后才能采用；末端仿真模型预测寻优当前只超软边界时改为安全恢复；寻优记录显示命中的规则
 
@@ -1151,7 +1151,7 @@ requirements:
       - 安全边界-编辑.html
       - 创建-编辑智控下发策略.html
     upstream: [req.cross.safety_dispatch_base]
-    downstream: []
+    downstream: [req.v31.global_opt_auto_dispatch]
     algo_vs_ui: mixed
     notes: 版本清单需求3（ONES V3R5-7002，廊坊群控下发兼容）：不改寻优算法。标准功能——转写引擎（按下发策略内独立配置的转写规则，把柔性/全局/长周期寻优结果逐点转写成 BA 设定点；长周期只转写首时段正式结果）、安全边界支持群控系统设定点（只给转写贴边和手动下发校验，不参与仿真结果校验）、寻优记录与下发复用原有界面（BA 设定点挂在群控系统设备下按原有变量分类展示；手动/自动/混合下发与工单只下发寻优值与当前值不同的点，一键回退不变）、下发策略配置页在多行输入框填写 ba-transcribe/2.0 JSON，空框可填入模板、粘贴或离开输入框自动校验、已保存信息行可下载，保存即覆盖（不设工具栏）；项目定制——廊坊A路58点逐点规则（v2 内容，不进页面逻辑）；下发执行、下发记录与回退沿用；原型 2026-10-26 已同步 6 页
 
@@ -1342,16 +1342,19 @@ requirements:
 
   - id: req.v31.global_opt_auto_dispatch
     version: v3.1
-    status: 评审后修订，参数待验证
+    status: 评审后修订稿，参数待验证
     domain: cold_station_opt
     prd_path: 04-需求文档/AI节能v3.1 版本/冷站全局寻优自动切机与加减机下发需求文档.md
     prototype_pages:
       - 冷站全局寻优.html
       - 创建-编辑智控下发策略.html
-    upstream: []
-    downstream: []
+      - 冷站长周期寻优.html
+      - 冷站柔性调优.html
+      - 冷站总览.html
+    upstream: [req.v29.langfang_ba_dispatch, req.v31.boundary_rules]
+    downstream: [req.v31.cold_opt_page_refresh, req.v31.long_period_page, req.v31.cold_overview]
     algo_vs_ui: mixed
-    notes: 需求 13 全局寻优自动切机与加减机下发。支持 AI 分步启停、群控按台数执行、单机保护、到位与稳定确认、异常中止、寻优避让和进度提示。分步下发关联来源寻优记录，整次归组并保留步骤结果，总览只统计整次成功。节能业务负责分步执行，智控下发策略中启停设置默认收起，AI 分步启停按启停等待、停机前安全检查配置四项，群控只配置两项等待时间。示例按当前参数更新，默认值待验证。
+    notes: 需求 13 全局寻优自动切机与加减机下发。支持 AI 分步启停、群控按台数执行、单机保护、到位与稳定确认、异常中止、寻优避让和进度提示。分步下发关联来源寻优记录，整次归组并保留步骤结果，总览只统计整次成功。节能业务负责分步执行，智控下发策略中启停设置默认收起，AI 分步启停按启停等待、停机前安全检查配置四项，群控只配置两项等待时间。普通页面显示执行进度、复核依据和整次结果。演示入口与场景仅在批注模式提供，默认值待验证。 全局和长周期首时段支持按来源轮次查看独立执行组、重发、失败与未执行步骤。
 
   - id: req.v31.model_self_learning
     version: v3.1
@@ -1636,7 +1639,23 @@ edges:
   - from: req.v29.global_opt_system_graph
     to: page.cold_flex_opt
     rel: reuses
-  # v2.9 廊坊群控下发兼容（转写引擎 + 群控设定点 + 记录与下发打通）
+  # v3.1 需求 13 启停执行与来源记录
+  - from: req.v31.global_opt_auto_dispatch
+    to: page.cold_global_opt
+    rel: enhances
+  - from: req.v31.global_opt_auto_dispatch
+    to: page.cold_long_cycle_opt
+    rel: enhances
+  - from: req.v31.global_opt_auto_dispatch
+    to: page.cold_flex_opt
+    rel: enhances
+  - from: req.v31.global_opt_auto_dispatch
+    to: page.cold_overview
+    rel: enhances
+  - from: req.v31.global_opt_auto_dispatch
+    to: page.dispatch_edit
+    rel: enhances
+  # v2.9 群控转写
   - from: req.v29.langfang_ba_dispatch
     to: page.cold_flex_opt
     rel: enhances
