@@ -493,10 +493,43 @@
     .switch input:checked + .slider { background: #1E88E5; }
     .switch input:checked + .slider::before { transform: translateX(20px); }
 
-    .group-control-panel {
-      margin-top: 12px;
-      border: none;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+
+    .switch-settings { margin: 14px 0; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; font-size: 13px; }
+    .switch-settings summary { display: flex; gap: 12px; align-items: center; cursor: pointer; list-style: none; }
+    .switch-settings summary::-webkit-details-marker { display: none; }
+    .switch-settings summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .switch-settings summary::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: -4px 3px 0 0; color: var(--primary); flex-shrink: 0; }
+    .switch-settings details[open] > summary::after, .switch-settings[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+    .switch-settings > summary { padding: 15px 18px; flex-wrap: wrap; }
+    #switchSettingsTitle { font-size: 14px; font-weight: 650; }
+    #switchBrief { font-size: 12px; line-height: 1.6; color: var(--text-secondary); flex: 1; }
+    .switch-settings[open] #switchBrief { display: none; }
+    .switch-more { color: var(--primary); margin-left: auto; }
+    .switch-more::before { content: '展开'; }
+    .switch-settings[open] .switch-more::before { content: '收起'; }
+    .switch-inner { padding: 0 18px 16px; }
+    #switchIntro { color: var(--text-secondary); line-height: 1.6; margin-top: -5px; }
+    .switch-stage { border-top: 1px solid var(--border-light); margin-top: 14px; padding-top: 14px; }
+    .switch-stage h4 { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+    .switch-stage h4 span { background: #edf3ff; color: var(--primary); font-size: 12px; text-align: center; border-radius: 50%; width: 20px; line-height: 20px; }
+    .switch-param { display: grid; grid-template-columns: minmax(0, 1fr) 74px 30px; align-items: center; column-gap: 9px; margin: 12px 0 0 28px; color: var(--text-secondary); }
+    .switch-param .field-label { margin: 0; font-weight: 500; }
+    .switch-param input { text-align: right; padding: 0 10px; }
+    .switch-param input[aria-invalid="true"] { border-color: var(--danger); }
+    .switch-param small { font-size: 12px; line-height: 1.6; }
+    .switch-param .problem { grid-column: 1/-1; color: var(--danger); text-align: right; }
+    .switch-param .problem:empty { display: none; }
+    .switch-example { margin-top: 18px; background: #f5f8ff; border-radius: 6px; }
+    .switch-example summary { justify-content: space-between; color: var(--primary); padding: 12px 14px; font-weight: 600; }
+    #switchPreview { padding: 0 14px 14px; line-height: 1.65; }
+    #switchPreview ol { list-style: none; padding: 6px 0; }
+    #switchPreview li { display: grid; grid-template-columns: 60px 1fr; padding: 3px 0; }
+    #switchPreview time { color: var(--primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+    #switchPreview p { color: var(--text-secondary); }
+    #switchPreview .timeout { padding-top: 8px; border-top: 1px solid #dfe7f5; font-size: 12px; }
+    @media (max-width: 720px) {
+      .switch-param { margin-left: 0; grid-template-columns: minmax(0, 1fr) 60px 28px; }
+      #switchBrief { flex-basis: 100%; order: 1; }
     }
 
     .mapping-row {
@@ -661,6 +694,7 @@
       cursor: not-allowed;
     }
 
+    body .anno-toggle { bottom: 82px; }
     .action-bar {
       position: fixed;
       right: 0;
@@ -761,14 +795,14 @@
           <div class="anno-filter-tags" id="annoFilterTags"></div>
         </div>
 
-        <div class="anno anno-version-header" data-version="v3.0">
+        <div class="anno anno-version-header" data-version="v3.1">
           <span class="anno-tag">版本信息</span>
-          <span class="anno-version">v3.0</span>
+          <span class="anno-version">v3.1</span>
           <span class="anno-source">需求文档</span>
           <div class="anno-body">
-            <p><b>当前版本：</b>v3.0</p>
-            <p><b>更新日期：</b>2026-12-16</p>
-            <p><b>变更概述：</b>映射方式选「转写规则」时，新增必填项「主机启停方式」。依据《冷站全局寻优周期与组合保持时长需求文档》15.2。</p>
+            <p><b>当前版本：</b>v3.1</p>
+            <p><b>更新日期：</b>2026-12-17</p>
+            <p><b>变更概述：</b>主机启停保护默认收起，按启停方式显示等待和停机检查设置，支持查看随输入更新的示例。依据《冷站全局寻优自动切机与加减机下发需求文档》13.2。</p>
           </div>
         </div>
         <div class="anno anno-version-header" data-version="v2.9">
@@ -1059,6 +1093,87 @@
                   </label>
                 </div>
 
+                <div id="switchSettingsHost"></div>
+                <div id="switchSettings">
+                  <div class="anno anno-field" data-version="v3.1">
+                    <span class="anno-tag">字段说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档 · 13.2</span>
+                    <div class="anno-body">
+                      <p><b>关联模块：</b>主机启停保护 / 群控执行等待。以下默认值与范围待现场验证，按下发策略保存。</p>
+                      <p>到位超时 5～60 分钟，默认 30。到位后稳定时间 5～60 分钟，默认 20。关机前复核超时 1～60 分钟，默认 30。新开主机最低带载功率比例 6～100%，默认 20%。此比例用于关机前复核，开机判定仍为 5%。</p>
+                      <p>各项已预填，可直接沿用。展开修改时，当前模式适用项必填，只接受范围内的整数。编辑时回填已有值，缺项用默认值。查看时只读。</p>
+                    </div>
+                  </div>
+                  <div class="anno anno-ux" data-version="v3.1">
+                    <span class="anno-tag">交互说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档 · 13.2</span>
+                    <div class="anno-body">
+                      <p><b>关联模块：</b>主机启停保护 / 群控执行等待。默认收起，参数预填。未开群控或通用映射按 AI 分步启停。转写规则未选方式时先展示共用设置，选定后才显示对应示例。切换保留输入，隐藏项不参与校验和计算。保存校验失败自动展开并定位。</p>
+                      <p>仅冷站全局、长周期首时段的手动和自动启停使用。保存后下一次下发生效，正在执行的各步仍沿用原值。开停后 20 分钟的寻优避让另行判断。</p>
+                    </div>
+                  </div>
+                  <div class="anno anno-data" data-version="v3.1">
+                    <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档 · 13.2</span>
+                    <div class="anno-body">
+                      <p><b>关联模块：</b>切机示例。示例默认收起，按当前输入即时计算。最长等待只决定失败截止时间，正常流程只计入示例动作耗时和每次必须等满的稳定时间。</p>
+                      <p>示例假设 10:00 开始，新机额定 500 kW，5 分钟开机，首次检查通过，3 分钟停机。群控示例每 5 分钟增加一台。仅用于说明，无现场操作。</p>
+                    </div>
+                  </div>
+                  <details class="switch-settings" id="switchOptions">
+                    <summary><span id="switchSettingsTitle">主机启停保护</span><span id="switchBrief"></span><span class="switch-more" aria-hidden="true"></span></summary>
+                    <div class="switch-inner">
+                      <p id="switchIntro"></p>
+                      <section class="switch-stage">
+                        <h4><span id="switchFirstNumber">1</span><b id="switchWaitTitle">启停等待</b></h4>
+                        <div class="switch-param">
+                          <div>
+                            <label class="field-label" for="arrivalTimeout"><span id="arrivalTimeoutLabel">主机开机或停机，最多等</span><span class="required">*</span></label>
+                            <small id="arrivalTimeoutHint"></small>
+                          </div>
+                          <input id="arrivalTimeout" class="field-control" type="text" inputmode="numeric" autocomplete="off" required value="30"
+                             data-low="5" data-high="60" aria-describedby="arrivalTimeoutHint arrivalTimeoutError">
+                          <span>分钟</span>
+                          <small class="problem" id="arrivalTimeoutError" role="alert"></small>
+                        </div>
+                        <div class="switch-param">
+                          <div>
+                            <label class="field-label" for="settleMinutes"><span id="settleMinutesLabel">每次启停成功后，等待运行稳定</span><span class="required">*</span></label>
+                            <small id="settleMinutesHint"></small>
+                          </div>
+                          <input id="settleMinutes" class="field-control" type="text" inputmode="numeric" autocomplete="off" required value="20"
+                             data-low="5" data-high="60" aria-describedby="settleMinutesHint settleMinutesError">
+                          <span>分钟</span>
+                          <small class="problem" id="settleMinutesError" role="alert"></small>
+                        </div>
+                      </section>
+                      <section class="switch-stage" data-step-only>
+                        <h4><span>2</span>停机前安全检查</h4>
+                        <div class="switch-param">
+                          <div>
+                            <label class="field-label" for="minPowerPct"><span id="minPowerPctLabel">新开主机功率至少达到额定功率的</span><span class="required">*</span></label>
+                            <small id="minPowerPctHint">每台新开主机都要检查。系统还会核对供水温度和剩余供冷能力。</small>
+                          </div>
+                          <input id="minPowerPct" class="field-control" type="text" inputmode="numeric" autocomplete="off" required value="20"
+                             data-low="6" data-high="100" aria-describedby="minPowerPctHint minPowerPctError">
+                          <span>%</span>
+                          <small class="problem" id="minPowerPctError" role="alert"></small>
+                        </div>
+                        <div class="switch-param">
+                          <div>
+                            <label class="field-label" for="reviewTimeout"><span id="reviewTimeoutLabel">不满足停机条件时，最多再等</span><span class="required">*</span></label>
+                            <small id="reviewTimeoutHint">先立即检查，未通过时每分钟再查。通过就停机，超时则保留原机。</small>
+                          </div>
+                          <input id="reviewTimeout" class="field-control" type="text" inputmode="numeric" autocomplete="off" required value="30"
+                             data-low="1" data-high="60" aria-describedby="reviewTimeoutHint reviewTimeoutError">
+                          <span>分钟</span>
+                          <small class="problem" id="reviewTimeoutError" role="alert"></small>
+                        </div>
+                      </section>
+                      <details class="switch-example" id="switchExample">
+                        <summary id="switchExampleLabel">查看切机示例</summary>
+                        <div id="switchPreview" aria-live="polite"></div>
+                      </details>
+                    </div>
+                  </details>
+                </div>
                 <div class="group-control-panel hidden" id="groupPanel">
                   <div class="anno anno-field" data-version="v2.9">
                     <span class="anno-tag">字段说明</span>
@@ -1093,16 +1208,16 @@
                         <label><input type="radio" name="startStopWay" value="ba">群控自行加减机</label>
                       </div>
                     </div>
-                    <div class="anno anno-field" data-version="v3.0">
+                    <div class="anno anno-field" data-version="v3.1">
                       <span class="anno-tag">字段说明</span>
-                      <span class="anno-version">v3.0</span>
+                      <span class="anno-version">v3.1</span>
                       <span class="anno-source">需求文档</span>
                       <div class="anno-body">
                         <p><b>关联模块：</b>冷站群控下发策略 — 主机启停方式</p>
                         <ul>
                           <li><b>显示条件：</b>映射方式为「转写规则」时显示，必填，新建时不预选。选「通用映射」时不显示，固定按 AI 分步启停。</li>
                           <li><b>AI 分步启停：</b>BA 有单台主机的启动、停止点时选。换主机先开后关、一次一台，确认到位并稳定后再走下一步。</li>
-                          <li><b>群控自行加减机：</b>BA 按台数设定或加减机阈值自己决定开关哪台时选。一次下发，等群控执行完。</li>
+                          <li><b>群控自行加减机：</b>BA 按台数设定或加减机阈值自己决定开关哪台时选。一次下发，等群控达到目标台数并稳定。此方式不支持指定冷机换机。</li>
                           <li><b>已有策略：</b>升级后为「群控自行加减机」；规则直接写单台主机启停点的项目要改成「AI 分步启停」。</li>
                         </ul>
                       </div>
@@ -1418,6 +1533,7 @@
 
       function updateGroupPanel() {
         document.getElementById('groupPanel').classList.toggle('hidden', !document.getElementById('groupSwitch').checked);
+        syncSwitchSettings();
       }
 
       function updateTerminalPanel() {
@@ -1594,6 +1710,149 @@
       function isRuleMode() {
         return document.getElementById('groupSwitch').checked && currentMapWay() === 'rule';
       }
+
+      // 只在本标签页暂存原型的切机配置，不写平台。
+      var switchSettings = document.getElementById('switchSettings');
+      var switchFields = Array.from(switchSettings.querySelectorAll('input'));
+      var lastSwitchValues = {};
+      function switchKey() {
+        return 'v31.switchDemo.' + document.getElementById('strategyName').value.trim();
+      }
+      function loadSwitchSettings() {
+        var saved = null;
+        if (pageMode !== 'create') {
+          try { saved = JSON.parse(sessionStorage.getItem(switchKey())); } catch (ignore) {}
+        }
+        if (saved) {
+          document.getElementById('groupSwitch').checked = saved.groupOn;
+          document.querySelector('input[name="groupMapWay"][value="' + (saved.map === 'rule' ? 'rule' : 'general') + '"]').checked = true;
+          if (saved.way === 'ba' || saved.way === 'step') {
+            document.querySelector('input[name="startStopWay"][value="' + saved.way + '"]').checked = true;
+          }
+        }
+        switchFields.forEach(function (input) {
+          input.value = saved && saved.values && saved.values[input.id] != null ? saved.values[input.id] : input.defaultValue;
+          lastSwitchValues[input.id] = input.value;
+        });
+      }
+      function syncSwitchSettings() {
+        var group = document.getElementById('groupSwitch').checked;
+        var selected = document.querySelector('input[name="startStopWay"]:checked');
+        var way = isRuleMode() ? (selected && selected.value) : 'step';
+        var anchor = document.getElementById(group ? 'startStopPanel' : 'switchSettingsHost');
+        if (anchor.nextElementSibling !== switchSettings) anchor.after(switchSettings);
+        switchSettings.dataset.way = way || '';
+        var ba = way === 'ba', step = way === 'step';
+        var safety = switchSettings.querySelector('[data-step-only]');
+        safety.classList.toggle('hidden', !step);
+        safety.querySelectorAll('input').forEach(function (input) {
+          input.disabled = !step || pageMode === 'view';
+          if (!step) markSwitchError(input, '');
+        });
+        function label(id, value) { document.getElementById(id).textContent = value; }
+        label('switchSettingsTitle', ba ? '群控执行等待' : step ? '主机启停保护' : '启停等待设置');
+        label('switchIntro', ba ? '群控系统决定开关哪台主机，AI 等待运行台数达到目标。'
+          : step ? '换机时先开启新主机，确认供冷能力满足要求后，再关闭原主机。' : '请选择主机启停方式，查看对应的设置和示例。');
+        document.getElementById('switchFirstNumber').classList.toggle('hidden', !step);
+        label('switchWaitTitle', ba ? '等待目标台数' : '启停等待');
+        label('arrivalTimeoutLabel', ba ? '群控每次加减一台，最多等' : '主机开机或停机，最多等');
+        label('arrivalTimeoutHint', ba ? '每次更接近目标台数时重新计时。退回后再次达到原进度，不重新计时。'
+          : '每台单独计时。启停成功后立即开始稳定计时，超时未成功则终止本次切机。');
+        label('settleMinutesLabel', ba ? '达到目标台数后，等待运行稳定' : '每次启停成功后，等待运行稳定');
+        label('settleMinutesHint', ba ? '台数持续达标才算完成。中途偏离，恢复后重新等满。'
+          : '这段时间必须等满。换一台主机时，开机后和停机后各等一次。');
+        document.getElementById('switchExample').classList.toggle('hidden', !way);
+        label('switchExampleLabel', ba ? '查看群控加机示例' : '查看切机示例');
+        renderSwitchExample();
+      }
+      function validSwitchValue(input) {
+        var n = input.value.trim();
+        return /^[0-9]+$/.test(n) && Number(n) >= Number(input.dataset.low) && Number(n) <= Number(input.dataset.high);
+      }
+      function renderSwitchExample() {
+        var way = switchSettings.dataset.way;
+        var brief = document.getElementById('switchBrief');
+        var preview = document.getElementById('switchPreview');
+        var active = switchFields.filter(function (input) { return way === 'step' || !input.closest('[data-step-only]'); });
+        if (!active.every(validSwitchValue)) {
+          brief.textContent = '请检查等待时间或功率比例';
+          preview.textContent = '请先填写有效的参数，再查看示例。';
+          return;
+        }
+        var values = {};
+        active.forEach(function (input) { values[input.id] = Number(input.value); });
+        var timeout = values.arrivalTimeout, wait = values.settleMinutes;
+        var power = values.minPowerPct, review = values.reviewTimeout;
+        function time(minutes) {
+          return String(10 + Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+        }
+        function event(minute, action) {
+          return '<li><time>' + time(minute) + '</time><span>' + action + '</span></li>';
+        }
+        if (!way) {
+          brief.textContent = '请先选择主机启停方式';
+          preview.textContent = '';
+          return;
+        }
+        if (way === 'ba') {
+          brief.textContent = '每增加或减少一台最多等 ' + timeout + ' 分钟，达标后再等 ' + wait + ' 分钟';
+          preview.innerHTML = '<p>假设从 2 台增加到 4 台，每隔 5 分钟多开 1 台。</p><ol>' +
+            event(0, '下发运行 4 台的目标。') +
+            event(5, '已开 3 台，重新计时，最多再等 ' + timeout + ' 分钟。') +
+            event(10, '达到 4 台，开始等待稳定。') +
+            event(10 + wait, '连续 ' + wait + ' 分钟保持 4 台，本次加机完成。') +
+            '</ol><p class="timeout">如果到 ' + time(5 + timeout) + ' 仍只有 3 台，且没有新进展，本次加机中止。</p>';
+          return;
+        }
+        brief.textContent = '每次启停最多等 ' + timeout + ' 分钟，成功后再等 ' + wait + ' 分钟';
+        var check = 5 + wait, stopped = check + 3;
+        preview.innerHTML = '<p>假设 2 号机替换 1 号机，开机用 5 分钟，停机用 3 分钟，首次安全检查通过。</p><ol>' +
+          event(0, '启动 2 号机，最长等 ' + timeout + ' 分钟。') +
+          event(5, '确认 2 号机已开启，开始等待稳定。') +
+          event(check, '等满 ' + wait + ' 分钟。2 号机功率达到额定功率的 ' + power + '%（额定 500 kW 时为 ' +
+            (5 * power) + ' kW），供水温度和剩余供冷能力符合要求，发出 1 号机停机指令。') +
+          event(stopped, '确认 1 号机已关闭，再等 ' + wait + ' 分钟。') +
+          event(stopped + wait, '本次切机完成，共 ' + (stopped + wait) + ' 分钟。') +
+          '</ol><p class="timeout">如果 ' + time(check) + ' 未通过停机检查，每分钟再查一次。到 ' +
+          time(check + review) + ' 仍未通过，1 号机继续运行。</p>';
+      }
+      function markSwitchError(input, message) {
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+        document.getElementById(input.id + 'Error').textContent = message;
+      }
+      function validateSwitchSettings() {
+        var first = null;
+        switchFields.forEach(function (input) {
+          if (input.disabled) return;
+          var low = Number(input.dataset.low), high = Number(input.dataset.high);
+          var valid = validSwitchValue(input);
+          markSwitchError(input, valid ? '' : '请输入 ' + low + '～' + high + ' 的整数');
+          if (!valid && !first) first = input;
+        });
+        if (first) {
+          document.getElementById('switchOptions').open = true;
+          first.scrollIntoView({ block: 'center' });
+          first.focus();
+        }
+        return !first;
+      }
+      function saveSwitchSettings() {
+        var selection = document.querySelector('input[name="startStopWay"]:checked');
+        switchFields.forEach(function (input) {
+          if (!input.disabled) lastSwitchValues[input.id] = String(Number(input.value));
+          input.value = lastSwitchValues[input.id];
+        });
+        renderSwitchExample();
+        var settings = { groupOn: document.getElementById('groupSwitch').checked, map: currentMapWay(),
+          way: isRuleMode() && selection ? selection.value : null, values: lastSwitchValues };
+        try { sessionStorage.setItem(switchKey(), JSON.stringify(settings)); } catch (ignore) {}
+      }
+      switchFields.forEach(function (input) {
+        input.addEventListener('input', function () { markSwitchError(input, ''); renderSwitchExample(); });
+      });
+      document.querySelectorAll('input[name="startStopWay"]').forEach(function (radio) {
+        radio.addEventListener('change', syncSwitchSettings);
+      });
 
       function nowText() {
         var d = new Date();
@@ -1876,6 +2135,7 @@
         document.getElementById('generalMapPanel').classList.toggle('hidden', ruleMode);
         document.getElementById('ruleEditorPanel').classList.toggle('hidden', !ruleMode);
         document.getElementById('startStopPanel').classList.toggle('hidden', !ruleMode);
+        syncSwitchSettings();
         syncConditionBaOptions();
       }
 
@@ -1887,7 +2147,7 @@
         var wayRadio = document.querySelector('input[name="groupMapWay"][value="' + preset.way + '"]');
         if (wayRadio) wayRadio.checked = true;
         if (preset.way === 'rule') {
-          document.querySelector('input[name="startStopWay"][value="ba"]').checked = true; /* v3.0：已有策略为群控自行加减机 */
+          document.querySelector('input[name="startStopWay"][value="ba"]').checked = true; /* v3.1：已有策略为群控自行加减机 */
           var content = editRuleContent();
           document.getElementById('ruleContent').value = content;
           savedRuleContent = content;
@@ -1945,6 +2205,7 @@
           if (radio) radio.checked = true;
           applyGroupPreset();
         }
+        loadSwitchSettings();
         initialRuleSnapshot = {
           groupOn: document.getElementById('groupSwitch').checked,
           way: currentMapWay(),
@@ -1981,6 +2242,7 @@
       document.getElementById('cancelBtn').addEventListener('click', goList);
       document.getElementById('backBtn').addEventListener('click', goList);
       document.getElementById('saveBtn').addEventListener('click', function () {
+        if (pageMode === 'view' || !validateSwitchSettings()) return;
         if (isRuleMode()) {
           if (!document.querySelector('input[name="startStopWay"]:checked')) { showToast('请选择主机启停方式'); return; }
           if (!document.getElementById('ruleContent').value.trim()) {
@@ -2001,7 +2263,8 @@
             way: 'rule',
             content: document.getElementById('ruleContent').value
           };
-          showToast('已保存（原型示意）：转写规则将从下一轮寻优起生效');
+          saveSwitchSettings();
+          showToast('已保存（原型示意）。转写规则从下一轮寻优生效，启停设置从下一次下发生效。');
           return;
         }
         if (initialRuleSnapshot.groupOn && initialRuleSnapshot.way === 'rule' && initialRuleSnapshot.content) {
@@ -2026,6 +2289,7 @@
           way: currentMapWay(),
           content: ''
         };
+        saveSwitchSettings();
         showToast('已保存（原型示意）');
       });
 

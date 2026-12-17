@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>冷站能效优化 · 视觉改版示意</title>
+<style>
+:root{
+  --brand:#007AFF; --brand-ink:#0062D6; --brand-soft:#E8F2FF;
+  --ink:#001833; --ink2:#405266; --ink3:#667485; --line:#E7EBF0; --line2:#F0F3F6;
+  --bg:#F3F5F8; --card:#fff;
+  --ok:#0E8A4A; --ok-soft:#E7F6EE; --warn:#B45309; --warn-soft:#FFF4E2; --bad:#C92A2A; --bad-soft:#FDECEC;
+  --c1:#0A6CFF; --c2:#0FA39A; --c3:#8A5CE6; --c4:#E08A00;
+  --r:12px; --shadow:0 1px 2px rgba(0,24,51,.04),0 6px 20px rgba(0,24,51,.04);
+  --num:"DIN Alternate","Bahnschrift","Helvetica Neue",Arial,sans-serif;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:14px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:.01em}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ── 平台外壳（沿用现网） ── */
+.top{height:44px;background:var(--brand);color:#fff;display:flex;align-items:center;padding:0 20px;position:relative;z-index:5}
+.logo{width:150px;font-weight:800;letter-spacing:.06em;font-size:16px;font-style:italic}
+.top .t{padding:0 16px;height:34px;display:flex;align-items:center;font-weight:600;opacity:.78}
+.top .t.on{opacity:1;color:var(--brand);background:#fff;border-radius:8px 8px 0 0;align-self:flex-end;height:40px}
+.top .u{margin-left:auto;font-weight:500}
+.shell{display:flex;height:calc(100vh - 44px)}
+.side{width:208px;background:#fff;border-right:1px solid var(--line);padding:14px 8px 160px;flex:none;overflow:auto}
+.side h4{font-size:14px;padding:0 12px 10px}
+.side .g{padding:9px 12px;font-weight:500;color:var(--ink2);border-radius:6px}
+.side .g.on{color:var(--brand);font-weight:600}
+.side .s{display:block;width:100%;text-align:left;padding:8px 12px 8px 36px;border-radius:6px;color:var(--ink2);transition:background .15s}
+.side .s:hover{background:#F5F8FC}
+.side .s.on{background:var(--brand-soft);color:var(--brand-ink);font-weight:600}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+
+/* ── 页头：系统、页签、操作并成一行 ── */
+.bar{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 16px 0 20px;flex:none;position:relative;z-index:4}
+.sys{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:600;padding:4px 8px;margin-left:-8px;border-radius:6px}
+.sys:hover{background:#F5F8FC}
+.tabs{margin-left:auto;display:flex;height:100%;position:relative}
+.tabs button{padding:0 16px;color:var(--ink2);transition:color .15s}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--brand-ink);font-weight:600}
+.tabs .ink{position:absolute;bottom:0;height:2px;background:var(--brand);border-radius:2px;transition:left .28s var(--ease),width .28s var(--ease)}
+.ib{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--ink2);margin-left:8px;transition:background .15s}
+.ib:hover{background:#F0F4F9;color:var(--ink)}
+.ib.spin svg{animation:sp .7s var(--ease)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.view{flex:1;min-height:0;display:none}
+.view.on{display:flex;flex-direction:column;animation:in .3s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+
+/* ── 柔性寻优 ── */
+.strip{display:flex;align-items:center;height:56px;background:#fff;border-bottom:1px solid var(--line);padding:0 16px 0 20px;flex:none;position:relative;z-index:3}
+.seg{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-radius:8px;position:relative;text-align:left;transition:background .15s}
+.seg:first-child{margin-left:-14px}
+.seg:hover,.seg.open{background:#F3F7FC}
+.seg+.seg{margin-left:13px}
+.seg+.seg::before{content:"";position:absolute;left:-7px;top:8px;bottom:8px;width:1px;background:var(--line)}
+.seg .k{display:block;font-size:12px;line-height:16px;color:var(--ink3)}
+.seg .v{display:block;font-weight:600;line-height:20px;white-space:nowrap}
+.seg .chev{color:#A5B0BC;width:12px;height:12px}
+.ring{width:32px;height:32px;position:relative;flex:none}
+.ring svg{width:32px;height:32px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3}
+.ring i{position:absolute;inset:11px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(14,138,74,.35)}70%,100%{box-shadow:0 0 0 8px rgba(14,138,74,0)}}
+.acts{margin-left:auto;display:flex;gap:8px}
+.btn{height:32px;padding:0 14px;border-radius:8px;border:1px solid #D5DCE4;font-weight:500;display:flex;align-items:center;gap:6px;background:#fff;transition:.15s;white-space:nowrap}
+.btn:hover{border-color:var(--brand);color:var(--brand-ink)}
+.btn.dg{color:var(--bad)} .btn.dg:hover{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.btn[disabled]{color:#A5B0BC;background:#F7F9FB;cursor:not-allowed;border-color:var(--line)}
+.pop{position:absolute;top:calc(100% + 8px);left:0;width:264px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 12px 36px rgba(0,24,51,.16);padding:8px;display:none;z-index:20;cursor:default}
+.seg.open .pop{display:block;animation:in .18s var(--ease)}
+.pop div.r{display:flex;justify-content:space-between;padding:7px 10px;font-weight:400}
+.pop div.r span:first-child{color:var(--ink3)}
+.pop hr{border:0;border-top:1px solid var(--line2);margin:6px 0}
+.pop a{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;font-weight:500}
+.pop a:hover{background:var(--brand-soft);color:var(--brand-ink)}
+.pop a.off{color:#A5B0BC;pointer-events:none}
+
+.stagewrap{flex:1;min-height:0;padding:12px 12px 0;display:flex}
+.stage{flex:1;position:relative;isolation:isolate;overflow:hidden;border-radius:14px;--t:#EAF2FA;--t2:#9FB3C6;--gl:rgba(9,22,36,.62);--gb:rgba(255,255,255,.09);--hv:rgba(255,255,255,.07);--acc:#5CC8FF;--good:#4ADE95;background:#060E19;color:var(--t);user-select:none}
+.stage[data-phase=day]{--t:#0B2138;--t2:#4E6377;--gl:rgba(255,255,255,.76);--gb:rgba(0,24,51,.08);--hv:rgba(0,24,51,.05);--acc:#0062D6;--good:#0E8A4A;background:#DADFDE}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .7s var(--ease)}
+.world img{position:absolute;inset:0;width:100%;height:100%;transition:opacity .6s;pointer-events:none}
+.stage[data-phase=night] .day,.stage[data-phase=day] .night{opacity:0}
+.vig{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(6,14,25,.55),transparent 26%),linear-gradient(90deg,rgba(6,14,25,.5),transparent 24%)}
+.stage[data-phase=day] .vig{background:linear-gradient(90deg,rgba(226,231,230,.8),transparent 26%)}
+.glass{background:var(--gl);border:1px solid var(--gb);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border-radius:var(--r)}
+
+.mk{position:absolute;transform:translate(-50%,-50%) scale(calc(1/var(--z,1)));transition:transform .7s var(--ease),opacity .25s;z-index:1}
+.mk .d{width:8px;height:8px;border-radius:50%;background:#8FA3B5;opacity:.55;margin:6px}
+.mk.run .d{background:var(--good);opacity:1}
+.mk .p{display:flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:11px;font-size:12px;background:var(--gl);border:1px solid var(--gb);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--t);white-space:nowrap;transition:.18s}
+.mk .p::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.mk.done .p::before{background:var(--good)}
+.mk .full{display:none}
+.mk:hover,.mk.hot{z-index:6}
+.mk:hover .p,.mk.hot .p{background:var(--acc);color:#04121F;border-color:transparent;box-shadow:0 6px 20px rgba(0,0,0,.3);height:26px;border-radius:13px}
+.stage[data-phase=day] .mk:hover .p,.stage[data-phase=day] .mk.hot .p{color:#fff}
+.mk:hover .p::before,.mk.hot .p::before{background:currentColor}
+.mk:hover .full,.mk.hot .full{display:inline}
+.mk:hover .short,.mk.hot .short{display:none}
+.mk .tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:3px 8px;border-radius:6px;font-size:12px;white-space:nowrap;display:none}
+.mk:hover .tip{display:block}
+.stage.focus .mk:not(.hot){opacity:.28}
+.stage.focus .vig{background:linear-gradient(180deg,rgba(6,14,25,.5),transparent 24%),linear-gradient(90deg,rgba(6,14,25,.94),rgba(6,14,25,.7) 15%,transparent 34%)}
+.stage.focus[data-phase=day] .vig{background:linear-gradient(90deg,rgba(226,231,230,.96),rgba(226,231,230,.75) 15%,transparent 34%)}
+
+.kpi{position:absolute;left:24px;top:20px;z-index:3;pointer-events:none}
+.kpi .l{font-size:13px;color:var(--t2)}
+.kpi .cop{font-size:64px;line-height:68px}
+.kpi .tgt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--t2);margin-top:2px}
+.kpi .tgt b{color:var(--good);font-size:15px}
+.kpi .trk{width:232px;height:4px;border-radius:2px;background:var(--gb);margin:10px 0 18px;position:relative}
+.kpi .trk i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--t);width:0;transition:width 1.1s var(--ease)}
+.kpi .trk em{position:absolute;top:-3px;width:2px;height:10px;background:var(--good);border-radius:1px}
+.kpi dl{display:grid;grid-template-columns:auto auto;gap:6px 18px;width:max-content;align-items:baseline}
+.kpi dt{color:var(--t2);font-size:13px} .kpi dd{font-size:18px} .kpi dd small{font:12px/1 inherit;color:var(--t2);font-weight:400;margin-left:3px}
+.env{position:absolute;left:16px;bottom:16px;display:flex;z-index:3}
+.env div{padding:8px 16px;font-size:12px;color:var(--t2);position:relative}
+.env div+div::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--gb)}
+.env b{display:block;font-size:16px;color:var(--t);line-height:20px}
+.tools{position:absolute;right:372px;bottom:16px;display:flex;padding:4px;z-index:3}
+.tools button{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--t2)}
+.tools button:hover{background:var(--hv);color:var(--t)}
+.panel{position:absolute;right:16px;top:16px;bottom:16px;width:340px;display:flex;flex-direction:column;z-index:4;overflow:hidden}
+.ph{display:flex;align-items:center;padding:14px 16px 10px;gap:16px}
+.ph button.tb{color:var(--t2);padding-bottom:4px;border-bottom:2px solid transparent}
+.ph button.tb.on{color:var(--t);font-weight:600;border-color:var(--acc)}
+.ph .c{font-size:12px;margin-left:3px}
+.pb{flex:1;overflow:auto;padding:0 8px 8px;scrollbar-width:thin;scrollbar-color:var(--gb) transparent}
+.gh{display:flex;align-items:baseline;padding:12px 8px 4px;font-size:12px;color:var(--t2)}
+.gh b{color:var(--t);font-size:13px;font-weight:600;margin-right:8px}
+.row{display:grid;grid-template-columns:62px 1fr 58px;align-items:center;width:100%;padding:8px;border-radius:8px;text-align:left;transition:background .15s}
+.row:hover,.row.hot{background:var(--hv)}
+.row .n{font-weight:500}
+.row .x{font-size:14px;color:var(--t2)}
+.row .x b{color:var(--t);font-size:16px} .row .x i{font-style:normal;margin:0 6px;opacity:.6}
+.row .st{font-size:12px;text-align:right;color:var(--acc)} .row .st.ok{color:var(--good)}
+.kv{display:flex;justify-content:space-between;padding:8px;font-size:13px;color:var(--t2);border-bottom:1px solid var(--gb)}
+.kv b{color:var(--t);font-size:15px} .kv b small{font:12px inherit;font-weight:400;color:var(--t2);margin-left:3px}
+.dt{padding:0 8px}
+.dt .back{color:var(--t2);font-size:13px;display:flex;align-items:center;gap:4px;margin-bottom:10px}
+.dt .back:hover{color:var(--t)}
+.dt h3{font-size:18px;font-weight:600}
+.dt .tags{font-size:12px;color:var(--good);margin:2px 0 14px}
+.big{padding:14px;border-radius:10px;background:var(--hv);margin-bottom:10px}
+.big .l{font-size:12px;color:var(--t2)}
+.big .x{font-size:28px;display:flex;align-items:baseline;gap:10px}
+.big .x span{color:var(--t2);font-size:20px}
+
+.handle{flex:none;height:44px;display:flex;align-items:center;gap:16px;padding:0 24px;font-weight:500;width:100%;text-align:left;transition:background .15s}
+.handle:hover{background:#EBEFF4}
+.handle .m{color:var(--ink3);font-weight:400}
+.handle .m b{color:var(--ink);font-size:15px}
+.handle .chev{margin-left:auto;transition:transform .3s var(--ease);color:var(--ink3)}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:34%;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -14px 44px rgba(0,24,51,.2);transform:translateY(102%);transition:transform .38s var(--ease);visibility:hidden;z-index:10;display:flex;flex-direction:column}
+.sheet.on{transform:none;visibility:visible}
+.sheet .hd{display:flex;align-items:center;padding:12px 24px;gap:24px;border-bottom:1px solid var(--line)}
+.sheet .hd b{font-size:15px}
+.stb{display:flex;gap:20px;align-self:stretch}.stb button{color:var(--ink2);font-size:15px;border-bottom:2px solid transparent;margin:-12px 0}.stb button.on{color:var(--ink);font-weight:600;border-color:var(--brand)}
+.bad{color:var(--bad);font-weight:600;display:flex;align-items:center;gap:6px}
+.chips{display:flex;gap:6px;margin-left:auto}
+.chip{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;color:var(--ink2);font-size:13px;border:1px solid transparent}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--k)}
+.chip:hover{background:#F3F7FC} .chip.on{border-color:#C9D3DE;color:var(--ink);font-weight:500}
+.tbl{overflow:auto;flex:1;padding:0 24px 24px}
+.tr{display:grid;grid-template-columns:minmax(200px,1.5fr) 1fr 1fr 1fr 1.3fr 40px;align-items:center;min-height:40px;border-bottom:1px solid var(--line2)}
+.tr>*{padding:0 8px}
+.tr .r{text-align:right}
+.tr.h{position:sticky;top:0;background:#fff;color:var(--ink3);font-size:12px;z-index:1;min-height:36px}
+.tr.gp{background:#F7F9FB;border-radius:8px;margin-top:10px;border:0;font-weight:600}
+.tr.gp span{font-weight:400;color:var(--ink3);font-size:12px;margin-left:8px}
+.tr.it:hover{background:#F8FBFF}
+.tr .nm::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--k);margin-right:8px;vertical-align:1px}
+.tr .old{color:var(--ink3)}
+.tr .tb{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:#A5B0BC;padding:0}
+.tr.it:hover .tb{color:var(--brand)} .tr .tb:hover{background:var(--brand-soft)}
+.dv{height:6px;position:relative;background:linear-gradient(#DDE4EB,#DDE4EB) 50%/1px 100% no-repeat;margin:0 12px}
+.dv i{position:absolute;top:0;height:6px;background:var(--brand);border-radius:3px}
+.more{padding:8px;color:var(--ink3);font-size:13px} .more:hover{color:var(--brand-ink)}
+
+/* ── 冷站总览 ── */
+.ov{overflow:auto;flex:1;padding:16px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:max-content;gap:16px;align-content:start}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);border:1px solid rgba(0,24,51,.04);padding:18px 20px;position:relative}
+.card h3{font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px}
+.card h3 .sub{font-weight:400;font-size:12px;color:var(--ink3)}
+.sg{display:inline-flex;background:#EEF2F6;border-radius:8px;padding:3px;margin-left:auto}
+.sg button{height:26px;padding:0 14px;border-radius:6px;font-size:13px;color:var(--ink2);font-weight:400;transition:.18s}
+.sg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,24,51,.14)}
+.hero{border:0;grid-column:span 12;padding:0;overflow:hidden;min-height:max-content;background:#DADEDD}
+.hero .pic{position:absolute;inset:0;background:url(assets/ui-refresh/scene-day.jpg) no-repeat;background-size:auto 232%;background-position:right -330px top 56%}
+.hero .fade{position:absolute;inset:0;background:linear-gradient(90deg,#fff 36%,rgba(255,255,255,.8) 48%,rgba(255,255,255,0) 64%)}
+.hero .in{position:relative;padding:20px 24px 0;height:214px}
+.hero .sg{margin:0;background:rgba(0,24,51,.06)}
+.hero .cols{display:flex;align-items:flex-end;gap:52px;margin-top:20px}
+.hero .lb{color:var(--ink2);font-size:13px}
+.hero .c1{font-size:76px;line-height:76px;letter-spacing:-.01em}
+.hero .c2{font-size:32px;line-height:40px} .hero small{font:400 13px/1 "PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink3);margin-left:5px}
+.live{position:relative;display:grid;grid-template-columns:1.05fr 1.5fr repeat(6,1fr);background:rgba(255,255,255,.84);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid rgba(0,24,51,.06)}
+.cell{padding:12px 16px 14px;text-align:left;position:relative;transition:background .15s;min-width:0}
+.cell+.cell::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:1px;background:var(--line)}
+.cell:hover{background:rgba(0,122,255,.06)}
+.cell .lb{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cell .lb svg{width:13px;height:13px;opacity:0;color:var(--brand);transition:.15s} .cell:hover .lb svg{opacity:1}
+.cell .vv{font-size:22px;line-height:30px;white-space:nowrap} .cell .vv small{margin-left:3px;font-size:12px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite}
+.units{display:flex;gap:4px;margin-left:12px}
+.units i{font:600 11px/20px var(--num);width:34px;text-align:center;border-radius:5px;background:#EDF1F5;color:#8593A2;font-style:normal}
+.units i.on{background:var(--ok-soft);color:var(--ok)}
+.trend{grid-column:span 8} .ai{grid-column:span 4} .sub4{grid-column:span 5} .cal{grid-column:span 7}
+.chart{height:236px;margin-top:10px;position:relative}
+.chart svg{width:100%;height:100%;display:block;overflow:visible}
+.tipbox{position:absolute;pointer-events:none;background:#0B2138;color:#fff;border-radius:8px;padding:7px 11px;font-size:12px;transform:translate(-50%,-100%);opacity:0;transition:opacity .12s;white-space:nowrap;z-index:5;line-height:18px}
+.tipbox b{font-size:16px}
+.cnt{display:flex;margin:16px 0 14px}
+.cnt div{flex:1;font-size:12px;color:var(--ink3)} .cnt b{display:block;font-size:26px;line-height:32px;color:var(--ink)}
+.last{border-radius:10px;background:var(--bad-soft);padding:14px 16px}
+.last .s{display:flex;align-items:center;gap:8px;color:var(--bad);font-weight:600}
+.last .s time{margin-left:auto;font-weight:400;font-size:12px;color:var(--ink3)}
+.last .w{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.last .w span{background:#fff;border-radius:6px;padding:3px 9px;font-size:13px} .last .w b{font-size:14px}
+.lk{color:var(--brand-ink);font-weight:500;padding:0} .lk:hover{text-decoration:underline}
+.stack{display:flex;gap:2px;height:12px;margin:18px 0 8px}
+.stack i{border-radius:3px;transform-origin:left;transition:opacity .15s}
+.sub4 table{width:100%;border-collapse:collapse}
+.sub4 th{font-weight:400;font-size:12px;color:var(--ink3);text-align:right;padding:8px 6px} .sub4 th:first-child,.sub4 td:first-child{text-align:left}
+.sub4 td{text-align:right;padding:11px 6px;border-top:1px solid var(--line2);font-size:14px} .sub4 td .num{font-size:16px}
+.sub4 td small{color:var(--ink3);font-size:12px;margin-left:4px} .sub4 tr{transition:.15s} .sub4 tbody tr:hover{background:#F8FBFF}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px}
+.calg .w{font-size:12px;color:var(--ink3);text-align:center;padding-bottom:2px}
+.day{height:46px;border-radius:7px;padding:5px 9px;font-size:11px;line-height:14px;color:rgba(0,24,51,.72);position:relative;transition:transform .15s,box-shadow .15s;text-align:left}
+.day b{display:block;font-size:17px;line-height:20px;color:var(--ink)}
+.day.v:hover{transform:scale(1.05);box-shadow:0 6px 18px rgba(0,24,51,.18);z-index:2}
+.day.f{color:#B4BEC9;background:#F8FAFB;height:46px} .day.x{background:repeating-linear-gradient(45deg,#EEF2F6 0 5px,#F8FAFB 5px 10px)}
+.day.now{box-shadow:inset 0 0 0 2px var(--brand)}
+.lg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3);font-weight:400;margin-left:auto} .lg i{width:68px;height:8px;border-radius:4px;background:linear-gradient(90deg,#EAF4FF,#8CC0FF)}
+
+/* ── 走查 ── */
+.audit{position:fixed;inset:0;background:#E9EDF2;display:none;grid-template-columns:208px minmax(0,1fr) 368px;z-index:30}
+.audit.on{display:grid}
+.th{padding:16px 10px 170px;overflow:auto;background:#fff;border-right:1px solid var(--line)}
+.th button{display:block;width:100%;text-align:left;border-radius:10px;padding:6px;margin-bottom:6px;font-size:13px;color:var(--ink2)}
+.th img{width:100%;display:block;border-radius:6px;border:1px solid var(--line);margin-bottom:5px}
+.th button:hover{background:#F5F8FC} .th button.on{background:var(--brand-soft);color:var(--brand-ink);font-weight:600}
+.shot{padding:24px;overflow:auto;display:flex;align-items:center;justify-content:center}
+.shot .fr{position:relative;width:100%;max-width:1400px;box-shadow:0 16px 50px rgba(0,24,51,.2);border-radius:8px}
+.shot img{width:100%;display:block;border-radius:8px}
+.pin{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:#E5484D;color:#fff;font:700 14px/24px var(--num);text-align:center;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);transition:transform .18s}
+.pin.hot{transform:scale(1.4);z-index:3}
+.iss{background:#fff;border-left:1px solid var(--line);padding:20px 16px 100px;overflow:auto}
+.iss h2{font-size:17px;margin:0 8px 12px}
+.is{padding:12px 12px 12px 46px;position:relative;border-radius:10px;transition:background .15s}
+.is:hover,.is.hot{background:#F5F8FC}
+.is::before{content:attr(data-n);position:absolute;left:12px;top:13px;width:22px;height:22px;border-radius:50%;background:#E5484D;color:#fff;font:700 12px/22px var(--num);text-align:center}
+.is b{display:block;font-weight:600;line-height:21px} .is p{color:var(--ink2);font-size:13px;margin-top:4px;padding-left:14px;position:relative} .is p::before{content:"→";position:absolute;left:-2px;color:var(--ok)}
+.sw3{position:fixed;left:0;bottom:0;width:208px;z-index:40;background:#fff;border-top:1px solid var(--line);border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:4px}
+.sw3 button{height:38px;padding:0 12px;border-radius:8px;text-align:left;color:var(--ink2);font-weight:500;transition:.15s}
+.sw3 button:hover{background:#F3F7FC} .sw3 button.on{background:#0B2138;color:#fff}
+
+@media (max-width:1500px){
+  .seg .k{font-size:11px} .seg{padding:0 10px} .kpi .cop{font-size:52px;line-height:56px}
+  .live{grid-template-columns:repeat(4,1fr)} .cell:nth-child(n+5){border-top:1px solid var(--line)} .cell:nth-child(5)::before{display:none}
+  .hero .cols{gap:36px} .trend{grid-column:span 7} .ai{grid-column:span 5} .sub4,.cal{grid-column:span 6}
+  .audit{grid-template-columns:208px minmax(0,1fr) 300px} .tabs button{padding:0 11px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+<symbol id="ref" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2v3h-3"/></symbol>
+<symbol id="help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.4a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.6-.8 1.1M8 11.3v.01"/></symbol>
+<symbol id="line" viewBox="0 0 16 16"><path d="M2 12l4-5 3 3 5-7"/></symbol>
+<symbol id="back" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></symbol>
+<symbol id="sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.500V15M1 8h1.500M13.500 8H15M3 3l1 1M12 12l1 1M13 3l-1 1M4 12l-1 1"/></symbol>
+<symbol id="fit" viewBox="0 0 16 16"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></symbol>
+<symbol id="warn" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.800v3.800M8 11v.01"/></symbol>
+</defs></svg>
+
+<header class="top"><div class="logo">XBROTHER</div><div class="t on">AI智控中枢</div><div class="t">数据分析</div><div class="t">系统管理</div><div class="t">工程配置</div><div class="t">运维管理</div><div class="t">连接视图</div><div class="u">系统管理员</div></header>
+<div class="shell">
+  <nav class="side"><h4>AI智控中枢</h4>
+    <div class="g">总览看板</div><div class="g">能耗分析</div><div class="g on">冷站能效优化</div>
+    <button class="s" data-go="ov">冷站总览</button><button class="s">冷站仿真对比</button><button class="s" data-go="fx">冷站柔性寻优</button><button class="s">冷站全局寻优</button><button class="s">冷站长周期寻优</button><button class="s">多工况探索</button><button class="s">冷站智能诊断</button>
+    <div class="g">机房能效优化</div><div class="g">节能效果评估</div><div class="g">智控配置</div>
+  </nav>
+  <div class="main">
+    <div class="bar">
+      <button class="sys">3#数据中心水冷冷水系统 <svg class="i"><use href="#chev"/></svg></button>
+      <div class="tabs" id="tabs"><button data-go="ov">冷站总览</button><button>冷站仿真对比</button><button data-go="fx">冷站柔性寻优</button><button>冷站全局寻优</button><button>冷站长周期寻优</button><span class="ink"></span></div>
+      <button class="ib" id="help" title="在当前开机的设备中，对水泵频率、主机出水温度、冷塔出水温度进行柔性调控，在满足供冷安全前提下逼近系统能效极限。"><svg class="i"><use href="#help"/></svg></button>
+      <button class="ib" id="refresh" title="刷新" style="margin-left:0"><svg class="i"><use href="#ref"/></svg></button>
+    </div>
+
+    <section class="view" id="fx">
+      <div class="strip">
+        <div class="seg" tabindex="0" role="button"><div class="ring"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" stroke="#E3F3EA"/><circle id="cd" cx="16" cy="16" r="14" stroke="#0E8A4A" stroke-linecap="round" stroke-dasharray="88" stroke-dashoffset="30"/></svg><i></i></div><div><span class="k">寻优中 · 每 5 分钟</span><span class="v">下一轮 <span class="num" id="cdt">03:12</span></span></div><svg class="i chev"><use href="#chev"/></svg>
+          <div class="pop"><div class="r"><span>最新寻优时间</span><span>18:37:54</span></div><div class="r"><span>安全边界</span><span>3 号冷站安全边界 v1</span></div><hr><a>规则配置</a><a>实时仿真</a></div></div>
+        <div class="seg" tabindex="0" role="button"><div><span class="k">智控下发</span><span class="v">自动下发</span></div><svg class="i chev"><use href="#chev"/></svg>
+          <div class="pop"><div class="r"><span>下发模式</span><span>自动</span></div><hr><a class="off">手动下发（自动模式下不可用）</a><a>工单推送</a><a>策略切换</a></div></div>
+        <div class="seg" tabindex="0" role="button"><div><span class="k">安全回退 · 今日诊断<span style="color:var(--ok);font-weight:600"> 正常</span></span><span class="v">冷水主机回退策略</span></div><svg class="i chev"><use href="#chev"/></svg>
+          <div class="pop"><a>查看今日安全诊断</a><a>策略切换</a></div></div>
+        <div class="acts"><button class="btn">一键回退</button><button class="btn dg">停止寻优</button></div>
+      </div>
+      <div class="stagewrap"><div class="stage" id="stage" data-phase="night">
+        <div class="world" id="world"><img class="night" src="assets/ui-refresh/scene-night.jpg" alt="冷站三维场景"><img class="day" src="assets/ui-refresh/scene-day.jpg" alt=""></div>
+        <div class="vig"></div>
+        <div class="kpi"><div class="l">系统 COP</div><div class="cop num" data-n="9.55" data-d="2">9.55</div><div class="tgt">寻优目标 <b class="num">9.97</b> 还可提升 <b class="num">0.42</b></div><div class="trk"><i id="trk"></i><em style="left:96%"></em></div>
+          <dl><dt>制冷量</dt><dd class="num">7,054<small>kW</small></dd><dt>总功率</dt><dd class="num">739<small>kW</small></dd><dt>可节电</dt><dd class="num" style="color:var(--good)">37<small>kW（5.0%）</small></dd></dl></div>
+        <div class="env glass"><div>冷冻水 供 / 回<b class="num">17.4 / 22.4 ℃</b></div><div>冷却水 供 / 回<b class="num">23.5 / 28.1 ℃</b></div><div>室外湿球<b class="num">16.4 ℃</b></div><div>逼近度<b class="num">7.1 ℃</b></div></div>
+        <div class="tools glass"><button id="fit" title="全景"><svg class="i"><use href="#fit"/></svg></button><button id="phase" title="白天 / 黑夜"><svg class="i"><use href="#sun"/></svg></button></div>
+        <aside class="panel glass"><div class="ph"><button class="tb on" data-p="sug">寻优建议<span class="c num">11</span></button><button class="tb" data-p="par">系统参数<span class="c num">16</span></button></div><div class="pb" id="pb"></div></aside>
+      </div></div>
+      <button class="handle" id="handle"><span>寻优记录</span><span class="m">本轮 18:37:54 · 调整 <b class="num">12</b> 项 · 方案总功率 <b class="num">684.7</b> kW</span><svg class="i chev" style="transform:rotate(180deg)"><use href="#chev"/></svg></button>
+      <div class="sheet" id="sheet"><div class="hd"><div class="stb" id="stb"><button class="on" data-s="opt">寻优记录</button><button data-s="snd">下发记录</button></div><span style="color:var(--ink3)">2026-12-15 18:37:54</span><div class="chips" id="chips"></div><button class="ib" id="closeS" title="收起"><svg class="i"><use href="#chev"/></svg></button></div><div class="tbl" id="tbl"></div></div>
+    </section>
+
+    <section class="view" id="ov"><div class="ov">
+      <div class="card hero"><div class="pic"></div><div class="fade"></div>
+        <div class="in"><div class="sg" id="per"><button class="on" data-i="0">今日</button><button data-i="1">本月</button><button data-i="2">本年</button></div>
+          <div class="cols"><div><div class="lb">冷站 COP</div><div class="c1 num" id="h0">9.61</div></div><div><div class="lb">制冷量</div><div class="c2"><span class="num" id="h1">121,660</span><small>kWh</small></div></div><div><div class="lb">用电量</div><div class="c2"><span class="num" id="h2">12,654</span><small>kWh</small></div></div></div></div>
+        <div class="live" id="live"></div></div>
+      <div class="card trend"><h3><span id="tt">今日 COP</span><span class="sub" id="tsub"></span><div class="sg" id="tsw"><button class="on" data-k="cop">COP</button><button data-k="lr">运行冷机负荷率</button></div></h3><div class="chart" id="chart"></div></div>
+      <div class="card ai"><h3>AI 优化</h3><div class="cnt"><div>今日已优化<b class="num">0</b></div><div>本月已优化<b class="num">0</b></div><div>本年已优化<b class="num">0</b></div></div>
+        <div class="last"><div class="s"><svg class="i"><use href="#warn"/></svg>最新一条下发失败<time>柔性寻优 18:37</time></div><div class="w"><span>CH01 冷冻出水 <b class="num">17.8 ℃</b></span><span>CH02 冷冻出水 <b class="num">17.7 ℃</b></span><span>CH05 冷冻出水 <b class="num">17.7 ℃</b></span><span>另有 9 项</span></div><button class="lk" id="tosend">查看下发记录</button></div></div>
+      <div class="card sub4"><h3>设备分项<span class="sub">实时耗电占比</span></h3><div class="stack" id="stack"></div><table><thead><tr><th>设备</th><th>能效</th><th>kW/冷吨</th><th>功率 kW</th><th>占比</th></tr></thead><tbody id="dev"></tbody></table></div>
+      <div class="card cal"><h3>能效日历<span class="sub">2026 年 12 月</span><span class="lg">COP 9.08 <i></i> 9.62</span></h3><div class="calg" id="cal"></div><div class="tipbox" id="ctip"></div></div>
+    </div></section>
+  </div>
+</div>
+
+<div class="audit" id="au"><div class="th" id="th"></div><div class="shot"><div class="fr" id="fr"></div></div><div class="iss" id="iss"></div></div>
+<div class="sw3" id="sw"><button data-m="au">现网走查</button><button data-m="fx">改版 · 柔性寻优</button><button data-m="ov">改版 · 冷站总览</button></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ic=n=>`<svg class="i"><use href="#${n}"/></svg>`;
+
+/* ═ 场景设备：坐标取自现网 3D 标签位置（1920×902） ═ */
+const G=[
+ {g:'冷水主机',v:'冷冻水出水温度',u:'℃',L:[['CH01',987,343,17.47,17.80],['CH02',943,392,17.48,17.70],['CH05',781,573,17.52,17.70,1]]},
+ {g:'冷冻水泵',v:'频率',u:'Hz',L:[['CHWP1',858,322,31.53,30.20],['CHWP2',809,370,31.43,30.20],['CHWP5',632,541,31.57,30.20]]},
+ {g:'冷却水泵',v:'频率',u:'Hz',L:[['CWP01',1106,402,39.80,37.80],['CWP02',1065,457,39.80,37.80],['CWP05',916,659,39.70,37.80]]},
+ {g:'冷却塔',v:'频率',u:'Hz',L:[['CT02',1247,474,35.42,35.00,1],['CT05',1117,698,32.26,32.00]]}];
+const IDLE=[['CH03',898,448],['CH04',842,508],['CHWP3',751,421],['CHWP4',693,480],['CWP03',1021,517],['CWP04',970,585],['CT03',1208,541],['CT04',1165,615],['CT01',1282,414,1],['HX01',966,371],['HX02',920,423],['HX03',869,479],['HX04',813,542],['HX05',751,613],['蓄冷罐 TES01',657,262],['蓄冷罐 TES02',594,312],['蓄冷罐 TES03',523,366]];
+const DET={CH02:[['有功功率','149.75','kW'],['冷水主机负载率','45.08','%'],['实时制冷量','2,219.67','kW'],['冷冻冷却水温差','6.07','℃']],
+ CHWP1:[['有功功率','26.04','kW']],CHWP2:[['有功功率','25.89','kW'],['进出口压差','2.37','bar'],['流量','402.70','m³/h']],CHWP5:[['有功功率','27.75','kW'],['进出口压差','2.33','bar'],['流量','425.37','m³/h']]};
+const PAR=[['实时制冷量','7,054','kW'],['室外湿球温度','16.43','℃'],['总功率','738.61','kW'],['制冷系统能效（COP）','9.55',''],['冷冻水总管供水温度','17.41','℃'],['冷冻水总管回水温度','22.38','℃'],['冷冻水供回水温差','4.98','℃'],['冷冻水总管供回水压差','1.17','bar'],['冷冻水总管流量','1,173.69','m³/h'],['冷冻主管旁通阀开度','0','%'],['冷冻泵平均频率','30.51','Hz'],['冷水机组运行数量','3','台'],['冷冻泵运行数量','3','台'],['冷却泵运行数量','3','台'],['冷却塔运行数量','3','台'],['系统运行模式','制冷','']];
+const W0=1920,H0=902,stage=$('#stage'),world=$('#world');let foc=null;
+const find=id=>{for(const g of G)for(const d of g.L)if(d[0]===id)return{g,d}};
+G.forEach(g=>g.L.forEach(d=>{const e=document.createElement('button');e.className='mk run sug'+(d[5]?' done':'');e.dataset.id=d[0];e.style.cssText=`left:${d[1]/W0*100}%;top:${d[2]/H0*100}%`;e.innerHTML=`<span class="p"><span class="short num">${d[4].toFixed(1)}</span><span class="full">${d[0]}　<span class="num">${d[3].toFixed(2)} → ${d[4].toFixed(2)}</span> ${g.u}</span></span>`;world.append(e)}));
+IDLE.forEach(d=>{const e=document.createElement('div');e.className='mk'+(d[3]?' run':'');e.style.cssText=`left:${d[1]/W0*100}%;top:${d[2]/H0*100}%`;e.innerHTML=`<div class="d"></div><span class="tip glass">${d[0]} · ${d[3]?'运行':'停机'}</span>`;world.append(e)});
+function place(){const w=stage.clientWidth,h=stage.clientHeight;if(!w)return;const k=Math.max(w/W0,h/H0),W=W0*k,H=H0*k;world.style.width=W+'px';world.style.height=H+'px';
+ let z=1,x=Math.min(0,Math.max(w-W,w-372-W*.745)),y=(h-H)*.62;
+ if(foc){const{d}=find(foc);z=1.75;x=(w-356)/2-d[1]/W0*W*z;y=h/2-d[2]/H0*H*z;x=Math.min(0,Math.max(w-W*z,x));y=Math.min(0,Math.max(h-H*z,y))}
+ world.style.transform=`translate(${x}px,${y}px) scale(${z})`;world.style.setProperty('--z',z)}
+new ResizeObserver(place).observe(stage);
+
+const pb=$('#pb');let tab='sug';
+function panel(){ $$('.ph .tb').forEach(b=>b.classList.toggle('on',b.dataset.p===tab));
+ if(foc){const{g,d}=find(foc);pb.innerHTML=`<div class="dt"><button class="back">${ic('back')}返回建议列表</button><h3>${g.g} ${d[0]}</h3><div class="tags">运行 · 投入 · 正常 · 参与寻优</div><div class="big"><div class="l">${g.v}</div><div class="x num"><span>${d[3].toFixed(2)}</span><span>→</span>${d[4].toFixed(2)} ${g.u}</div></div>${(DET[foc]||[]).map(r=>`<div class="kv"><span>${r[0]}</span><b class="num">${r[1]}<small>${r[2]}</small></b></div>`).join('')}</div>`;$('.back',pb).onclick=()=>focus(null)}
+ else if(tab==='par')pb.innerHTML=PAR.map(r=>`<div class="kv"><span>${r[0]}</span><b class="num">${r[1]}<small>${r[2]}</small></b></div>`).join('');
+ else pb.innerHTML=G.map(g=>`<div class="gh"><b>${g.g}</b>${g.v} ${g.u}</div>`+g.L.map(d=>`<button class="row" data-id="${d[0]}"><span class="n">${d[0]}</span><span class="x num">${d[3].toFixed(2)}<i>→</i><b>${d[4].toFixed(2)}</b></span><span class="st${d[5]?' ok':''}">${d[5]?'已到位':(d[4]>d[3]?'+':'−')+Math.abs(d[4]-d[3]).toFixed(2)}</span></button>`).join('')).join('')}
+function focus(id){foc=id;tab='sug';stage.classList.toggle('focus',!!id);$$('.mk.sug').forEach(m=>m.classList.toggle('hot',m.dataset.id===id));place();panel()}
+const hot=(id,on)=>{if(foc)return;$$(`[data-id="${id}"]`,stage).forEach(e=>e.classList.toggle('hot',on))};
+stage.addEventListener('mouseover',e=>{const t=e.target.closest('[data-id]');if(t)hot(t.dataset.id,true)});
+stage.addEventListener('mouseout',e=>{const t=e.target.closest('[data-id]');if(t)hot(t.dataset.id,false)});
+stage.addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t)return focus(t.dataset.id);const b=e.target.closest('.tb');if(b){focus(null);tab=b.dataset.p;panel();return}});
+$('#fit').onclick=()=>focus(null);$('#phase').onclick=()=>stage.dataset.phase=stage.dataset.phase==='night'?'day':'night';
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheet').classList.contains('on'))sheet(false);else focus(null)}});
+document.addEventListener('click',e=>{const s=e.target.closest('.seg');if(s&&e.target.closest('.pop'))return;$$('.seg').forEach(x=>x.classList.toggle('open',x===s&&!x.classList.contains('open')))});
+$$('.seg').forEach(s=>s.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();s.click()}}));
+let left=192;setInterval(()=>{left=left?left-1:300;$('#cdt').textContent=String(left/60|0).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$('#cd').style.strokeDashoffset=88*(1-left/300)},1000);
+
+/* ═ 寻优记录 ═ */
+const K={c:['#0E8A4A','寻优中'],d:['#8A5CE6','被控变量'],u:['#E08A00','未寻优'],e:['#8593A2','扰动变量']};
+const T=[['3#数据中心水冷冷水系统','',[['冷冻泵平均频率','d',31.99,30.20,'Hz'],['冷冻水供回水温差','d',4.81,4.97,'℃'],['冷冻水总管供回水压差','d',1.18,1.14,'bar'],['冷冻水总管供水温度','d',17.59,17.73,'℃'],['冷冻水总管回水温度','d',22.40,22.71,'℃'],['冷冻水总管流量','d',1243.52,1179.59,'m³/h']],[['冷冻主管旁通阀开度','u','0 %'],['冷冻泵运行数量','d','3 台'],['冷却泵运行数量','d','3 台'],['冷却塔运行数量','d','3 台'],['冷水机组运行数量','d','3 台'],['实时制冷量','e','6,824.50 kW'],['室外湿球温度','e','16.69 ℃']]],
+['冷冻水泵 CHWP2','运行中 · 投入',[['频率','c',31.43,30.20,'Hz'],['有功功率','d',25.89,22.84,'kW'],['流量','d',402.70,383.10,'m³/h'],['进出口压差','d',2.37,2.35,'bar']],[['运行状态','u','运行中'],['故障状态','d','正常']]],
+['冷冻水泵 CHWP5','运行中 · 投入',[['频率','c',31.57,30.20,'Hz'],['有功功率','d',27.75,23.63,'kW'],['流量','d',425.37,402.24,'m³/h'],['进出口压差','d',2.33,2.25,'bar']],[['运行状态','u','运行中'],['故障状态','d','正常']]]];
+const f2=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});let flt=null,open={};
+let st='opt';
+function sends(){$('#chips').innerHTML='';$('#tbl').innerHTML=`<div class="tr h"><span>下发项</span><span class="r">下发前</span><span class="r">目标值</span><span class="r">变化</span><span></span><span></span></div><div class="tr gp"><div style="grid-column:1/-1;display:flex;align-items:center">柔性寻优 · 自动下发<span style="margin-right:8px"></span><b class="bad">${ic('warn')}下发失败</b></div></div>`+G.map(g=>g.L.map(d=>`<div class="tr it"><span>${d[0]} ${g.v}</span><span class="r num old">${f2(d[3])}</span><span class="r num">${f2(d[4])} <small style="font-weight:400;color:var(--ink3)">${g.u}</small></span><span class="r num">${d[4]>d[3]?'+':'−'}${f2(Math.abs(d[4]-d[3]))}</span><span></span><span></span></div>`).join('')).join('')}
+function table(){ $$('#stb button').forEach(b=>b.classList.toggle('on',b.dataset.s===st));if(st==='snd')return sends();$('#chips').innerHTML=Object.entries(K).map(([k,v])=>`<button class="chip${flt===k?' on':''}" style="--k:${v[0]}" data-k="${k}">${v[1]}</button>`).join('');
+ $('#tbl').innerHTML=`<div class="tr h"><span>变量</span><span class="r">实际值</span><span class="r">AI 寻优值</span><span class="r">变化</span><span style="text-align:center">变化幅度</span><span></span></div>`+T.map((g,i)=>{const a=g[2].filter(r=>!flt||r[1]===flt),b=g[3].filter(r=>!flt||r[1]===flt);if(!a.length&&!b.length)return'';
+ return `<div class="tr gp"><div style="grid-column:1/-1">${g[0]}<span>${g[1]}</span></div></div>`+a.map(r=>{const p=(r[3]-r[2])/r[2]*100,w=Math.min(50,Math.abs(p)*3);return`<div class="tr it"><span class="nm" style="--k:${K[r[1]][0]}">${r[0]}</span><span class="r num old">${f2(r[2])}</span><span class="r num">${f2(r[3])} <small style="font-weight:400;color:var(--ink3)">${r[4]}</small></span><span class="r num">${p>0?'+':'−'}${f2(Math.abs(r[3]-r[2]))}</span><span><div class="dv" title="${p.toFixed(1)}%"><i style="width:${w}%;${p>0?'left:50%':'right:50%'}"></i></div></span><button class="tb" title="历史趋势">${ic('line')}</button></div>`}).join('')+(b.length?(open[i]?b.map(r=>`<div class="tr it"><span class="nm" style="--k:${K[r[1]][0]}">${r[0]}</span><span class="r num old">${r[2]}</span><span class="r old">无变化</span><span></span><span></span><button class="tb" title="历史趋势">${ic('line')}</button></div>`).join(''):'')+`<button class="more" data-o="${i}">${open[i]?'收起无变化的':'另有 '+b.length+' 项无变化'}</button>`:'')}).join('')}
+$('#tbl').onclick=e=>{const o=e.target.closest('[data-o]');if(o){open[o.dataset.o]=!open[o.dataset.o];table()}};
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b){flt=flt===b.dataset.k?null:b.dataset.k;table()}};
+$('#stb').onclick=e=>{const b=e.target.closest('button');if(b){st=b.dataset.s;table()}};
+const sheet=on=>$('#sheet').classList.toggle('on',on);$('#closeS').onclick=()=>sheet(false);
+
+/* ═ 总览 ═ */
+const P=[['9.61','121,660','12,654'],['9.49','1,896,589','209,335'],['9.48','3,406,085','915,656']];
+function count(el,to){const t=parseFloat(to.replace(/,/g,'')),d=(to.split('.')[1]||'').length,s=performance.now();if(matchMedia('(prefers-reduced-motion:reduce)').matches||document.hidden){el.textContent=to;return}(function f(n){const p=Math.min(1,(n-s)/600),v=t*(1-Math.pow(1-p,3));el.textContent=p<1?v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):to;if(p<1)requestAnimationFrame(f)})(s)}
+$('#per').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('button',$('#per')).forEach(x=>x.classList.toggle('on',x===b));P[b.dataset.i].forEach((v,i)=>count($('#h'+i),v))};
+const lv=[['实时 COP','9.48','',1],['运行冷机负荷率','48','%',2],['实时制冷量','7,068','kW'],['实时总功率','746','kW'],['室外湿球温度','16.6','℃'],['冷冻水供 / 回','17.4 / 22.4','℃'],['冷冻水温差','5.0','℃'],['冷却塔进 / 出','28.1 / 23.5','℃']];
+$('#live').innerHTML=lv.map(c=>`<button class="cell" title="查看历史趋势"><div class="lb">${c[3]===1?'<i class="dot"></i>':''}${c[0]}${ic('line')}</div><div style="display:flex;align-items:center"><span class="vv num">${c[1]}<small>${c[2]}</small></span>${c[3]===2?`<span class="units">${['CH01','CH02','CH03','CH04','CH05'].map((n,i)=>`<i class="${[0,1,4].includes(i)?'on':''}">${n}</i>`).join('')}</span>`:''}</div></button>`).join('');
+const COP='965 961 954 942 953 956 958 955 976 982 990 987 980 972 970 979 984 982 983 975 984 969 977 985 979 971 970 978 979 974 979 987 986 985 978 976 976 980 984 984 984 986 987 987 979 984 988 985 996 979 980 985 985 985 987 982 983 975 979 984 986 985 975 975 974 980 977 981 988 993 992 991 988 975 985 985 982 991 997 997 997 974 980 991 991 991 982 986 979 976 980 992 996 983 975 981 990 987 982 980 975 985 976 976 985 990 980 970 974 992 977 968 963 964 952 940 939 953 951 948 941 941 946 949 965 964 958 962 958 946 949 944 951 955 953 947 948 951 953 943 943 951 955 958 959 947 939 940 942 946 940 947 948 952 937 933 933 931 944 942 952 946 935 947 939 934 942 940 929 945 944 947 949 953 947 948 943 942 947 920 928 931 907 911 900 929 935 926 943 919 908 905 907 949 948 942 951 953 946 942 947 940 942 935 940 941 942 949 948 951 963 945 943 945 948 951 940 948 947 950 949 938 940 955 957 949 944 944 944'.split(' ').map(v=>v/100);
+const LRs='464 455 465 473 486 480 476 470 467 480 487 474 466 453 467 479 483 476 473 472 467 468 465 467 461 477 463 463 446 446 485 490 474 455 448 446 456 459 454 438 462 476 493 488 477 474 461 454 449 462 460 450 466 479 466 461 471 459 469 481 472 466 461 457 460 458 455 467 478 476 470 459 459 469 471'.split(' ').map(v=>v/10);
+const LR=Array(COP.length-LRs.length).fill(null).concat(LRs);
+const SR={cop:{ref:9.61,rl:'今日累计 9.61',t:'今日 COP',d:COP,lo:8,hi:11,s:1,f:2,u:''},lr:{t:'今日运行冷机负荷率',d:LR,lo:0,hi:100,s:25,f:0,u:'%'}};let sk='cop';
+function chart(){const s=SR[sk],c=$('#chart'),w=c.clientWidth,h=c.clientHeight;if(!w)return;const L=34,R=8,Tp=8,B=24,X=i=>L+i*5/1440*(w-L-R),Y=v=>Tp+(s.hi-v)/(s.hi-s.lo)*(h-Tp-B);
+ const ok=s.d.map((v,i)=>[i,v]).filter(p=>p[1]!=null),av=s.ref||ok.reduce((a,p)=>a+p[1],0)/ok.length,pts=ok.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1));let g='';
+ for(let v=s.lo;v<=s.hi+1e-6;v+=s.s)g+=`<line x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#EDF1F5"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let t=0;t<=24;t+=4)g+=`<text x="${X(t*12)}" y="${h-4}" text-anchor="${t===24?'end':t?'middle':'start'}">${String(t).padStart(2,'0')}:00</text>`;
+ const x0=X(ok[0][0]),x1=X(ok.at(-1)[0]);
+ if(ok[0][0])g+=`<rect x="${L}" y="${Tp}" width="${x0-L}" height="${h-Tp-B}" fill="#F7F9FB"/><text x="${(L+x0)/2}" y="${(h-B)/2+8}" text-anchor="middle">该时段无数据</text>`;
+ $('#tt').textContent=s.t;$('#tsub').textContent=s.rl||'平均 '+av.toFixed(1)+s.u;
+ c.innerHTML=`<svg style="font-size:12px;fill:#667485"><defs><linearGradient id="gr" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#007AFF" stop-opacity=".2"/><stop offset="1" stop-color="#007AFF" stop-opacity="0"/></linearGradient></defs>${g}<path d="M${x0},${Y(s.lo)} L${pts.join(' L')} L${x1},${Y(s.lo)}Z" fill="url(#gr)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#007AFF" stroke-width="2" stroke-linejoin="round"/><line x1="${x0}" x2="${x1}" y1="${Y(av)}" y2="${Y(av)}" stroke="#405266" stroke-dasharray="4 4" opacity=".55"/><circle cx="${x1}" cy="${Y(ok.at(-1)[1])}" r="4.500" fill="#007AFF" stroke="#fff" stroke-width="2"/><g id="cx" opacity="0"><line y1="${Tp}" y2="${h-B}" stroke="#A5B0BC"/><circle r="5" fill="#007AFF" stroke="#fff" stroke-width="2"/></g></svg><div class="tipbox"></div>`;
+ const tip=$('.tipbox',c),cx=$('#cx',c);c.onmousemove=e=>{const m=e.clientX-c.getBoundingClientRect().left;let i=Math.round((m-L)/(w-L-R)*288);i=Math.max(ok[0][0],Math.min(ok.at(-1)[0],i));const v=s.d[i],x=X(i);cx.setAttribute('opacity',1);$('line',cx).setAttribute('x1',x);$('line',cx).setAttribute('x2',x);$('circle',cx).setAttribute('cx',x);$('circle',cx).setAttribute('cy',Y(v));tip.style.cssText=`opacity:1;left:${Math.max(50,Math.min(w-50,x))}px;top:${Y(v)-12}px`;tip.innerHTML=`${String(i*5/60|0).padStart(2,'0')}:${String(i*5%60).padStart(2,'0')}　<b class="num">${v.toFixed(s.f||1)}${s.u}</b>`};
+ c.onmouseleave=()=>{tip.style.opacity=0;cx.setAttribute('opacity',0)}}
+$('#tsw').onclick=e=>{const b=e.target.closest('button');if(!b)return;sk=b.dataset.k;$$('button',$('#tsw')).forEach(x=>x.classList.toggle('on',x===b));chart()};
+new ResizeObserver(chart).observe($('#chart'));
+const DV=[['冷水主机','15.20','能效','0.231','457',62.7,'--c1'],['冷冻泵','90.05','输配系数','0.039','77',10.6,'--c2'],['冷却泵','52.74','输配系数','0.067','132',18.1,'--c3'],['冷却塔','119.87','散热系数','0.029','58',7.9,'--c4']];
+$('#stack').innerHTML=DV.map(d=>`<i style="flex:${d[5]};background:var(${d[6]})" title="${d[0]} ${d[5]}%"></i>`).join('');
+$('#dev').innerHTML=DV.map(d=>`<tr><td><i class="sw" style="background:var(${d[6]})"></i>${d[0]}</td><td><span class="num">${d[1]}</span><small>${d[2]}</small></td><td class="num">${d[3]}</td><td class="num">${d[4]}</td><td class="num">${d[5]}%</td></tr>`).join('');
+$$('#dev tr').forEach((r,i)=>{const s=$$('#stack i');r.onmouseenter=()=>s.forEach((x,j)=>x.style.opacity=i===j?1:.25);r.onmouseleave=()=>s.forEach(x=>x.style.opacity=1)});
+const C=[[9.62,159517,16574],[9.47,125038,13582],[null,null,4764],[9.08,83661,11089],[9.35,151495,16205],[9.60,146695,15274],[9.55,145615,15244],[9.61,159232,16567],[9.50,126308,13659],[9.18,84855,11312],[9.51,149185,15686],[9.33,151241,16202],[9.57,146324,15283],[9.56,145764,15240],[9.61,121660,12654]];
+const mix=t=>{const a=[234,244,255],b=[140,192,255];return`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t))})`};
+$('#cal').innerHTML='一二三四五六日'.split('').map(x=>`<div class="w">${x}</div>`).join('')+'<div></div>'+Array.from({length:31},(_,i)=>{const d=C[i];if(!d)return`<div class="day f">${i+1}</div>`;if(d[0]==null)return`<button class="day v x" data-i="${i}">${i+1}<b class="num">—</b></button>`;return`<button class="day v${i===14?' now':''}" data-i="${i}" style="background:${mix((d[0]-9.08)/.54)}">${i+1}<b class="num">${d[0].toFixed(2)}</b></button>`}).join('');
+$('#cal').addEventListener('mouseover',e=>{const b=e.target.closest('.day.v'),t=$('#ctip');if(!b){t.style.opacity=0;return}const d=C[b.dataset.i],r=b.getBoundingClientRect(),q=$('.cal').getBoundingClientRect();t.innerHTML=`12 月 ${+b.dataset.i+1} 日<br>制冷量 <span class="num">${d[1]?d[1].toLocaleString():'—'}</span> kWh<br>用电量 <span class="num">${d[2].toLocaleString()}</span> kWh`;t.style.left=Math.max(80,Math.min(q.width-80,r.left-q.left+r.width/2))+'px';t.style.top=r.top-q.top-8+'px';t.style.opacity=1});$('#cal').onmouseleave=()=>$('#ctip').style.opacity=0;
+
+/* ═ 走查 ═ */
+const A=[
+['柔性寻优','now-flex',[[56.5,16.7,'说明条常驻，还用了警告底色','收进页头的问号，首屏让出约 70 像素'],[63,34.8,'三张策略卡、8 个描边按钮分量一样','压成一行状态条，只露出回退和停止'],[30,66,'3D 场景从屏高四成处才开始，首屏只露出约七成','场景铺满主区，按屏高自适应'],[59.5,45.5,'COP 在 10.00 和 9.00 之间跳，同一时刻总览是 9.48','统一取数口径，保留两位小数'],[46.4,72.5,'白底标签比设备还抢眼，设备名被截断','默认只显示建议值，悬停再展开全名'],[90.5,80.5,'紫字压深色底，对比度约 3:1；先看到参数，看不到建议','右侧默认放寻优建议，参数放第二个页签'],[62,9.3,'有没有刷新按钮，页签位置会横跳约 100 像素','刷新改成固定位置的图标']]],
+['寻优建议弹窗','now-dialog',[[79.8,78,'弹窗按画布居中，首屏只露出上半截','改成场景右侧的常驻面板'],[31.2,83,'弹窗盖住场景，看不到建议对应哪台设备','列表和场景双向高亮，点击后镜头推近']]],
+['寻优记录','now-table',[[74.6,78.3,'143 行铺满约 6 屏，其中 48 行是无变化','无变化的折叠成一行'],[35.2,42.6,'每个变量名都套彩色标签，主次反了','标签改成小圆点，颜色只留给要看的数'],[75,51.5,'升用红、降用橙，颜色没有含义','统一用正负号加幅度条'],[46.9,69.4,'流量单位写成 m3，水泵频率没有单位','补成 m³/h 和 Hz']]],
+['冷站总览','now-overview',[[20,26,'三个累计指标一样大，右侧大片空白','COP 做成主数字，冷量和电量退后'],[33.6,49,'两个仪表盘占了近半张卡片，只说了两个数','并入一行实时数据，运行台数直接画出来'],[72,73,'纵轴只有 9 到 10，小波动看着像大起大落','纵轴放宽，加今日累计参考线']]],
+['能效日历','now-calendar',[[46,52.5,'每格三行小字，要逐格读才知道哪天差','按 COP 深浅上色，冷量电量悬停再看'],[75,86,'没到的日期也占整格，下面留着大片空白','压低格高，整月一屏看完'],[60.5,25,'下发失败只是一行小红字','失败用整块状态提示，可直达记录']]],
+['长周期寻优','now-long',[[55,79,'标题写未来 24 小时，图里只有 12 小时','标题跟随实际窗口'],[61.6,52,'预计 777 kW、实际 200 kW，差近 4 倍也没有提示','偏差过大时标出来'],[25,65,'卡片套卡片，图标比数字还重','去掉内层边框和大图标']]],
+['长周期明细','now-longtable',[[47,88,'设备名在窄格里逐字换行，每小时重复一遍','写成 CH01、CH02 短名，连续相同的合并'],[93.5,35.5,'滑块没有说明，不知道控制什么','换成时间段选择']]],
+['仿真对比','now-sim',[[55,52,'两块空状态占了大半屏，不知道先做哪步','先只显示要选的模型，选完再出下面的表'],[91,96.6,'什么都没选，主按钮已经是可点的样子','缺什么写在按钮旁，填齐再点亮']]],
+['智能诊断','now-diag',[[32,24,'只有一类数据，也画了整圈环形图','换成一个数字加一句话'],[86.6,14.5,'五种颜色没有含义，红色容易当成严重','统一成一个颜色，长短说明多少'],[19.6,43.5,'默认停在全部，首屏都是正常','默认进待处理，有问题的排前面']]]];
+let ai=0;
+function audit(){const a=A[ai];$('#th').innerHTML=A.map((x,i)=>`<button class="${i===ai?'on':''}" data-i="${i}"><img src="assets/ui-refresh/${x[1]}.jpg" alt="">${x[0]}</button>`).join('');
+ $('#fr').innerHTML=`<img src="assets/ui-refresh/${a[1]}.jpg" alt="${a[0]}现网截图">`+a[2].map((p,i)=>`<button class="pin" data-n="${i}" style="left:${p[0]}%;top:${p[1]}%">${i+1}</button>`).join('');
+ $('#iss').innerHTML=`<h2>${a[0]}</h2>`+a[2].map((p,i)=>`<div class="is" data-n="${i+1}"><b>${p[2]}</b><p>${p[3]}</p></div>`).join('')}
+$('#th').onclick=e=>{const b=e.target.closest('button');if(b){const s=$('#th').scrollTop;ai=+b.dataset.i;audit();$('#th').scrollTop=s}};
+const link=(n,on)=>{$$('.pin')[n]?.classList.toggle('hot',on);$$('.is')[n]?.classList.toggle('hot',on)};
+for(const ev of['mouseover','mouseout'])$('#au').addEventListener(ev,e=>{const p=e.target.closest('.pin'),s=e.target.closest('.is');if(p)link(+p.dataset.n,ev==='mouseover');if(s)link(s.dataset.n-1,ev==='mouseover')});
+
+/* ═ 切换 ═ */
+function go(m){$('#au').classList.toggle('on',m==='au');$$('#sw button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));if(m!=='au'){$$('.view').forEach(v=>v.classList.toggle('on',v.id===m));$$('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===m));const b=$(`#tabs [data-go=${m}]`),k=$('.ink');const q=parseFloat(getComputedStyle(b).paddingLeft);k.style.left=b.offsetLeft+q+'px';k.style.width=b.offsetWidth-2*q+'px';$('#help').style.visibility=m==='fx'?'visible':'hidden';sheet(false);if(m==='fx'){place();$('#trk').style.width=0;setTimeout(()=>$('#trk').style.width='92%',60)}else chart()}history.replaceState(null,'','#m-'+m)}
+$('#sw').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.m)};
+$('#tosend').onclick=()=>{st='snd';table();go('fx');sheet(true)};
+$('#handle').onclick=()=>{st='opt';table();sheet(true)};
+$$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('#refresh').onclick=e=>{const b=e.currentTarget;b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin')};
+addEventListener('resize',()=>{const b=$('#tabs button.on'),k=$('.ink');if(b){const q=parseFloat(getComputedStyle(b).paddingLeft);k.style.left=b.offsetLeft+q+'px';k.style.width=b.offsetWidth-2*q+'px'}});
+panel();table();audit();const m0=location.hash.slice(3);go(['au','fx','ov'].includes(m0)?m0:'fx');
+</script>
+</body>
+</html>

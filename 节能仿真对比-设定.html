@@ -314,7 +314,7 @@ html.nav-app-shell .body-wrap,html.nav-app-shell .main{background:var(--bg)}
           <ul>
             <li>带出上次选的冷水系统；仿真模型、安全边界带出柔性寻优在用的，没有时依次取全局寻优在用的、上次选的、第一个配好输入参数的。都可以换。</li>
             <li>环境工况和「当前运行」取实时值；「柔性寻优建议」「全局寻优建议」取各自最近一轮成功的结果，没有或超过 24 小时就不显示这一列。取不到的参数显示「--」，补填后才能算。</li>
-            <li>带出后自动计算这几组，只算「当前天气和负荷」。「刷新」重新取实时值和建议并重算，自己加的方案保留，显示「待计算」。</li>
+            <li>「找省电点」排在首位，默认进入选参数界面，点「开始计算」才仿真。切到「对比方案」时自动计算当前天气和负荷下待算的系统方案。从全局寻优带方案进入时直接打开「对比方案」。</li>
             <li>自己加的方案、工况按「冷水系统 + 仿真模型」记在浏览器里，换模型再换回来还在。</li>
           </ul>
         </div>
@@ -426,13 +426,13 @@ html.nav-app-shell .body-wrap,html.nav-app-shell .main{background:var(--bg)}
       </div>
 
   <section class="card bar" id="bar">
-    <div class="segs modes" id="modes" role="tablist"><button type="button" role="tab" data-m="1" class="on">对比方案</button><button type="button" role="tab" data-m="2">找省电点</button></div>
+    <div class="segs modes" id="modes" role="tablist"><button type="button" role="tab" data-m="2" class="on" aria-selected="true">找省电点</button><button type="button" role="tab" data-m="1" aria-selected="false">对比方案</button></div>
     <label>仿真模型<span class="sel"><select id="simSel"></select><svg class="ico"><use href="#i-dn"/></svg></span></label>
     <label>安全边界<span class="sel"><select id="bdSel"></select><svg class="ico"><use href="#i-dn"/></svg></span></label>
     <button class="btn primary go" id="go" type="button" hidden>计算</button>
   </section>
   <div class="card msg" id="empty" hidden></div>
-  <div class="wrap" id="body">
+  <div class="wrap" id="body" hidden>
     <section id="one" class="card"><div id="load" hidden></div><div class="scroll" id="scroll"><table class="cmp" id="cmp"></table></div></section>
     <section class="curves" id="curves" hidden></section>
     <aside class="card side" id="side" aria-live="polite"></aside>
@@ -1010,7 +1010,7 @@ window.SimApi = (() => {
   const { clone, onIds, meanOf, pdiff } = C;
   const RING = 63, MAX_OWN_COL = 17, MAX_OWN_ENV = 23, BUSY_MSG = '正在计算，算完再操作';
 
-  const S = { stations: [], sys: null, mode: 1, phase: 'load', loading: null, fill: {}, fillEnv: {}, types: [], rows: [], cols: [], envs: [], run: null, drawer: null, err: '', errCells: null, missLim: false, missFx: false, missGl: false, topo: null };
+  const S = { stations: [], sys: null, mode: 2, phase: 'load', loading: null, fill: {}, fillEnv: {}, types: [], rows: [], cols: [], envs: [], run: null, drawer: null, err: '', errCells: null, missLim: false, missFx: false, missGl: false, topo: null };
   let seq = 0, bseq = 0, waitAuto = 0, uid = 0, sid = 0, dead = false, coolUntil = 0;
   const alive = s => s === seq && !dead;
   const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
@@ -1151,6 +1151,8 @@ window.SimApi = (() => {
       $('#bar').hidden = false;
       const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.split('?')[1] || ''), get = k => q.get(k) || h.get(k) || ''; let last = ''; try { last = localStorage.getItem(A.key) || ''; } catch {}
       S.ask = { simulation: get('simulation'), boundary: get('boundary'), pick: get('dataResource') ? 'global' : '' }; try { sessionStorage.removeItem('compare_controlList'); } catch {}
+      // 全局寻优携带方案跳转时直接对比，普通入口先选参数、手动计算。
+      if (S.ask.pick) S.mode = 1;
       const want = get('dataResource') || last; return await pickStation(S.stations.find(x => x.id === want || x.name === want) || S.stations[0]);
     } catch (e) { if (!fail(e) && !dead) { $('#bar').hidden = true; say(`${esc(C.failText(e.message, MD.models))}<button class="lk" data-retry>重试</button>`); } }
   }
