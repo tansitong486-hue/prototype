@@ -112,6 +112,12 @@
       gap: 8px;
     }
     .field-label .req { color: var(--danger); }
+    .learning-note { color: var(--text-secondary); font-size: 13px; line-height: 1.7; margin-bottom: 16px; }
+    .field-with-unit { display: flex; align-items: center; gap: 8px; }
+    .field-with-unit .field-control { flex: 1; min-width: 0; }
+    .field-with-unit span { min-width: 22px; font-size: 13px; color: var(--text-secondary); }
+    .field-control[aria-invalid="true"] { border-color: var(--danger); }
+    .field-error { color: var(--danger); font-size: 12px; line-height: 1.5; }
     .field-control, .field-select, .field-textarea {
       width: 100%;
       max-width: 100%;
@@ -529,6 +535,17 @@
           <div class="anno-filter-tags" id="annoFilterTags"></div>
         </div>
         <div class="page-shell">
+          <div class="anno anno-version-header" data-version="v3.1">
+            <span class="anno-tag">版本信息</span>
+            <span class="anno-version">v3.1</span>
+            <span class="anno-source">需求文档 · 需求 14</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>创建 / 编辑模型 · 自学习与触发</p>
+              <p><b>更新日期：</b>2026-12-17</p>
+              <p><b>变更概述：</b>最大预测偏差按模型带出，新增相对误差阈值，默认 20%。连续 3 次自学习重训未改善，暂停该模型的自动重训。</p>
+              <p><b>本页说明：</b>从设备预测模型列表新增或编辑模型。<a href="#selfLearning">查看自学习与触发</a></p>
+            </div>
+          </div>
           <div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-05</p><p><b>变更概述：</b>静态属性「去补齐」进入冷站配置并定位到来源对象与属性；模型参数表的最大值、稳态阈值、分层抽样按设备额定值换算预填。</p><p><b>本页说明：</b>本页只读展示静态属性，缺失时到冷站配置维护后返回。</p></div></div>
 <div class="anno anno-version-header" data-version="v1.7">
             <span class="anno-tag">版本信息</span>
@@ -1098,26 +1115,70 @@
             </div>
           </div>
 
-          <section class="section-card">
+          <div class="anno anno-field" data-version="v3.1">
+            <span class="anno-tag">字段说明</span>
+            <span class="anno-version">v3.1</span>
+            <span class="anno-source">需求文档 · 需求 14.2</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>自学习与触发 · 新增和编辑共用</p>
+              <table class="anno-table">
+                <thead><tr><th>字段</th><th>默认值</th><th>填写与生效规则</th></tr></thead>
+                <tbody>
+                  <tr><td>自学习最小周期</td><td>12 小时</td><td>必填，正整数。限制重训间隔，每小时仍检查一次。</td></tr>
+                  <tr><td>自动训练系数</td><td>3</td><td>必填，大于 0，最多两位小数。系数乘在用模型的加权均方根误差，与最大预测偏差值取小。</td></tr>
+                  <tr><td>最大预测偏差值</td><td>按模型带出</td><td>切换模型分类时同步更新默认值和单位，编辑时优先回显已保存值。必填，填写正数，最多两位小数。</td></tr>
+                  <tr><td>相对误差阈值</td><td>20%</td><td>新增，必填，正数，最多两位小数。填 20 表示 20%。存量未设置时带出 20，编辑保存后下次检查生效。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="anno anno-data" data-version="v3.1">
+            <span class="anno-tag">数据逻辑</span>
+            <span class="anno-version">v3.1</span>
+            <span class="anno-source">需求文档 · 需求 14.1～14.3</span>
+            <div class="anno-body">
+              <p><b>关联模块：</b>自学习与触发 · 判断条件</p>
+              <p>每小时检查近 24 小时的有效稳态点。少于 6 个点时跳过。相对误差为预测偏差绝对值之和除以实测绝对值之和，分母为 0 时只判断绝对误差。</p>
+              <p>任一误差超过阈值且距上次训练结束超过最小周期时重训。等于阈值不触发，两项同时超限只训练一次。同批独立样本上，新版验证通过且均方根误差更低时才替换。</p>
+              <p>同一模型不分触发原因，连续 3 次可比重训持平或变差后暂停。训练失败、取消、样本不足不计次。手动训练成功或实际修改训练、自学习参数并保存后解除暂停。原值保存、关开自学习均不清零。</p>
+            </div>
+          </div>
+          <section class="section-card" id="selfLearning">
             <div class="section-head">自学习与触发</div>
             <div class="section-body">
+              <p class="learning-note">每小时检查最近 24 小时的有效稳态数据。任一误差超限且已超过最小周期时重训，效果更好才启用新版。连续 3 次未改善，暂停自动重训。</p>
+              <p id="learningPauseNote" class="learning-note" style="color:#945400" role="status" hidden>自学习已暂停。手动训练成功，或修改训练、自学习参数并保存后可解除暂停。</p>
               <div class="form-grid">
                 <div class="field">
-                  <label class="field-label"><span class="req">*</span>自学习最小周期</label>
-                  <input class="field-control" type="number" value="12" min="1" step="1">
+                  <label class="field-label" for="minLearningCycle"><span class="req">*</span>自学习最小周期</label>
+                  <div class="field-with-unit">
+                    <input class="field-control" id="minLearningCycle" type="number" value="12" min="1" step="1" required aria-describedby="cycleTip">
+                    <span>小时</span>
+                  </div>
+                  <p class="field-error" role="alert" id="cycleTip" hidden></p>
                   <p class="field-hint field-hint-annoonly">必填整数，单位：小时；默认 12（古典 u8781）</p>
                 </div>
                 <div class="field">
-                  <label class="field-label"><span class="req">*</span>自动训练系数 <span tabindex="0" role="img" aria-label="触发条件：近期预测误差 > min(n × RMSE, 最大预测偏差值)" title="触发条件：近期预测误差 > min(n × RMSE, 最大预测偏差值)" style="color:var(--text-hint);cursor:help;">ⓘ</span></label>
-                  <input class="field-control" type="number" value="3" placeholder="请输入" step="0.01" min="0">
+                  <label class="field-label" for="learningCoefficient"><span class="req">*</span>自动训练系数 <span tabindex="0" role="img" aria-label="绝对误差阈值取系数乘以模型 RMSE 和最大预测偏差值中的较小值" title="绝对误差阈值取系数乘以模型 RMSE 和最大预测偏差值中的较小值" style="color:var(--text-hint);cursor:help;">ⓘ</span></label>
+                  <input class="field-control" id="learningCoefficient" type="number" value="3" placeholder="请输入" step="0.01" min="0.01" required aria-describedby="coefficientTip">
+                  <p class="field-error" role="alert" id="coefficientTip" hidden></p>
                   <p class="field-hint field-hint-annoonly">必填，保留 2 位小数，默认 3（古典 u8782）</p>
                 </div>
                 <div class="field">
                   <label class="field-label" for="maxPredictionDeviation"><span class="req">*</span>最大预测偏差值</label>
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    <input class="field-control" id="maxPredictionDeviation" type="number" value="3.00" required min="0.01" step="0.01" style="flex:1;min-width:0;">
-                    <span style="color:var(--text-hint);font-size:13px;">kW</span>
+                  <div class="field-with-unit">
+                    <input class="field-control" id="maxPredictionDeviation" type="number" value="3.00" required min="0.01" step="0.01" aria-describedby="maxDeviationUnit maxDeviationTip">
+                    <span id="maxDeviationUnit">kW</span>
                   </div>
+                  <p class="field-error" role="alert" id="maxDeviationTip" hidden></p>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="relativeErrorThreshold"><span class="req">*</span>相对误差阈值</label>
+                  <div class="field-with-unit">
+                    <input class="field-control" id="relativeErrorThreshold" type="number" inputmode="decimal" value="20" min="0.01" step="0.01" required aria-describedby="relativeErrorUnit relativeErrorTip">
+                    <span id="relativeErrorUnit">%</span>
+                  </div>
+                  <p id="relativeErrorTip" class="field-error" role="alert" hidden></p>
                 </div>
               </div>
             </div>
@@ -1903,16 +1964,120 @@
           window.location.href = '机理模型训练.html';
         }
       });
-      document.getElementById('btnSave').addEventListener('click', function () {
-        if (!maxDeviationInput.reportValidity()) return;
-        maxDeviationInput.value = Number(maxDeviationInput.value).toFixed(2);
-        if (!validateStaticAttrs()) return;
-        showToast('已保存预测模型服务模板（机理 + 混合增强）');
-      });
-
       var maxDeviationInput = document.getElementById('maxPredictionDeviation');
-      maxDeviationInput.addEventListener('blur', function () {
-        if (this.checkValidity()) this.value = Number(this.value).toFixed(2);
+      var category = document.getElementById('thingModel');
+      var modelId = new URLSearchParams(location.search).get('model');
+      var demoKey = modelId && 'prototype.learning.v31.' + modelId;
+      var pauseNote = document.getElementById('learningPauseNote');
+      var saveButton = document.getElementById('btnSave');
+      var learningInputs = Array.from(document.querySelectorAll('#selfLearning input'));
+      var modelName = document.querySelector('input[placeholder="请输入"][maxlength="99"]');
+      var defaults = {
+        pump: ['冷冻水泵功率预测', 3, 'kW'],
+        chiller: ['冷水主机功率预测', 10, 'kW'],
+        cooling_tower_approach: ['冷却塔逼近度预测', 1, '℃'],
+        terminal_pressure_diff: ['末端最不利压差预测', 0.3, 'bar'],
+        unit_chw_pressure_diff: ['制冷单元冷冻侧压差预测', 0.3, 'bar']
+      };
+      // 原型用现有模型编号识别编辑对象。无额定功率的末端功率示例留空手填。
+      function editProfile(id) {
+        if (/^CH\d+$/.test(id)) return 'chiller';
+        if (/^CT0[234]$/.test(id)) return 'cooling_tower_approach';
+        if (/^UNIT/.test(id)) return 'unit_chw_pressure_diff';
+        if (/^A?CH\d+L$/.test(id)) return ['冷水机组负载率预测', 5, '百分点'];
+        if (id === 'CHWP4') return ['冷冻水泵流量预测', 30, 'm³/h'];
+        if (/^CT/.test(id)) return ['冷却塔功率预测', 3, 'kW'];
+        if (/^CWP/.test(id) || id === 'OLD') return ['冷却水泵功率预测', 3, 'kW'];
+        if (/^HX/.test(id)) return ['板换换热温差预测', 1, '℃'];
+        if (/^PIPE|^SYSTEM/.test(id)) return ['管路压差预测', 0.3, 'bar'];
+        if (/^T\d+A4$|^TC\d+B4$/.test(id)) return ['精密空调功率预测', null, 'kW'];
+        if (/^T\d+A2$|^TC\d+B2$/.test(id)) return ['精密空调送风温度预测', 1.5, '℃'];
+        if (/^TS/.test(id)) return /^(TS0[1-6])$/.test(id) ? ['冷通道温度预测', 1.3, '℃'] : ['热通道温度预测', 0.65, '℃'];
+        return 'pump';
+      }
+      function syncDeviation() {
+        var spec = defaults[category.value];
+        maxDeviationInput.value = spec && spec[1] != null ? spec[1].toFixed(2) : '';
+        maxDeviationInput.placeholder = spec ? '请输入' : '请先选择模型分类';
+        document.getElementById('maxDeviationUnit').textContent = spec ? spec[2] : '';
+        if (spec && modelName && (!modelName.value || Object.values(defaults).some(function (item) { return item[0] === modelName.value; }))) {
+          modelName.value = spec[0];
+        }
+        showInputError(maxDeviationInput, '');
+      }
+      function showInputError(el, message) {
+        var tip = el.closest('.field').querySelector('.field-error');
+        tip.textContent = message;
+        tip.hidden = !message;
+        el.setAttribute('aria-invalid', message ? 'true' : 'false');
+        return !message;
+      }
+      function validateLearning(el) {
+        var integer = el.id === 'minLearningCycle';
+        var label = el.labels[0].textContent.replace(/^\*/, '').replace('ⓘ', '').trim();
+        if (!el.value && !el.validity.badInput) return showInputError(el, '请输入' + label);
+        var format = integer ? /^\d+$/ : /^(?:\d+|\d*\.\d{1,2})$/;
+        if (!format.test(el.value) || !el.validity.valid || !(el.valueAsNumber > 0)) {
+          return showInputError(el, integer ? '请输入正整数小时数' : '请输入大于 0 的数值，最多保留两位小数');
+        }
+        return showInputError(el, '');
+      }
+      function learningSnapshot() {
+        return learningInputs.map(function (el) { return el.value === '' ? '' : String(el.valueAsNumber); }).join('|');
+      }
+      function trainingSnapshot() {
+        return JSON.stringify(Array.from(document.querySelectorAll('#paramBody input, #paramBody select, input[name="algo"]:checked, #advancedAlgoToggle')).map(function (el) {
+          return el.type === 'checkbox' ? el.checked : el.value;
+        }));
+      }
+      category.addEventListener('change', syncDeviation);
+      var saved = {};
+      if (demoKey) {
+        var profile = editProfile(modelId);
+        if (Array.isArray(profile)) {
+          defaults.edit = profile;
+          category.add(new Option(profile[0], 'edit'));
+          profile = 'edit';
+        }
+        category.value = profile;
+        category.dispatchEvent(new Event('change'));
+        category.disabled = true;
+        document.querySelector('.page-title').textContent = '编辑预测模型服务';
+        try { saved = JSON.parse(sessionStorage.getItem(demoKey) || '{}') || {}; } catch (_) {}
+        learningInputs.forEach(function (el) {
+          if (typeof saved[el.id] === 'string') el.value = saved[el.id];
+        });
+        pauseNote.hidden = modelId !== 'CH02' || !!saved.pauseCleared;
+      } else syncDeviation();
+      var initialLearning = learningSnapshot(), initialTraining = trainingSnapshot();
+      learningInputs.forEach(function (el) {
+        el.addEventListener('blur', function (event) {
+          if (event.relatedTarget !== saveButton && validateLearning(el) && el === maxDeviationInput) {
+            el.value = el.valueAsNumber.toFixed(2);
+          }
+        });
+        el.addEventListener('input', function () {
+          if (el.getAttribute('aria-invalid') === 'true') validateLearning(el);
+        });
+      });
+      saveButton.addEventListener('click', function () {
+        var invalid = learningInputs.filter(function (el) { return !validateLearning(el); });
+        if (invalid.length) { invalid[0].focus(); return; }
+        if (!validateStaticAttrs()) return;
+        maxDeviationInput.value = maxDeviationInput.valueAsNumber.toFixed(2);
+        var changed = initialLearning !== learningSnapshot() || initialTraining !== trainingSnapshot();
+        var resumed = changed && !pauseNote.hidden;
+        if (demoKey) {
+          var values = { pauseCleared: changed ? 'config' : saved.pauseCleared };
+          learningInputs.forEach(function (el) { values[el.id] = el.value; });
+          try { sessionStorage.setItem(demoKey, JSON.stringify(values)); }
+          catch (_) { showToast('已通过校验，浏览器不支持暂存编辑结果'); return; }
+          saved = values;
+          initialLearning = learningSnapshot();
+          initialTraining = trainingSnapshot();
+        }
+        if (resumed) pauseNote.hidden = true;
+        showToast(resumed ? '已保存，已解除自学习暂停' : '已保存预测模型服务模板（机理 + 混合增强）');
       });
 
       document.getElementById('btnAddParam').addEventListener('click', function () {
