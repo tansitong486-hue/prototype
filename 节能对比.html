@@ -1049,7 +1049,7 @@
                   <li><b>可比档：</b>每小时一个样本；所有工况条件都落在同一档，两段各有至少 1 小时，就是可比档，只汇总可比档。</li>
                   <li><b>初始/节能平均功率：</b>可比档的平均功率，两边都按节能工况小时数加权，下方写本次比的是哪个功率。</li>
                   <li><b>平均每小时节电量</b> = 初始平均功率 − 节能平均功率，即同样工况下每小时少用多少电。<b>同工况节能率</b> = 平均每小时节电量 ÷ 初始平均功率。</li>
-                  <li><b>匹配覆盖率</b> = 可比档内节能工况小时数 ÷ 节能工况有效小时数，同时列出参与对比的两类小时数和可比档数，无匹配均为 0。</li>
+                  <li><b>匹配覆盖率</b> = 可比档内节能工况小时数 ÷ 节能工况有效小时数，有可比档才列参与小时及可比档数。无已结束小时不显示逐小时入口。</li>
                 </ul>
               </div>
             </div>
@@ -1063,7 +1063,7 @@
                   <li>缺时段：显示「选择节能工况时段后查询」（缺哪类写哪类），图和明细不显示。</li>
                   <li>当前系统没有能用的方案：显示「当前系统还没有对比方案」，有编辑权限的带「去新增」；查询、保存到方案、导出置灰。</li>
                   <li>带出的条件有别的问题（如时段重叠）：清空结果，显示「确认对比条件后查询」，并提示原因。</li>
-                  <li>有时段还没结束：样本情况前面写「数据截至 YYYY-MM-DD HH:00」。</li>
+                  <li>结果指标下只列参与对比的两类小时数和可比档数，数据截至时间见逐小时明细。</li>
                 </ul>
               </div>
             </div>
@@ -1074,8 +1074,8 @@
               <div class="anno-body">
                 <p><b>关联模块：</b>比不出结果、匹配太少</p>
                 <ul>
-                  <li>比不出结果：不显示指标和图，写原因和怎么调。有一类没有有效样本时写「节能工况没有有效样本，比不出结果」；都有但没落在同一档时写「两段时间没有相同的工况，比不出结果」，展开试算明细看两段各条件的范围。</li>
-                  <li>匹配覆盖率低于 50% 且节能有有效样本时，先试补初始小时，再逐级放宽档宽。无推荐时说明空闲和有效小时、限制及试算结果。</li>
+                  <li>比不出结果：不显示指标和图，写原因和怎么调。有一类没有有效样本时写「节能工况没有有效样本，比不出结果」；都有但没落在同一档时写未匹配的原因。</li>
+                  <li>匹配覆盖率低于 50% 且节能有有效样本时，先试补初始小时，再逐级放宽档宽。无推荐时只说明原因，不显示展开入口。</li>
                 </ul>
               </div>
             </div>
@@ -1083,8 +1083,8 @@
               <span class="anno-tag">交互说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
               <div class="anno-body">
                 <p><b>关联模块：</b>调整建议</p>
-                <p>前后 30 天内按整小时补未占用的初始时段，包含今天已结束的小时。默认只显示主建议，展开试算明细再看负荷差、备选和范围。先确认没开 AI，再点「按建议查询」。不方便补时段时，有备选可只改档宽。两种操作均保留过渡设置，不保存方案。</p>
-                <p>功率类按节能样本均值绝对值的 5%～20% 逐级试，展示可比档内两组均值和差值。查看试算明细可逐档核对覆盖率。至少提高 10 个百分点才推荐，优先较窄且达到 50% 的档宽。修改条件后收起。</p>
+                <p>前后 30 天内按整小时补未占用的初始时段，包含今天已结束的小时。主建议和可用备选各一行，显示调整内容、预计匹配小时和覆盖率。两个按钮统一叫「按建议查询」，蓝底白字，等宽、等高、右对齐。点击只套用所在行，保留过渡设置，不保存方案。</p>
+                <p>功率类按节能样本均值绝对值的 5%～20% 逐级试，不展示逐档试算过程或额外说明。至少提高 10 个百分点才推荐，优先较窄且达到 50% 的档宽。修改条件后收起。</p>
               </div>
             </div>
             <div class="section-card">
@@ -1097,7 +1097,7 @@
               <div class="fix-box sc-advice is-hidden" id="fixBox" aria-live="polite"></div>
               <div id="resultBody">
                 <div class="metrics-container cols-4" id="metricsContainer"></div>
-                <div class="sample-line"><div id="matchedLine" style="font-size:13px;font-weight:600;margin-bottom:3px"></div><div id="sampleLine"></div></div>
+                <div class="sample-line" id="matchedLine" style="font-size:13px;font-weight:600;margin-bottom:3px"></div>
               </div>
             </div>
           </section>
@@ -1136,9 +1136,9 @@
                 <p><b>关联模块：</b>分档明细</p>
                 <ul>
                   <li><b>工况档：</b>一列写出这一档的标准，方案有几个工况条件就写几个，每个为「测点 范围 单位」；测点和其他条件或对比功率重名时前面带对象名，悬停看全称，放不下就换行。</li>
-                  <li>未匹配时默认收起。列出节能工况出现过的档，按工况条件从低到高排，每页 20 档。</li>
-                  <li><b>状态：</b>可比 / 初始无此工况。不可比档的每小时节电量、节能率显示「—」，平均功率有值就照常显示。</li>
-                  <li>末行「可比档汇总」只算可比档，每页都显示：小时数相加，其余等于上面的对比结果。下面的「工况平均」写初始 / 节能两段各工况条件的平均值，两个数越接近，说明工况越一致；差得多就把档宽调小再查。</li>
+                  <li>有节能有效样本即默认展开，固定六列。每行列出全部工况条件，按工况从低到高，每页 20 档，底部显示总档数。</li>
+                  <li><b>状态：</b>可比 / 初始无此工况。无初始样本时仍列两侧小时数和功率，缺值写「—」，真实零值保留。</li>
+                  <li>每页末行汇总全部可比档。无可比档时小时数为 0/0，功率、节电量和节能率写「—」。下面的「工况平均」写初始 / 节能两段各工况条件的平均值，两个数越接近，说明工况越一致；差得多就把档宽调小再查。</li>
                   <li>小时数为整数；功率、每小时节电量 1 位小数，节能率 2 位小数。</li>
                 </ul>
               </div>
@@ -1159,8 +1159,8 @@
               <span class="anno-tag">产品说明</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
               <div class="anno-body">
                 <p><b>关联模块：</b>逐小时明细</p>
-                <p>点「逐小时明细」打开弹窗看本次查询全部小时，点分档小时数看该档。按 Esc 或点右上角关闭。按工况、状态、日期筛选，24 行一页。列出时间、所属段、参与状态、对比功率及每个条件的均值和所在档。未匹配说明哪类没有该档，剔除写首个原因。</p>
-                <p>点「核对」展开 12 个五分钟归整点、原单位、排除标记和保留点数。筛选不影响结果和导出的全部小时。未结束的小时不列。</p>
+                <p>点「逐小时明细」打开弹窗看本次查询全部小时，点分档小时数看该档。按 Esc 或点右上角关闭。按工况、状态、日期筛选，24 行一页。列出时间、所属段、参与状态、对比功率及每个条件的均值和所在档。相同时段和状态提到表上方，零计数和单页翻页栏隐藏。剔除写首个原因。</p>
+                <p>表格只列小时数据，底部显示总小时数，多页时显示翻页按钮。筛选不影响结果和导出的全部小时。未结束的小时不列。</p>
               </div>
             </div>
             <dialog class="sc-history" id="historyCard" aria-label="逐小时明细"></dialog>
@@ -1200,8 +1200,7 @@
         const input = { now, transitionHours: cond.transitionHours, power: point(scheme.power), conds: scheme.conds.map((c, i) => Object.assign(point(c.key), { width: ws[i] })), segs: { base: secs(cond.segs.base), ai: secs(cond.segs.ai) } };
         input.series = SC.series(sysKey, scheme, input.segs, E.fetchRanges(input.segs, now));
         const r = E.compute(input);
-        const ongoing = cond.segs.base.concat(cond.segs.ai).some(s => SC.segEnd(s) > now);
-        return Object.assign(r, { scheme, ws, input, used: cond.segs, until: ongoing ? SC.hourText(now).replace('T', ' ') : '' });
+        return Object.assign(r, { scheme, ws, input, used: cond.segs });
       }
 
       // ---------- 格式化 ----------
@@ -1303,14 +1302,13 @@
         $('emptyState').classList.toggle('is-hidden', !none);
         ['metricsContainer', 'chartModule'].forEach(k => $(k).classList.toggle('is-hidden', none));
         $('detailModule').classList.toggle('is-hidden', !res.aiHours);
-        $('detailCard').open = !none;
+        $('detailCard').open = true;
         if (!none) $('metricsContainer').innerHTML = metric(ICON.rate, '同工况节能率', pct(res.rate), '%')
           + metric(ICON.energy, '平均每小时节电量', num(res.save, 1), 'kWh')
           + metric(ICON.power, '初始/节能平均功率', `${num(res.p0, 1)}/${num(res.p1, 1)}`, 'kW', SC.keyText(sysKey, res.scheme.power))
           + metric(ICON.cover, '匹配覆盖率', num(res.coverage, 1), '%', `可比 ${num(res.hours)} / 节能工况 ${num(res.aiHours)} 小时`);
         $('matchedLine').classList.toggle('is-hidden', none);
         $('matchedLine').textContent = `参与对比：初始 ${num(res.baseOk)} 小时，节能 ${num(res.hours)} 小时，可比 ${num(res.matchedBins)} 档`;
-        $('sampleLine').textContent = review.sampleSummary(res, res.until);
         $('seeHistory').classList.toggle('is-hidden', !res.samples.length);
         if (!none) renderHeat();
         if (res.aiHours) renderDetail();
@@ -1404,14 +1402,11 @@
 
       // ---------- 分档明细 ----------
       function renderDetail() {
-        const res = result, conds = res.scheme.conds;
-        const label = labels(res.scheme);   // 方案有几个工况条件就写几个
-        const condList = (text, lead) => `<div class="bin-conds">${lead ? `<span>${lead}</span>` : ''}${conds.map((c, i) => `<span title="${SC.keyText(sysKey, c.key)}"><em>${label[i]}</em>${text(i)} ${SC.unitOf(sysKey, c.key)}</span>`).join('')}</div>`;
+        const res = result;
         const rows = res.bins.filter(b => b.h1 > 0);
         const pages = Math.max(1, Math.ceil(rows.length / PAGE));
         page = Math.min(page, pages);
-        const tr = (cells, cls) => `<tr${cls ? ` class="${cls}"` : ''}>${cells.map((c, i) => `<td${i ? '' : ' class="bin-cell"'}>${c}</td>`).join('')}</tr>`;
-        const table = review.binTable(res, rows, rows.slice((page - 1) * PAGE, page * PAGE), condList, (i,n) => range(i,n,res.ws), tr);
+        const table = review.binTable(res, rows.slice((page - 1) * PAGE, page * PAGE), res.input, labels(res.scheme));
         $('detailHead').innerHTML = table.head;
         $('detailBody').innerHTML = table.body;
         $('pager').innerHTML = `<span>共 ${rows.length} 档</span>` + (pages > 1 ? `<button type="button" data-go="-1"${page === 1 ? ' disabled' : ''}>上一页</button><span>${page} / ${pages}</span><button type="button" data-go="1"${page === pages ? ' disabled' : ''}>下一页</button>` : '');

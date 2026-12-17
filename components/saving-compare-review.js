@@ -49,14 +49,6 @@ window.SavingReview = (() => {
     }).join('');
   }
 
-  function candidateText(stats, failure) {
-    if (failure) return failure;
-    if (!stats.free) return '节能时段前后 30 天内，没有未占用的完整小时。';
-    const dropped = Object.entries(stats.drop).filter(([,n]) => n)
-      .map(([why,n]) => `${why} ${num(n,0)} 小时`).join('，');
-    return `未占用的 ${num(stats.free,0)} 小时中，${num(stats.valid,0)} 小时可补入${dropped ? '（' + dropped + '）' : ''}。`;
-  }
-
   function noPlan(report, result, input, failure) {
     const {trials, stats} = report;
     const best = trials.flatMap(t => [t.plain, t.added]).filter(Boolean)
@@ -86,55 +78,11 @@ window.SavingReview = (() => {
     input.conds.forEach((c,i) => {
       if (plan.widths[i] !== c.width) changes.push(`将${names[i]}档宽改为 ${esc(plan.widths[i])} ${esc(c.unit)}`);
     });
-    const widened = plan.loads.some(({i}) => plan.widths[i] !== input.conds[i].width);
     return `<div class="sc-plan"><div>
       <b>${index ? '备选' : '建议'}${changes.join('，')}</b>，${transition}预计匹配 <strong>${hours(plan)}</strong>
-      ${plan.days.length ? '<div class="sc-warn">请先确认补入时段未开 AI。</div>' : ''}
-      ${widened ? '<div class="sc-warn">档宽放大后，负荷差异可能影响节能率。</div>' : ''}
       </div>
-      <button type="button" class="btn btn-pill${index ? ' is-ghost' : ''}" data-plan="${index}">${index ? '只改档宽查询' : '按建议查询'}</button>
+      <button type="button" class="btn btn-pill" data-plan="${index}">按建议查询</button>
     </div>`;
-  }
-
-  function trialHtml(report, input, result, names, failure, clock) {
-    const { trials, stats, suggestion, alternative } = report;
-    const varying = input.conds.map((_,i) => i).filter(i => trials.some(t => t.widths[i] !== trials[0].widths[i]));
-    const addedTrials = trials.filter(t => t.added);
-    const extra = addedTrials.length > 0;
-    const multiplePeriods = new Set(addedTrials.map(t => JSON.stringify(t.added.periods))).size > 1;
-    const powerChanged = varying.some(i => ['W','kW','MW'].includes(input.conds[i].unit));
-    const head = varying.map(i => `<th>${names[i]}档宽 ${esc(input.conds[i].unit)}</th>`).join('');
-    const rows = trials.map(({widths,plain,added}) => {
-      const cells = varying.map(i => esc(widths[i]));
-      cells.push(hours(plain));
-      if (extra) cells.push(added ? hours(added) : '—');
-      if (multiplePeriods) cells.push(added ? added.periods.map(d => periodText(clock,d)).join('<br>') : '—');
-      return '<tr>' + cells.map(text => '<td>' + text + '</td>').join('') + '</tr>';
-    }).join('');
-    const commonPeriod = extra && !multiplePeriods ? addedTrials[0].added.periods.map(d => periodText(clock,d)).join('、') : '';
-    const table = varying.length || extra ? `<div class="sc-scroll"><table class="sc-table">
-      <thead><tr>${head}<th>原时段</th>${extra ? '<th>补时段后</th>' : ''}${multiplePeriods ? '<th>补入的初始时段</th>' : ''}</tr></thead>
-      <tbody>${rows}</tbody></table></div>` : '';
-
-    const means = plan => plan.loads.map(({i,before,after,diff}) =>
-      `<p>${names[i]}均值（初始 / 节能） ${num(before,1)} / ${num(after,1)} ${esc(input.conds[i].unit)}，相差 ${num(Math.abs(diff),1)} ${esc(input.conds[i].unit)}</p>`).join('');
-    const range = (kind,i) => {
-      const values = result.samples.filter(s => s.kind === kind && !s.why).map(s => s.v[i]);
-      return `${num(Math.min(...values),1)}～${num(Math.max(...values),1)}`;
-    };
-    const ranges = !result.hours && result.baseHours ? input.conds.map((c,i) =>
-      `<p>${names[i]}　初始 ${range('base',i)} ${esc(c.unit)}，节能 ${range('ai',i)} ${esc(c.unit)}</p>`).join('') : '';
-    return `<details class="sc-trials"><summary>${alternative ? '查看备选和试算明细' : '查看试算明细'}</summary>
-      ${suggestion ? '<p>建议方案预计有 ' + num(suggestion.baseOk,0) + ' 个初始小时参与对比。</p>' + means(suggestion) : ''}
-      ${alternative ? '<div class="sc-alt">' + planHtml(alternative,1,input,clock,names,result) + means(alternative) + '</div>' : ''}
-      ${ranges}
-      ${!failure ? '<p>' + candidateText(stats, '') + '</p>' : ''}
-      ${commonPeriod && !suggestion?.days.length ? '<p>试算补入 ' + commonPeriod + '</p>' : ''}
-      ${table}
-      ${table ? '<p>可比小时 / 节能有效小时。' + (extra && addedTrials.length < trials.length ? '— 表示该组未补时段。' : '') +
-        (powerChanged ? '功率类档宽最多放宽到节能有效样本均值绝对值的 20%。' : '') + '</p>' : ''}
-      ${trials.length > 1 ? `<p>覆盖率至少提高 ${E.GAIN} 个百分点才推荐，优先选第一组达到 50% 的档宽。</p>` : ''}
-    </details>`;
   }
 
   async function advise({box, input, result, clock, names, load, active, apply, errorText}) {
@@ -155,9 +103,9 @@ window.SavingReview = (() => {
       const report = E.analyze({ ...input, series }, periods, result);
       const plans = [report.suggestion, report.alternative].filter(Boolean);
       const body = plans.length
-        ? (failure ? '<p>' + esc(failure) + '</p>' : '') + planHtml(plans[0], 0, input, clock, names, result)
+        ? (failure ? '<p>' + esc(failure) + '</p>' : '') + plans.map((plan,i) => planHtml(plan, i, input, clock, names, result)).join('')
         : '<b>暂无可用建议</b>　' + esc(noPlan(report, result, input, failure));
-      box.innerHTML = lead + body + trialHtml(report, input, result, names, failure, clock);
+      box.innerHTML = lead + body;
       box.querySelectorAll('[data-plan]').forEach(button => {
         button.onclick = () => {
           if (!active()) return;
@@ -187,67 +135,27 @@ window.SavingReview = (() => {
     return text.replace('T', ' ') + '–' + String(Number(text.slice(11,13)) + 1).padStart(2,'0') + ':00';
   }
 
-  // 核对某小时的原单位归整点。点的去留和整小时是否参与是两层判断。
-  function pointsHtml(input, sample) {
-    const points = E.inspectHour(input, sample.t);
-    const values = sample.at ? input.conds.map((c,i) =>
-      esc(c.text || c.name) + ' ' + num(sample.v[i],4) + ' ' + esc(c.unit)).join('，') : '';
-    const heads = [input.power, ...input.conds].map((p,i) =>
-      `<th>${label(p)}<br>保留 ${points[i].filter(x => !x.why).length} / 12 点</th>`);
-    const rows = points[0].map((_, j) => `<tr><th>${String(j * 5).padStart(2,'0')} 分</th>` +
-      points.map(list => {
-        const {value, why} = list[j];
-        return `<td>${value ?? '—'}${why ? ' <span class="sc-warn">' + why + '</span>' : ''}</td>`;
-      }).join('') + '</tr>');
-    return `<div class="sc-points"><p>5 分钟归整值按测点原单位显示。标记的点不计入均值，每个测点至少保留 6 点。${sample.why ? '本小时已剔除，原因是' + sample.why + '。' : ''}</p>
-      ${values ? '<p>分档取值（保留 4 位小数）　' + values + '</p>' : ''}
-      <table class="sc-table"><thead><tr><th>时刻</th>${heads.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  }
-
-  // 按整次查询选择列，分页时保持表头一致。无可比档时仅有节能侧数据。
-  function binTable(result, rows, currentPage, condList, range, tr) {
-    const compare = result.matchedBins > 0;
-    const mixed = compare && result.matchedBins < rows.length;
-    const titles = ['工况档'];
-    if (mixed) titles.push('状态');
-    if (compare) titles.push('初始/节能小时数', '初始/节能平均功率（kW）', '每小时节电量（kWh）', '节能率（%）');
-    else titles.push('节能小时数', '节能平均功率（kW）');
+  // 分档明细保留两侧小时数和功率，便于区分无样本、零节电和未匹配。
+  function binTable(result, currentPage, input, names) {
+    const titles = ['工况档', '状态', '初始/节能小时数', '初始/节能平均功率（kW）', '每小时节电量（kWh）', '节能率（%）'];
     const head = '<tr>' + titles.map(t => '<th>' + t + '</th>').join('') + '</tr>';
-    let body = currentPage.map(b => {
-      const cells = [condList(i => range(i,b.at[i]))];
-      if (mixed) cells.push(`<span class="tag status-tag${b.ok ? ' ok' : ''}">${b.status}</span>`);
-      const count = compare ? num(b.h0,0) + '/' + num(b.h1,0) : num(b.h1,0);
-      cells.push(`<button type="button" class="sc-link" data-hour-bin="${b.at.join(',')}" title="查看本档逐小时明细">${count}</button>`);
-      if (compare) cells.push(num(b.p0,1) + '/' + num(b.p1,1), num(b.save,1), num(b.rate,2));
-      else cells.push(num(b.p1,1));
-      return tr(cells);
-    }).join('');
-    if (compare) {
-      const avg = condList(i => result.condAvg[i].map(x => num(x,1)).join('/'), '工况平均（初始/节能）');
-      body += tr(['可比档汇总' + avg, ...(mixed ? [''] : []),
-        num(result.baseOk,0) + '/' + num(result.hours,0), num(result.p0,1) + '/' + num(result.p1,1),
-        num(result.save,1), num(result.rate,2)], 'is-total');
-    }
-    return { head, body };
-  }
-
-  function sampleSummary(r, until) {
-    const parts = until ? ['数据截至 ' + until] : [];
-    if (!r.hours || r.baseHours !== r.baseOk || r.aiHours !== r.hours) {
-      const valid = [];
-      if (r.baseHours) valid.push('初始 ' + num(r.baseHours,0) + ' 小时');
-      if (r.aiHours) valid.push('节能 ' + num(r.aiHours,0) + ' 小时');
-      if (valid.length) parts.push('有效样本　' + valid.join('，'));
-    }
-    // 整类无有效样本时，结论已按类别列出该侧的剔除原因。
-    let drops = r.drop;
-    if (!r.baseHours || !r.aiHours) {
-      drops = {};
-      for (const s of r.samples) if (s.why && r[s.kind + 'Hours']) drops[s.why] = (drops[s.why] || 0) + 1;
-    }
-    const reasons = Object.entries(drops).filter(([,n]) => n > 0).map(([reason,n]) => reason + ' ' + num(n,0) + ' 小时');
-    if (reasons.length) parts.push('剔除　' + reasons.join('，'));
-    return parts.join('　·　');
+    const tr = (cells, cls = '') => `<tr class="${cls}">${cells.map((value,i) => `<td${i ? '' : ' class="bin bin-cell"'}>${value}</td>`).join('')}</tr>`;
+    const conditions = (value, lead = '') => `<div class="conds bin-conds">${lead}${input.conds.map((c,i) =>
+      `<span title="${esc(c.text || c.name)}"><em>${names[i]}</em>${value(c,i)} ${esc(c.unit)}</span>`
+    ).join('')}</div>`;
+    const pair = (a,b,d) => num(a,d) + '/' + num(b,d);
+    const rows = currentPage.map(b => tr([
+      conditions((c,i) => E.rangeText(b.at[i], c.width)),
+      `<span class="tag status-tag${b.ok ? ' ok' : ''}">${b.status}</span>`,
+      `<button type="button" class="sc-link" data-hour-bin="${b.at.join(',')}" title="查看本档逐小时明细">${pair(b.h0,b.h1,0)}</button>`,
+      pair(b.p0,b.p1,1), num(b.save,1), num(b.rate,2)
+    ])).join('');
+    const avg = result.condAvg ? conditions((_,i) => pair(...result.condAvg[i],1), '<span>工况平均（初始/节能）</span>') : '';
+    const total = tr([
+      '可比档汇总' + avg, '', pair(result.baseOk,result.hours,0),
+      result.matchedBins ? pair(result.p0,result.p1,1) : '—', num(result.save,1), num(result.rate,2)
+    ], 'is-total');
+    return { head, body: rows + total };
   }
 
 
@@ -275,7 +183,7 @@ window.SavingReview = (() => {
       <div data-viewport class="sc-scroll sc-hour-table"><table class="sc-table">
         <thead><tr data-headers></tr></thead>
         <tbody data-rows></tbody></table></div>
-      <div class="sc-pages"><span class="sc-muted">筛选仅影响本表，导出包含全部小时。</span><span data-count></span><button type="button" class="sc-link" data-prev>上一页</button>
+      <div class="sc-pages"><span data-count></span><button type="button" class="sc-link" data-prev>上一页</button>
         <label>第 <input type="number" min="1" aria-label="页码" data-page> / <span data-pages></span> 页</label>
         <button type="button" class="sc-link" data-next>下一页</button></div>`;
     const kind = find('kind'), state = find('state'), date = find('date');
@@ -322,7 +230,6 @@ window.SavingReview = (() => {
       };
       measure(esc(input.power.text || input.power.name) + '（kW）', s => s.power, 1);
       input.conds.forEach((c,j) => measure(label(c),s => s.v[j],2,j));
-      columns.push({title:'5 分钟点',cell: (_,i) => `<button type="button" class="sc-link" aria-expanded="false" data-inspect="${i}">核对</button>`});
       find('headers').innerHTML = columns.map(c => '<th>' + c.title + '</th>').join('');
       find('summary').innerHTML = common.join('　');
       find('reset').hidden = !kind.value && !state.value && !date.value;
@@ -331,8 +238,8 @@ window.SavingReview = (() => {
       const pages = Math.max(1, Math.ceil(filtered.length / size));
       page = Math.min(Math.max(1, page), pages);
       const offset = (page - 1) * size;
-      find('rows').innerHTML = filtered.slice(offset, offset + size).map((s,i) =>
-        '<tr>' + columns.map(c => '<td>' + c.cell(s,offset+i) + '</td>').join('') + '</tr>'
+      find('rows').innerHTML = filtered.slice(offset, offset + size).map(s =>
+        '<tr>' + columns.map(c => '<td>' + c.cell(s) + '</td>').join('') + '</tr>'
       ).join('') || `<tr><td class="sc-none" colspan="${columns.length}">没有符合筛选条件的小时</td></tr>`;
       for (const control of [find('prev'),find('page').parentElement,find('next')]) control.hidden = pages <= 1;
 
@@ -376,16 +283,6 @@ window.SavingReview = (() => {
       if ('prev' in data || 'next' in data) { page += 'prev' in data ? -1 : 1; draw(); }
       if ('reset' in data) reset(null);
       if ('clearBin' in data) { chosen = null; filter(); }
-      if ('inspect' in data) {
-        const row = button.closest('tr'), expanded = button.getAttribute('aria-expanded') === 'true';
-        if (expanded) row.nextElementSibling.remove();
-        else {
-          const sample = filtered[Number(data.inspect)];
-          row.insertAdjacentHTML('afterend', `<tr><td colspan="${columns.length}" class="sc-expanded">${pointsHtml(input,sample)}</td></tr>`);
-        }
-        button.setAttribute('aria-expanded', String(!expanded));
-        button.textContent = expanded ? '收起' : '核对';
-      }
     };
     return binKey => {
       reset(bins.find(b => key(b) === binKey) || null);
@@ -395,5 +292,5 @@ window.SavingReview = (() => {
     };
   }
 
-  return { advise, history, hourText, noSampleReason, mismatch, binTable, sampleSummary };
+  return { advise, history, hourText, noSampleReason, mismatch, binTable };
 })();
