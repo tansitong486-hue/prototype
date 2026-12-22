@@ -1,7 +1,7 @@
 # AI 节能 — 产品关系图（机读）
 # 人读入口：AGENT-MAP.md（本目录）+ 07-产品文档/01-ai 节能/产品文档/00-产品全貌.md
 # 维护：改 nav.js / index 拓扑 / 主流程时同步本文件
-# 更新：2026-12-17
+# 更新：2026-12-22
 
 meta:
   product: ai-energy
@@ -492,7 +492,7 @@ pages:
     domain: cold_station_opt
     version: v3.0
     role: entry
-    notes: 不显示配置状态和校验结论；操作 编辑（第 1 步）· 校验与预览 ↗（新标签页）· 删除
+    notes: 与能效视图共用集合，增删同步；不显示配置状态和校验结论；操作 编辑（第 1 步）· 校验与预览 ↗（新标签页）· 删除
   - id: page.cold_station_config_s1
     file: 冷站配置-创建.html
     nav_label: null
@@ -500,7 +500,7 @@ pages:
     domain: cold_station_opt
     version: v3.0
     role: subflow
-    notes: 四步主线第 1 步 系统信息；所属暖通空调系统首次保存后不可改，系统类型在第 2 步关联设备后不可改；首次保存前步骤条只能停在本步
+    notes: 四步主线第 1 步 系统信息；只创建最终选中的新增项，不恢复未保存输入；所属暖通空调系统首次保存后不可改，系统类型在第 2 步关联设备后不可改；首次保存前步骤条只能停在本步
   - id: page.cold_station_config_s2
     file: 冷站配置-创建-步骤2.html
     nav_label: null
@@ -508,7 +508,7 @@ pages:
     domain: cold_station_opt
     version: v3.0
     role: subflow
-    notes: 四步主线第 2 步 系统拓扑（分组、按分组关联设备、关联群控系统、供水关系；一键生成按数量；不含分组属性）
+    notes: 四步主线第 2 步 系统拓扑（分组、按分组关联设备、关联群控系统、供水关系；空拓扑允许保存，群控单选更换、单独解除；矩阵行是供水起点，一键生成仅分组标题一个入口，同号且两端未连接时补线，母管单起点补空列、多起点仅连空行空列）
   - id: page.cold_station_config_s3
     file: 冷站配置-创建-步骤3.html
     nav_label: null
@@ -516,7 +516,7 @@ pages:
     domain: cold_station_opt
     version: v3.0
     role: subflow
-    notes: 四步主线第 3 步 属性配置（按物模型类型配置设备属性和分组属性、复制到同类型设备、Excel 属性表；不关联设备）
+    notes: 四步主线第 3 步 属性配置（按物模型类型配置设备属性和分组属性、复制到同类型设备、组内编号升序、Excel 按已关联设备类型分表，跳转设备管理绑点并刷新计数；不关联设备）
   - id: page.cold_station_config_verify
     file: 冷站配置-配置校验.html
     nav_label: null
@@ -524,7 +524,7 @@ pages:
     domain: cold_station_opt
     version: v3.0
     role: subflow
-    notes: 校验与预览（不在主线内，列表与第 1–4 步底栏「校验与预览 ↗」新标签页打开）——页签「配置校验」（七类，只读，每次打开重新执行，原页面保存后自动重跑）+「组态预览」（2D / 2.5D / 3D，首次切到才加载）
+    notes: 校验与预览（不在主线内，列表与第 1–4 步底栏「校验与预览 ↗」每次新开独立标签页）——页签「配置校验」（七类，只读，每次打开重新执行，原页面保存后自动重跑）+「组态预览」（2D / 2.5D / 3D，首次切到才加载）
   - id: page.cold_station_point_expression
     file: 冷站配置-测点表达式.html
     nav_label: null
@@ -532,7 +532,7 @@ pages:
     domain: data_quality
     version: v3.0
     role: subflow
-    notes: 四步主线第 4 步 测点表达式；导入即写入，本步没有保存，「完成」回列表
+    notes: 四步主线第 4 步 测点表达式；失败按对象、缺值和时间或状态缺失分别按测点统计；导入即写入，本步没有保存，「完成」回列表
 
   # —— orphan（有文件、未进侧栏/拓扑）——
   - id: page.manual_train
@@ -1224,7 +1224,7 @@ requirements:
 
   - id: req.v30.cold_station_config
     version: v3.0
-    status: 已评审（2026-11-23）
+    status: 开发中（2026-11-23 已评审，2026-12-22 评审后修订稿）
     domain: cold_station_opt
     prd_path: 04-需求文档/AI节能v3.0 版本/冷站配置需求文档.md
     prototype_pages:
@@ -1248,7 +1248,7 @@ requirements:
     upstream: [req.v29.terminal_sim_opt]
     downstream: []
     algo_vs_ui: mixed
-    notes: 版本清单 v3.0 需求 1～5。冷站配置（四步主线：系统信息 / 系统拓扑（含设备关联）/ 属性配置 / 测点表达式，每步保存即生效、中途停下已保存部分即正式配置，交互照搬机房配置；校验与预览新标签页打开、每次重新执行；与能效视图水冷冷水系统集合同一份数据，不存拓扑快照）+ 配置校验七类（不拦保存，寻优每轮按同一阻断规则判定，阻断本轮跳过）+ 测点表达式批量配置（共济实施助理工具库迁入，单次 5000 行，不内置大模型、不做批次回退）+ 下游读取（仿真模型硬边界缺省从属性带出、创建和编辑都可改，新建安全边界硬边界从属性只读带出，存量不比对；能效视图创建水冷冷水系统只填名称、保存即在冷站配置新建一条；设备、系统、分组属性或分组成员变更在设备预测模型列表提示 + 一键重新同步（不自动重训，要重训的标「待重训」、重训前按低置信）；三个冷站寻优页本期不改）+ 仿真支持混合连接（算法侧，按连通回路求解，水冷仿真表 1.1、1.2 待改）。风冷二次泵侧现有仿真已支持，本期不做。二次泵管路与冷冻水泵管路自动连线；不校验最小冷却进水温度与群控模式切换温度。
+    notes: 版本清单 v3.0 需求 1～5。冷站配置（四步主线：系统信息 / 系统拓扑（含设备关联）/ 属性配置 / 测点表达式，每步保存即生效、中途停下已保存部分即正式配置，无草稿恢复；一键生成保护混合连接，群控更换与解除分开；校验与预览每次新开标签页、每次重新执行；与能效视图水冷冷水系统集合同一份数据，不存拓扑快照）+ 配置校验七类（不拦保存，寻优每轮按同一阻断规则判定，阻断本轮跳过）+ 测点表达式批量配置（共济实施助理工具库迁入，单次 5000 行，不内置大模型、不做批次回退）+ 下游读取（仿真模型硬边界缺省从属性带出、创建和编辑都可改，新建安全边界硬边界从属性只读带出，存量不比对；能效视图创建水冷冷水系统填写名称和描述、保存即在冷站配置新建一条，删除成功后移除；设备、系统、分组属性或分组成员变更在设备预测模型列表提示 + 一键重新同步（不自动重训，要重训的标「待重训」、重训前按低置信）；三个冷站寻优页本期不改）+ 仿真支持混合连接（算法侧，按连通回路求解，水冷仿真表 1.1、1.2 待改）。风冷二次泵侧现有仿真已支持，本期不做。二次泵管路与冷冻水泵管路自动连线；不校验最小冷却进水温度与群控模式切换温度。
 
   - id: req.v30.analog_output_mode
     version: v3.0
@@ -1464,6 +1464,22 @@ edges:
     to: page.cold_station_config_verify
     rel: binds
     note: 操作「校验与预览 ↗」新标签页打开，每次打开重新执行
+  - from: page.cold_station_config_s1
+    to: page.cold_station_config_verify
+    rel: binds
+    note: 有修改先保存，成功后新开只读页
+  - from: page.cold_station_config_s2
+    to: page.cold_station_config_verify
+    rel: binds
+    note: 有修改先保存，成功后新开只读页
+  - from: page.cold_station_config_s3
+    to: page.cold_station_config_verify
+    rel: binds
+    note: 有修改先保存，成功后新开只读页
+  - from: page.cold_station_point_expression
+    to: page.cold_station_config_verify
+    rel: binds
+    note: 导入即写入，直接新开只读页
   - from: page.cold_station_config_verify
     to: page.cold_station_point_expression
     rel: produces

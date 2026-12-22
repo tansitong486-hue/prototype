@@ -652,15 +652,15 @@ button.back-link{background:none;border:0;padding:0;font-family:inherit;cursor:p
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const params=new URLSearchParams(location.search), mode=params.get('mode')||(params.has('id')?'edit':'new'), readonly=mode==='view';
-const Store=window.ColdStationStore, Flow=window.ColdStationFlow, pending=Store.pendingDraft();
-const configId=params.get('id')||((params.get('from')==='energyView'||/^N\d+$/.test(pending?.id||''))?pending?.id:null)||Store.nextId();
+const Store=window.ColdStationStore, Flow=window.ColdStationFlow;
+const configId=params.get('id')||Store.nextId();
 const back=Store.safeBack(params.get('back'));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=v=>JSON.parse(JSON.stringify(v));
 // 四步主线页面：two = 第 2 步系统拓扑，three = 第 3 步属性配置（本页）。
 const FILES={list:'冷站配置-列表.html',one:'冷站配置-创建.html',two:'冷站配置-创建-步骤2.html',three:'冷站配置-创建-步骤3.html',verify:'冷站配置-配置校验.html',expression:'冷站配置-测点表达式.html'};
 function anno(module,items,section='4.4',kind='field',inferred=false,doc='冷站配置需求文档'){const tag={field:'字段说明',ux:'交互说明',data:'数据逻辑',edge:'边界与异常',state:'状态说明'}[kind];return `<div class="anno anno-${kind}" data-version="v3.0"><span class="anno-tag">${tag}</span><span class="anno-version">v3.0</span><span class="anno-source">${inferred?'产品推断':'需求文档 ·《'+doc+'》§'+section}</span><div class="anno-body"><p><b>关联模块：</b>${module}</p><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;}
-function version(desc,page){return `<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.4、§4.7；《冷水主机负载率按实际负载率约束需求文档》§8.3</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-07</p><p><b>变更概述：</b>${desc}</p><p><b>本页说明：</b>${page}</p></div></div>`;}
+function version(desc,page){return `<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.4、§4.7；《冷水主机负载率按实际负载率约束需求文档》§8.3</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-22</p><p><b>变更概述：</b>${desc}</p><p><b>本页说明：</b>${page}</p></div></div>`;}
 let toastTimer;
 function toast(message,link){const el=$('#toast');el.innerHTML=esc(message)+(link?` <a href="${esc(link)}">去校验 →</a>`:'');el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),link?10000:3500);}
 let modalCallback=null, previousFocus=null;
@@ -669,13 +669,10 @@ function closeModal(){$('#modal').classList.remove('is-open');modalCallback=null
 $('#modalClose').onclick=closeModal;$('#modalCancel').onclick=closeModal;$('#modalConfirm').onclick=()=>modalCallback?.();
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal'))closeModal();});
 document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('is-open'))return;if(e.key==='Escape')closeModal();if(e.key==='Tab'){const els=$$('#modal button:not([disabled]):not([hidden]),#modal input:not([disabled]),#modal select:not([disabled]),#modal a[href]').filter(x=>x.getClientRects().length);if(!els.length)return;const first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-function loadDraft(){return Store.getDraft(configId);}
-// 本页草稿只用于异常关闭后恢复；离开本步（保存或放弃）时清理。
-function dropDraft(){if(Store.getDraft(configId))Store.clearDraft();}
 // 返回列表 / 页头返回：本步没有未保存修改直接返回；有修改三选一。
-function leave(target){if(readonly||!computeDirty()){if(!readonly)dropDraft();location.href=target;return;}
+function leave(target){if(readonly||!computeDirty()){location.href=target;return;}
  openModal('保存修改后返回？',anno('返回确认弹窗；入口：返回列表、页头返回',['本步没有未保存的修改时直接返回，不弹窗。','继续编辑：关闭弹窗，留在本步。','不保存，返回：放弃本步未保存的修改，已保存的配置不变。','保存并返回：属性格式错误时拦截并定位，通过后保存并返回。'],'4.7','ux')+'<p>当前步骤有未保存的修改。</p>',()=>{closeModal();if(save())location.href=target;},'保存并返回');
- $('#modalCancel').textContent='继续编辑';const alt=$('#modalAlt');alt.textContent='不保存，返回';alt.hidden=false;alt.onclick=()=>{closeModal();dropDraft();location.href=target;};}
+ $('#modalCancel').textContent='继续编辑';const alt=$('#modalAlt');alt.textContent='不保存，返回';alt.hidden=false;alt.onclick=()=>{closeModal();discardAndLeave(target);};}
 function initAnnotations(){ $('#annoToggle').onclick=()=>{document.body.classList.toggle('annotation-mode');$('#annoToggle').textContent=document.body.classList.contains('annotation-mode')?'退出批注':'批注';};$('#annoVersion').onchange=()=>{const v=$('#annoVersion').value;$$('.anno').forEach(a=>a.classList.toggle('anno-filter-hidden',v!=='all'&&a.dataset.version!==v));}; }
 initAnnotations();
 
@@ -697,9 +694,8 @@ return `<div class="prop-item ${missing?'is-missing':''} ${err?'is-invalid':''} 
 function updatePropUI(el,p,v,changed){const item=el.closest('.prop-item');item.classList.toggle('is-missing',p.required&&empty(v));item.classList.toggle('is-invalid',!!propError(p,v));item.classList.toggle('is-edited',changed);item.querySelector('.prop-err').textContent=propError(p,v);el.setAttribute('aria-invalid',!!propError(p,v));}
 
 // 首次保存前只能停在第 1 步：配置还没有保存时回到系统信息。
-const unsaved=!Store.getEffective(configId);if(unsaved)location.replace(Flow.url(1,{back}));
-let draft=!readonly&&params.get('resume')==='1'?loadDraft():null;if(!draft)draft=freshDraft(configId);
-// 支持步骤 1 传递的统一草稿；从列表单独打开时用统一演示数据兜底。
+const unsaved=!Store.getEffective(configId);if(unsaved&&!params.has("binding"))location.replace(Flow.url(1,{back}));
+let draft=freshDraft(configId);
 draft.systemType=/风冷|air/.test(draft.systemType||draft.type||'water')?'air':'water';draft.includes=draft.includes||draft.systemIncludes||[];
 const groups=[...Store.deviceGroups(draft),{key:'GC',kind:'gc',name:'群控系统',model:'群控系统',points:0}];
 function makeDevice(g,n){return Store.makeDevice(draft,g,n);}
@@ -715,7 +711,7 @@ const GROUP_MODELS={tower:'并联冷却塔管路',second:'并联二次泵管路'
 const GROUP_SECTIONS=[...(draft.systemType!=='air'?[{type:'tower',name:'并联冷却塔管路'}]:[]),...(draft.includes.includes('二次泵')?[{type:'second',name:'并联二次泵管路'}]:[]),...(draft.includes.includes('蓄冷罐')?[{type:'tank',name:'蓄冷罐组'}]:[])];
 const TYPE_GROUP={CH:'unit',HX:'unit',CHWP:'freeze',CWP:'cool',SWP:'second',CT:'tower',TK:'tank'};
 let groupObjs=[];
-// 分组对象直接引用拓扑里的 attrs，页内修改即修改草稿；「已修改」按打开本页时的已保存值判断。
+// 分组对象直接引用拓扑里的 attrs，页内修改只修改编辑副本；「已修改」按打开本页时的已保存值判断。
 function buildGroupObjs(){const base=draft.baseSnapshot?.topology?.groups||[];groupObjs=(draft.topology.groups||[]).filter(g=>GROUP_MODELS[g.type]).map(g=>{g.attrs=g.attrs||{};return {id:g.id,name:g.name,type:g.type,model:GROUP_MODELS[g.type],attrs:g.attrs,initial:clone(base.find(x=>x.id===g.id)?.attrs||g.attrs),members:g.members||[],isGroup:true};});updateComputed();}
 // 蓄冷罐组：容积为组内投入的蓄冷罐容量之和；设计蓄冷量 = 设计温差 × 容积 × 1.163 × 安全系数。
 function updateComputed(){for(const o of groupObjs){if(o.type!=='tank')continue;const volume=o.members.reduce((s,id)=>{const d=devices.find(x=>x.id===id);return s+(d&&d.attrs.InputOrOutput!=='1'?Number(d.attrs.capacity)||0:0);},0),f=o.attrs.safe_factor,t=o.attrs.design_temp_diff;o.attrs.volume=volume.toFixed(1);o.attrs.design_cool_capacity=!empty(f)&&!empty(t)&&Number.isFinite(+f)&&Number.isFinite(+t)?(volume*+t*1.163*+f).toFixed(1):'';}}
@@ -723,12 +719,18 @@ function allObjs(){return [...devices,...groupObjs];}
 function findObj(id){return devices.find(d=>d.id===id)||groupObjs.find(g=>g.id===id);}
 function peers(o){return allObjs().filter(x=>x.model===o.model&&x.id!==o.id&&!!x.isGroup===!!o.isGroup);}
 function homeGroup(d){return (draft.topology.groups||[]).find(g=>(g.members||[]).includes(d.id))||null;}
-// 设备顺序：按第 2 步分组顺序，再按编号；不在任何分组的排在最后。
-function orderedDevices(key){const gs=draft.topology.groups||[],gi=d=>{const i=gs.findIndex(g=>(g.members||[]).includes(d.id));return i<0?Infinity:i;};return devices.filter(d=>d.group===key).map((d,i)=>({d,i})).sort((a,b)=>gi(a.d)-gi(b.d)||(a.d.number??Infinity)-(b.d.number??Infinity)||a.i-b.i).map(x=>x.d);}
+// 设备按第 2 步分组顺序，组内编号数值升序；不在任何分组的排在最后。
+function orderedDevices(key){
+ const order=new Map();
+ (draft.topology.groups||[]).forEach((g,i)=>(g.members||[]).forEach(id=>order.set(id,i)));
+ const rank=d=>order.get(d.id)??Infinity;
+ const number=d=>String(d.number??'').trim()&&Number.isFinite(Number(d.number))?Number(d.number):Infinity;
+ return devices.filter(d=>d.group===key).sort((a,b)=>rank(a)-rank(b)||number(a)-number(b)||0);
+}
 // 未保存修改：对比打开本页（或上次保存）时的已保存版本。
 function computeDirty(){return !readonly&&!!draft.baseSnapshot&&Store.diff(draft.baseSnapshot,draft).length>0;}
 let dirty=computeDirty();
-function markDirty(){devices.forEach(d=>{d.output=d.attrs.InputOrOutput==='1';d.capacity=Number(d.attrs.capacity||0);});draft.devices=devices;updateComputed();dirty=computeDirty();if(!readonly)Store.setDraft(draft);}
+function markDirty(){devices.forEach(d=>{d.output=d.attrs.InputOrOutput==='1';d.capacity=Number(d.attrs.capacity||0);});draft.devices=devices;updateComputed();dirty=computeDirty();}
 function propsOf(o){return DEFS[o.model]||[];}
 function changed(o,p){return !p.readonly&&JSON.stringify(o.attrs[p.id]??'')!==JSON.stringify(o.initial?.[p.id]??'');}
 function stats(o){const ps=propsOf(o);return {total:ps.length,missing:ps.filter(p=>p.required&&!p.readonly&&empty(o.attrs[p.id])).length,edited:ps.filter(p=>changed(o,p)).length};}
@@ -744,18 +746,39 @@ function stateCell(d){return `${annoOnce('state',anno('投入 / 投出',['二选
 function attrCell(o){const ps=propsOf(o).filter(p=>p.id!=='InputOrOutput');return `<div data-summary="${o.id}">${summary(o)}</div>${ps.length?`<button class="prop-toggle" data-expand="${o.id}" aria-expanded="${expanded.has(o.id)}">${expanded.has(o.id)?'收起属性 ▴':'展开属性 ▾'}</button>`:''}`;}
 function copyCell(o){if(readonly)return '<span class="sub-text">只读</span>';return copyProps(o).length&&peers(o).length?`<button class="action-link" data-copy="${o.id}">${o.isGroup?'复制到同类型分组':'复制到同类型设备'}</button>`:'';}
 function propRow(o,cols){const ps=propsOf(o).filter(p=>p.id!=='InputOrOutput');if(!ps.length)return '';return `<tr class="prop-row ${expanded.has(o.id)?'':'is-collapsed'}" data-panel="${o.id}"><td colspan="${cols}"><div class="prop-panel"><div class="prop-grid">${ps.map(p=>propHtml(p,o.attrs[p.id],o.id,readonly,changed(o,p))).join('')}</div></div></td></tr>`;}
+function pointButton(d,total){
+ if(!total)return '<span class="sub-text">—</span>';
+ const count=Store.boundCount(configId,d,total);
+ const label=count==null?'—':'已绑 '+count+' / '+total;
+ return `<button type="button" class="action-link point-link ${count==null||count<total?'is-short':''}" data-points="${esc(d.id)}" title="${count==null?'读取失败，请重试':'新标签页打开设备管理 · 测点绑定'}">${label}</button>`;
+}
+function refreshPointCounts(){
+ const saved=Store.getEffective(configId);
+ $$('[data-points]').forEach(btn=>{
+  const d=saved?.devices.find(x=>x.id===btn.dataset.points),total=groups.find(t=>t.key===d?.group)?.points;
+  const count=d&&total?Store.boundCount(configId,d,total):null;
+  btn.textContent=count==null?'—':'已绑 '+count+' / '+total;
+  btn.classList.toggle('is-short',count==null||count<total);
+  btn.title=count==null?'读取失败，请核对设备及权限':'新标签页打开设备管理 · 测点绑定';
+ });
+}
 function renderDevice(d){const t=groups.find(x=>x.key===d.group),home=TYPE_GROUP[d.group]?homeGroup(d):null,where=TYPE_GROUP[d.group]?(home?esc(home.name):'<span class="warn-text">未分组</span>')+' · ':'';
- return `<tr data-device-row="${d.id}"><td><b>${esc(d.name)}</b><div class="sub-text">${where}${esc(d.position)}</div></td><td>${stateCell(d)}</td><td>${attrCell(d)}</td><td>${t?.points?`<button class="action-link point-link ${d.points<t.points?'is-short':''}" data-points title="必绑测点已绑 ${d.points||0} / ${t.points}，点击去设备管理绑点">已绑 ${d.points||0} / ${t.points}</button>`:'<span class="sub-text">—</span>'}</td><td>${copyCell(d)}</td></tr>${propRow(d,5)}`;}
+ return `<tr data-device-row="${d.id}"><td><b>${esc(d.name)}</b><div class="sub-text">${where}${esc(d.position)}</div></td><td>${stateCell(d)}</td><td>${attrCell(d)}</td><td>${pointButton(d,t?.points)}</td><td>${copyCell(d)}</td></tr>${propRow(d,5)}`;}
 function renderGroupRow(o){return `<tr data-device-row="${o.id}"><td><b>${esc(o.name)}</b></td><td>${attrCell(o)}</td><td>${copyCell(o)}</td></tr>${propRow(o,3)}`;}
 function sectionHead(key,name,model){const m=missingIn(key);return `<div class="section-head"><span>${esc(name)}</span>${model&&model!==name?`<span class="sub-text">${esc(model)}</span>`:''}<span class="sub-text section-missing missing-text" data-sec-missing="${key}">${m?m+' 项未填':''}</span></div>`;}
-function deviceSectionAnno(t){return annoOnce('dev-section',anno('设备属性分区',['按物模型类型分区：冷水主机、板换、冷冻水泵、冷却水泵、二次泵、冷却塔、蓄冷罐、群控系统；分区出现条件按系统类型和系统包含。','只列第 2 步「系统拓扑」已关联的设备，按所属分组、再按编号排序；名称下注明所属分组，不在任何分组的标「未分组」。','属性格按物模型显示；属性项由前端按标准物模型 Excel 固定显示（同机房配置），不读平台上的全部属性。群控系统只有投入 / 投出。','必绑测点按标准物模型 A 级采集点计数，点击跳转设备管理。'],'4.4','data'))+annoOnce('dev-empty',anno('设备属性 · 空状态',['某类没有已关联设备时，该类显示「未关联…，到第 2 步「系统拓扑」关联」。','所有类型都没有已关联设备时，设备区只显示「还没有关联设备，先到第 2 步「系统拓扑」关联设备」和按钮；点按钮先保存本步再跳转。'],'4.4','state'));}
+function deviceSectionAnno(t){return annoOnce('dev-section',anno('设备属性分区',['按物模型类型分区：冷水主机、板换、冷冻水泵、冷却水泵、二次泵、冷却塔、蓄冷罐、群控系统；分区出现条件按系统类型和系统包含。','只列第 2 步「系统拓扑」已关联的设备，按第 2 步分组显示顺序、组内按设备编号数值升序排列，未分组排最后；名称下注明所属分组，不在任何分组的标「未分组」。','属性格按物模型显示；属性项由前端按标准物模型 Excel 固定显示（同机房配置），不读平台上的全部属性。群控系统只有投入 / 投出。','必绑测点按标准物模型 A 级采集点计数，点击新开「设备管理 → 测点绑定」并定位设备。返回时只刷新完成度，保留本页修改。'],'4.4','data'))+annoOnce('dev-empty',anno('设备属性 · 空状态',['某类没有已关联设备时，该类显示「未关联…，到第 2 步「系统拓扑」关联」。','所有类型都没有已关联设备时，设备区只显示「还没有关联设备，先到第 2 步「系统拓扑」关联设备」和按钮；点按钮先保存本步再跳转。'],'4.4','state'));}
 function renderDeviceSection(t){const list=orderedDevices(t.key);return `<section class="section-card" id="group-${t.key}">${sectionHead(t.key,t.name,t.model)}${deviceSectionAnno(t)}<div class="table-wrap"><table class="data-table device-table"><thead><tr><th>设备名称 / 所属分组</th><th>投入 / 投出</th><th>属性</th><th>必绑测点</th><th>操作</th></tr></thead><tbody>${list.map(renderDevice).join('')||`<tr><td colspan="5" class="empty-state">未关联${esc(t.short||t.name)}，到第 2 步「系统拓扑」关联</td></tr>`}</tbody></table></div></section>`;}
 function renderGroupSection(s){const list=groupObjs.filter(o=>o.type===s.type);return `<section class="section-card" id="grp-${s.type}">${sectionHead('grp-'+s.type,s.name,'')}${annoOnce('grp-section',anno('分组属性分区',['并联冷却塔管路（水冷）、并联二次泵管路（含二次泵）、蓄冷罐组（含蓄冷罐）按各自物模型显示分组属性，规则与设备属性格相同；分组在第 2 步「系统拓扑」新建，本页只改属性。','蓄冷罐组的容积、设计蓄冷量自动计算、只读，不导入。','同类有多个分组时可「复制到同类型分组」。还没有该类分组时显示「还没有…，到第 2 步「系统拓扑」新增」。'],'4.4','data'))}<div class="table-wrap"><table class="data-table device-table group-attr-table"><thead><tr><th>分组名称</th><th>属性</th><th>操作</th></tr></thead><tbody>${list.map(renderGroupRow).join('')||`<tr><td colspan="3" class="empty-state">还没有${esc(s.name)}，到第 2 步「系统拓扑」新增</td></tr>`}</tbody></table></div></section>`;}
 function emptyDevices(){return `<section class="section-card">${deviceSectionAnno()}<div class="empty-guide"><span>还没有关联设备，先到第 2 步「系统拓扑」关联设备</span><button class="btn btn-primary" data-goto-topology>去第 2 步 →</button></div></section>`;}
 function renderDevices(){annoSeen.clear();buildGroupObjs();
  $('#deviceGroups').innerHTML=(devices.length?groups.map(renderDeviceSection).join(''):emptyDevices())+GROUP_SECTIONS.map(renderGroupSection).join('');
  $$('[data-expand]').forEach(b=>b.onclick=()=>{const id=b.dataset.expand;expanded.has(id)?expanded.delete(id):expanded.add(id);$(`[data-panel="${id}"]`)?.classList.toggle('is-collapsed',!expanded.has(id));b.textContent=expanded.has(id)?'收起属性 ▴':'展开属性 ▾';b.setAttribute('aria-expanded',expanded.has(id));});overallSummary();
- $$('[data-copy]').forEach(b=>b.onclick=()=>openCopy(b.dataset.copy));$$('[data-goto-topology]').forEach(b=>b.onclick=()=>goStep(2));$$('[data-points]').forEach(b=>b.onclick=()=>toast('跳转设备管理 › 测点绑定'));
+ $$('[data-copy]').forEach(b=>b.onclick=()=>openCopy(b.dataset.copy));$$('[data-goto-topology]').forEach(b=>b.onclick=()=>goStep(2));$$('[data-points]').forEach(b=>b.onclick=()=>{
+  const url=new URL(location.href);
+  url.search=new URLSearchParams({id:configId,binding:b.dataset.points,mode:readonly?'view':'edit'});
+  url.hash='';
+  window.open(url.href,'_blank','noopener');
+ });
  $$('[data-state]').forEach(el=>el.onchange=()=>{const d=devices.find(d=>d.id===el.dataset.state);d.attrs.InputOrOutput=el.value;markDirty();refreshSummary(d);refreshComputed();el.closest('td').querySelector('.state-edited').textContent=changed(d,{id:'InputOrOutput'})?'已修改':'';});
  $$('[data-prop]').forEach(el=>{el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{const o=findObj(el.dataset.key),p=propsOf(o).find(p=>p.id===el.dataset.prop);if(!p||p.readonly)return;o.attrs[p.id]=el.value;updatePropUI(el,p,el.value,changed(o,p));markDirty();refreshSummary(o);if(o.isGroup)refreshComputed();});});}
 // 自动计算的分组属性（容积、设计蓄冷量）随投入 / 投出、容量、安全系数、设计温差更新。
@@ -830,11 +853,11 @@ function precheckImport(rows,name){const t=importTargets(),plan={fill:[],overwri
 function applyImport(){if(!importPlan||readonly)return;const p=importPlan,skipped=[p.skip?p.skip+' 项':'',p.skipRows?p.skipRows+' 行':''].filter(Boolean).join('、');[...p.fill,...p.overwrite].forEach(x=>{x.d.attrs[x.key]=clone(x.value);const mirror=draft.groupAttributes?.find(g=>g.id===x.d.id);if(mirror&&mirror.attrs!==x.d.attrs)mirror.attrs[x.key]=clone(x.value);});markDirty();closeModal();renderDevices();toast(`已回填 ${p.fill.length+p.overwrite.length} 项属性${skipped?'，跳过 '+skipped:''}；点保存或下一步后写入`);}
 function exportAttributes(){try{XlsxMini.write((draft.name||'冷站配置')+'-属性表.xlsx',exportSheets());toast('已导出 Excel 属性表，离线填写后可原样导入');}catch(error){toast('无法导出属性表：'+error.message);}}
 
-$('#versionHead').innerHTML=version('四步主线第 3 步「属性配置」只配属性，按物模型类型分区：冷水主机、板换、冷冻水泵、冷却水泵、二次泵、冷却塔、蓄冷罐、群控系统的设备属性，以及并联冷却塔管路、并联二次泵管路、蓄冷罐组的分组属性。设备关联和分组在第 2 步「系统拓扑」完成。','每类对象按物模型显示属性格，支持复制到同类型对象和 Excel 批量填写。每步可保存，保存即生效，寻优读取已保存配置；必填未填不拦保存，在「校验与预览」中报出；格式错误须先修正。');
+$('#versionHead').innerHTML=version('动态导出设备表、组内编号升序、绑点在新标签页打开。第 3 步只配属性，按物模型类型分区：冷水主机、板换、冷冻水泵、冷却水泵、二次泵、冷却塔、蓄冷罐、群控系统的设备属性，以及并联冷却塔管路、并联二次泵管路、蓄冷罐组的分组属性。设备关联和分组在第 2 步「系统拓扑」完成。','每类对象按物模型显示属性格，支持复制到同类型对象和 Excel 批量填写。每步可保存，保存即生效，寻优读取已保存配置；必填未填不拦保存，在「校验与预览」中报出；格式错误须先修正。');
 function renderHead(){$('#pageTitle').textContent=Flow.title(Store,configId,readonly);$('#systemCaption').textContent=(draft.name||'新建冷水系统')+' · '+(draft.systemType==='air'?'风冷':'水冷')+' · 属性配置';$('#steps').innerHTML=Flow.stepper({current:3,id:configId,store:Store,readonly});}
 renderHead();
-$('#toolbarAnno').innerHTML=anno('批量属性工具栏',['顶部汇总全部设备和分组的必填未填项数、已修改项数。','导出 xlsx：系统属性、设备属性（按设备类型分 sheet）、分组属性各成 sheet，每格带当前值。每个 sheet 前两列为 ID（只读，设备 ID 即平台设备资源 ID）和显示名称，之后一个属性一列；表头写「中文名（单位，范围，必填 / 选填）/ 属性 Key」，枚举按显示值输出，多选用 | 分隔。','导出的文件可原样导回；导入按 ID 匹配行，确认后回填本页，点保存或下一步才写入。'],'4.4','ux');
-$('#flowAnno').innerHTML=anno('底部操作',['编辑：「校验与预览 ↗」（最左）｜返回列表 · 上一步 · 保存 · 下一步：测点表达式；上一步回到第 2 步「系统拓扑」；查看模式没有保存。','保存：属性格式错误时拦截，展开并定位第一处；必填未填不拦。保存即生效，寻优下一轮按新配置执行。','上一步、下一步、点步骤条：先自动保存本步修改，被拦则留在本步。返回列表、页头返回：没有修改直接返回；有修改弹窗「继续编辑 / 不保存，返回 / 保存并返回」。','最左侧「校验与预览 ↗」先保存本步，再在新标签页打开校验与预览（只读，原页面保存后自动重新校验）。','带设备、分组或属性定位进入时，展开并定位到对应属性。'],'4.7','ux');
+$('#toolbarAnno').innerHTML=anno('批量属性工具栏',['顶部汇总全部设备和分组的必填未填项数、已修改项数。','导出 xlsx：固定首表「系统属性」、末表「分组属性」，中间按已关联设备类型各一表，空类型不出表，行顺序同页面，每格带当前值。每个 sheet 前两列为 ID（只读，设备 ID 即平台设备资源 ID）和显示名称，之后一个属性一列；表头写「中文名（单位，范围，必填 / 选填）/ 属性 Key」，枚举按显示值输出，多选用 | 分隔。','导出的文件可原样导回；导入按 ID 匹配行，确认后回填本页，点保存或下一步才写入。'],'4.4','ux');
+$('#flowAnno').innerHTML=anno('底部操作',['未保存的修改只在本页保留。刷新或关闭前由浏览器提示，放弃后重新进入只加载已保存值。','编辑：「校验与预览 ↗」（最左）｜返回列表 · 上一步 · 保存 · 下一步：测点表达式；上一步回到第 2 步「系统拓扑」；查看模式没有保存。','保存：属性格式错误时拦截，展开并定位第一处；必填未填不拦。保存即生效，寻优下一轮按新配置执行。','上一步、下一步、点步骤条：先自动保存本步修改，被拦则留在本步。返回列表、页头返回：没有修改直接返回；有修改弹窗「继续编辑 / 不保存，返回 / 保存并返回」。','最左侧「校验与预览 ↗」先保存本步，再在新标签页打开校验与预览（只读，原页面保存后自动重新校验）。','带设备、分组或属性定位进入时，展开并定位到对应属性。'],'4.7','ux');
 $('#demoAnno').innerHTML=anno('原型演示场景',['“默认配置”恢复已保存的属性；“格式错误”演示第一台冷水主机额定制冷量格式错误。','原型演示仅用于评审，不是正式产品功能。','有本页修改时切换演示需确认，避免丢失评审操作。'],'4.4','ux',true);
 $('#export').onclick=exportAttributes;$('#import').onclick=openImport;$('#import').hidden=readonly;if(readonly)$('#pageTitle').closest('.page-header').querySelector('.demo-switch').hidden=true;
 function focusError(){const errors=allObjs().flatMap(o=>propsOf(o).filter(p=>!p.readonly&&propError(p,o.attrs[p.id])).map(p=>({o,p})));if(!errors.length)return false;const {o,p}=errors[0];expanded.add(o.id);renderDevices();const el=$(`[data-key="${o.id}"][data-prop="${p.id}"]`);el?.focus();el?.scrollIntoView({block:'center',behavior:'smooth'});toast(`${errors.length} 项属性格式不正确`);return true;}
@@ -842,26 +865,49 @@ function focusError(){const errors=allObjs().flatMap(o=>propsOf(o).filter(p=>!p.
 function save(){if(readonly||focusError())return false;markDirty();try{Store.saveStep(draft,3);}catch(error){toast('保存失败：'+(error?.message||error));return false;}
  draft=freshDraft(configId);draft.topology=draft.topology||{groups:[],relations:[]};devices=draft.devices||[];dirty=false;renderHead();renderDevices();toast(Flow.savedMessage(Store,configId));return true;}
 // 上一步 / 下一步 / 点步骤条：本步有未保存修改先保存，保存被拦留在本步。
-function goStep(step){step=Number(step);if(!step||step===3)return;const url=Flow.url(step,{id:configId,mode:readonly?'view':'edit',back});if(!readonly){if(computeDirty()){if(!save())return;}else dropDraft();}location.href=url;}
+function goStep(step){step=Number(step);if(!step||step===3)return;const url=Flow.url(step,{id:configId,mode:readonly?'view':'edit',back});if(!readonly){if(computeDirty()){if(!save())return;}}location.href=url;}
 $('#next').onclick=()=>goStep(4);$('#previous').onclick=()=>goStep(2);$('#save').hidden=readonly;$('#save').onclick=()=>save();Flow.bind($('#steps'),goStep);
 // 底栏最左侧「校验与预览 ↗」：先按本页规则保存（没有修改直接打开），再在新标签页打开。
-if(typeof Flow.mountVerify==='function')Flow.mountVerify(document.querySelector('.csf-footer'),{store:Store,id:configId,readonly,beforeOpen:go=>{if(!computeDirty()){dropDraft();go();return;}if(save())go();}});
+if(typeof Flow.mountVerify==='function')Flow.mountVerify(document.querySelector('.csf-footer'),{store:Store,id:configId,readonly,beforeOpen:go=>{if(!computeDirty()){go();return;}if(save())go();}});
 $('#backBtn').onclick=()=>leave(Flow.LIST);$('#backList').onclick=()=>leave(Flow.LIST);
 $$('[data-demo]').forEach(b=>b.onclick=()=>{const apply=()=>{draft=freshDraft(configId);draft.topology=draft.topology||{groups:[],relations:[]};devices=draft.devices||[];if(b.dataset.demo==='error'){const d=devices.find(x=>x.group==='CH')||devices[0],p=d&&propsOf(d).find(p=>!p.options&&!p.readonly);if(p){d.attrs[p.id]='abc';expanded.add(d.id);}}markDirty();renderDevices();$$('[data-demo]').forEach(x=>x.classList.toggle('is-active',x===b));closeModal();toast('已切换原型演示');};if(computeDirty())openModal('切换原型演示？',anno('演示切换确认弹窗；入口：页头原型演示',['切换将放弃本页未保存的属性修改。','确认后恢复对应示例；取消保留当前内容。','仅用于原型评审。'],'4.4','ux',true)+'<p>切换会清除本页未保存的修改，是否继续？</p>',apply,'切换演示');else apply();});
 renderDevices();
 const located=params.get('dev')||params.get('group')||new URLSearchParams(params.get('step')||'').get('dev'),attr=params.get('attr')||new URLSearchParams(params.get('step')||'').get('attr');if(located){const o=findObj(located);if(o){expanded.add(o.id);renderDevices();setTimeout(()=>{const el=attr?$(`[data-key="${o.id}"][data-prop="${attr}"]`):$(`[data-device-row="${o.id}"]`);el?.scrollIntoView({block:'center'});el?.focus();if(el)el.closest('.prop-item')?.classList.add('located');},100);}}
 
-// 单独进入时只读生效快照；必须明确选择后才恢复同 ID 草稿。
-function offerDraftRecovery(){
- const old=Store.getDraft(configId);if(unsaved||readonly||!old||params.get('resume')==='1'||params.get('from')==='energyView')return;
- const main=document.querySelector('main.main');const bar=document.createElement('div');bar.className='banner';
- bar.innerHTML=anno('未保存修改',['同一配置有未保存草稿时，可恢复继续编辑或丢弃。','恢复后保留进入编辑时的保存版本作为基线。','丢弃只清理草稿，已保存配置保持不变。'],'4.7','ux')+'有未保存的修改：<button class="btn" id="restoreDraft">恢复</button> <button class="btn" id="discardDraft">丢弃</button>';
- const children=Array.from(main.children);children.forEach(el=>el.inert=true);main.prepend(bar);
- const reload=resume=>{const q=new URLSearchParams(location.search);q.set('id',configId);q.set('mode',mode);q.set('resume',resume?'1':'0');location.replace(location.pathname+'?'+q);};
- bar.querySelector('#restoreDraft').onclick=()=>reload(true);bar.querySelector('#discardDraft').onclick=()=>{Store.clearDraft();reload(false);};
+// 设备管理入口以独立标签页模拟，不触发属性页的保存或重绘。
+function showBindingDemo(id){
+ const current=Store.getEffective(configId),device=current?.devices.find(d=>d.id===id);
+ const total=groups.find(t=>t.key===device?.group)?.points;
+ document.title='测点绑定 · 设备管理（原型演示）';
+ const root=$('.main');
+ $('#annoToggle')?.remove();
+ const head=`<div class="page-header"><div><h2 id="bindingTitle">设备管理 › 测点绑定</h2><div class="sub-text">原型演示 · 仅更新本机示例数据</div></div><button class="btn" id="bindingBack">关闭并返回</button></div>`;
+ root.innerHTML=head;
+ $('#bindingBack').onclick=()=>window.close();
+ if(!device||!total){root.insertAdjacentHTML('beforeend','<section class="section-card empty-guide">设备不存在或无权访问，请返回核对。</section>');return;}
+ const count=Store.boundCount(configId,device,total);
+ root.insertAdjacentHTML('beforeend',`<section class="section-card" style="padding:24px"><div class="section-head">${esc(device.name)}</div><p style="margin:8px 0 20px">${esc(current.name)} · ${esc(device.position||'—')}</p><div class="sub-text" style="margin-bottom:12px">必绑测点 · A 级采集点</div><div class="table-wrap"><table class="data-table"><thead><tr><th>设备</th><th>已绑 / 应绑</th><th>操作</th></tr></thead><tbody><tr><td>${esc(device.name)}</td><td id="bindingResult" aria-live="polite"></td><td><button class="btn btn-primary" id="simulateBind" ${readonly?'disabled':''}>模拟绑定一个测点</button></td></tr></tbody></table></div></section>`);
+ let n=count;
+ const update=()=>{
+  $('#bindingResult').textContent=n==null?'读取失败':n+' / '+total;
+  const btn=$('#simulateBind');
+  btn.disabled=readonly||n==null;
+  btn.textContent=n===total?'模拟解除一个绑定':'模拟绑定一个测点';
+ };
+ $('#simulateBind').onclick=()=>{
+  const next=n===total?n-1:n+1;
+  if(!Store.demoBind(configId,device.id,next)){toast('无法更新，请核对设备');return;}
+  n=next;update();toast('演示完成，返回后同步显示已绑数量');
+ };
+ update();
 }
-if(back){const link=document.createElement('a');link.className='return-link';link.textContent=Store.backLabel(back);link.href=back;link.onclick=e=>{if(readonly)return;e.preventDefault();leave(back);};(document.querySelector('.page-header-right')||document.querySelector('.page-header')).append(link);}
-offerDraftRecovery();
+const discardAndLeave=Flow.guardEdits(computeDirty);
+if(params.has('binding'))showBindingDemo(params.get('binding'));
+else {
+ window.addEventListener('focus',refreshPointCounts);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPointCounts();});
+ window.addEventListener('storage',e=>{if(e.key?.startsWith('coldStationPointDemo:'))refreshPointCounts();});
+}
 
 // 多选属性：可见的勾选胶囊同步到隐藏的 select，沿用原有 change 处理
 document.addEventListener('change',e=>{const cb=e.target.closest?.('[data-sync]');if(!cb)return;const sel=document.getElementById(cb.dataset.sync);if(!sel)return;const group=cb.closest('.pill-group');const on=new Set(Array.from(group.querySelectorAll('input[data-sync]')).filter(x=>x.checked).map(x=>x.value));Array.from(sel.options).forEach(o=>o.selected=on.has(o.value));group.querySelectorAll('.check-pill').forEach(l=>l.classList.toggle('selected',l.querySelector('input').checked));sel.dispatchEvent(new Event('change',{bubbles:true}));});

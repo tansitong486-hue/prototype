@@ -1,16 +1,15 @@
 /* 冷站配置共享演示存储（内网可用，无依赖）。
- * 键：coldStationConfigs 生效快照映射；coldStationConfigDraft 单份编辑草稿；
+ * 键：coldStationConfigs 已保存配置，未保存的编辑仅在当前页面内存中。
  * coldStationInService 按配置/设备记录 value、name、updatedAt、source。
  * 快照：id/name/systemType/hvac（所属暖通空调系统，能效视图路径「一级节点 / 暖通空调系统」）/includes/units/attributes/
  * devices[]（position 为设备各自的所在空间）/
- * topology{groups,relations}/groupAttributes/rev/savedAt。草稿另带 baseRev、baseSnapshot。
+ * topology{groups,relations}/groupAttributes/rev/savedAt。当前页的编辑副本另带 baseRev、baseSnapshot。
  * ID：A/B/C/D 存量（D 为混合拓扑 + 仅板换制冷单元的演示，设备名用现场编号写法）；N1…新建；
  * CH/HX/CHWP/CWP/SWP/CT/TK + 序号，GC 为群控。
  * API（返回值均是拷贝）：
  * getEffective(id)->Snapshot|null；getSaved(id)->SavedSnapshot|null；listConfigs()->Snapshot[]；
  * saveConfig(snapshot)->SavedSnapshot（rev+1）；saveStep(draft,step)->SavedSnapshot（只合并本次修改到最新已保存配置，保存即生效；step 1–4）；
  * isOptimizing(id)；removeConfig(id)->boolean；nextId()->string；
- * getDraft(id)->Draft|null；setDraft(d)->Draft；clearDraft()->void；
  * getInService(id,devId)->'0'|'1'；setInService(id,devId,value,source)->boolean；
  * inServiceMap(id)->{[devId]:'0'|'1'}；isUnitInService(snapshot,group)->boolean；
  * summarize(id|snapshot)->Summary|null（额外 missingRequired 表示系统缺项）；
@@ -30,7 +29,7 @@ const ENERGY_VIEW=[{name:'人保北方信息中心',hvac:['暖通空调系统']}
 const POSITIONS={A:{base:'人保北方信息中心 / 动力楼 / 冷站 A',CT:'人保北方信息中心 / 动力楼 / 屋面',SWP:'人保北方信息中心 / 动力楼 / 3F 二次泵房',TK:'人保北方信息中心 / 室外蓄冷罐区'},B:{base:'人保北方信息中心 / 动力楼 / 屋面',SWP:'人保北方信息中心 / 动力楼 / 3F 二次泵房'},C:{base:'软POC项目 / 1F 冷站',CT:'软POC项目 / 屋面',TK:'软POC项目 / 室外蓄冷罐区'},D:{base:'商业综合体 / 8F 冷站',CT:'商业综合体 / 屋面'}};
 function projectOf(s){return String(s?.hvac||'').split(' / ')[0];}
 function positionOf(s,key){const p=POSITIONS[s.id];if(p)return p[key]||p.base;return (projectOf(s)||'未选择项目')+' / '+({CT:'屋面',SWP:'二次泵房',TK:'蓄冷罐区'}[key]||'冷站');}
-// 旧草稿 / 旧保存记录只有 space（冷站所在空间）时，按种子或一级节点补出所属暖通空调系统。
+// 旧保存记录只有 space（冷站所在空间）时，按种子或一级节点补出所属暖通空调系统。
 function migrate(s){if(s&&!s.hvac){const row=seeds.find(x=>x.id===s.id);s.hvac=row?.hvac||(s.space?String(s.space).split(' / ')[0]+' / 暖通空调系统':'');}if(s)delete s.space;return s;}
 const DEFS={"水冷冷水系统": [{"id": "climate", "name": "气候特征", "unit": "", "required": true, "options": [["1", "热带"], ["2", "温带"], ["3", "寒带"]]}, {"id": "coolmode", "name": "制冷模式范围", "unit": "", "required": true, "options": [["0", "压缩制冷"], ["1", "自然冷"], ["2", "混合制冷"]], "multiple": true}, {"id": "end_diff", "name": "末端设计压差", "unit": "bar", "required": true}, {"id": "min_adcerse_diff", "name": "最小不利点压差", "unit": "bar", "required": true}, {"id": "max_cold_pressure_diff", "name": "冷冻水主管最大压差", "unit": "bar", "required": true}, {"id": "max_cold_return_temp", "name": "最高冷冻水回水温度", "unit": "℃", "required": true}, {"id": "max_cold_supply_temp", "name": "最高冷冻水供水温度", "unit": "℃", "required": true}, {"id": "cool_pressure_diff", "name": "冷却水主管设计压差", "unit": "bar", "required": true}, {"id": "maxEndAcSupplyTemp", "name": "最高末端空调送风温度", "unit": "℃", "required": true}, {"id": "MaxColdWaterTpDiff", "name": "最大冷冻水温差", "unit": "℃", "required": true}, {"id": "configOrientation", "name": "组态朝向", "unit": "", "required": true, "options": [["0", "末端在左"], ["1", "末端在右"]]}], "水冷冷水机组": [{"id": "RatedCool", "name": "额定制冷量", "unit": "kW", "required": true}, {"id": "ratedPower", "name": "额定功率", "unit": "kW", "required": true}, {"id": "cop", "name": "COP", "unit": "", "required": true}, {"id": "RatedColdFlow", "name": "额定冷冻水流量", "unit": "m³/h", "required": true}, {"id": "ratedColdPressurediff", "name": "额定冷冻水压差", "unit": "bar", "required": true}, {"id": "RatedCoolFlow", "name": "额定冷却水流量", "unit": "m³/h", "required": true}, {"id": "ratedCoolPressurediff", "name": "额定冷却水压差", "unit": "bar", "required": true}, {"id": "minLoad", "name": "最小负载率", "unit": "%", "required": true, "min": 0, "max": 100, "inferred": true}, {"id": "maxLoad", "name": "最大负载率", "unit": "%", "required": true, "min": 0, "max": 100, "inferred": true}, {"id": "minCoolWaterIntp", "name": "最小冷却水进水温度", "unit": "℃", "required": true}, {"id": "mintpdiff", "name": "最小冷冻出水与冷却进水温差", "unit": "℃", "required": true}, {"id": "minColdFlow", "name": "最小冷冻水流量", "unit": "m³/h", "required": true}, {"id": "minCoolFlow", "name": "最小冷却水流量", "unit": "m³/h", "required": true}, {"id": "min_coldtp_set", "name": "最小冷冻出水温度设定", "unit": "℃", "required": true}, {"id": "max_coldtp_set", "name": "最大冷冻出水温度设定", "unit": "℃", "required": true}, {"id": "chillerRatio", "name": "主机衰减系数", "unit": "", "required": true, "min": 0, "max": 1}, {"id": "InputOrOutput", "name": "投入/投出", "unit": "", "required": true, "options": [["0", "投入"], ["1", "投出"]]}, {"id": "ratedColdOutletTemp", "name": "额定冷冻水出水温度", "unit": "℃", "required": true}, {"id": "ratedCoolInletTemp", "name": "额定冷却水进水温度", "unit": "℃", "required": true}, {"id": "ratedCoolTempRise", "name": "额定冷却水温升", "unit": "℃", "required": true}, {"id": "compressorType", "name": "压缩机类型", "unit": "", "required": true, "options": [["1", "离心"], ["2", "螺杆"]]}, {"id": "regulationType", "name": "调节方式", "unit": "", "required": true, "options": [["1", "定频"], ["2", "变频"]]}], "风冷冷水机组": [{"id": "RatedCool", "name": "额定制冷量", "unit": "kW", "required": true}, {"id": "ratedPower", "name": "额定功率", "unit": "kW", "required": true}, {"id": "cop", "name": "COP", "unit": "", "required": true}, {"id": "RatedColdFlow", "name": "额定冷冻水流量", "unit": "m³/h", "required": true}, {"id": "ratedColdPressurediff", "name": "额定冷冻水压差", "unit": "bar", "required": true}, {"id": "minLoad", "name": "最小负载率", "unit": "%", "required": true, "min": 0, "max": 100, "inferred": true}, {"id": "maxLoad", "name": "最大负载率", "unit": "%", "required": true, "min": 0, "max": 100, "inferred": true}, {"id": "minColdFlow", "name": "最小冷冻水流量", "unit": "m³/h", "required": true}, {"id": "chillerRatio", "name": "主机衰减系数", "unit": "", "required": true, "min": 0, "max": 1}, {"id": "min_coldtp_set", "name": "最小冷冻出水温度设定", "unit": "℃", "required": true}, {"id": "max_coldtp_set", "name": "最大冷冻出水温度设定", "unit": "℃", "required": true}, {"id": "InputOrOutput", "name": "投入/投出", "unit": "", "required": true, "options": [["0", "投入"], ["1", "投出"]]}, {"id": "ratedColdOutletTemp", "name": "额定冷冻水出水温度", "unit": "℃", "required": true}, {"id": "ratedOutdoorDryBulbTemp", "name": "额定环境干球温度", "unit": "℃", "required": true}, {"id": "compressorType", "name": "压缩机类型", "unit": "", "required": true, "options": [["1", "离心"], ["2", "螺杆"]]}, {"id": "regulationType", "name": "调节方式", "unit": "", "required": true, "options": [["1", "定频"], ["2", "变频"]]}], "板式换热器": [{"id": "ratedHeatTransferTpdiff", "name": "额定换热温差", "unit": "℃", "required": true}, {"id": "RatedColdFlow", "name": "额定冷冻水流量", "unit": "m³/h", "required": true}, {"id": "RatedCoolFlow", "name": "额定冷却水流量", "unit": "m³/h", "required": true}, {"id": "RatedColdPresseurediff", "name": "额定冷冻水压差", "unit": "bar", "required": true}, {"id": "RatedCoolPresseurediff", "name": "额定冷却水压差", "unit": "bar", "required": true}, {"id": "InputOrOutput", "name": "投入/投出", "unit": "", "required": true, "options": [["0", "投入"], ["1", "投出"]]}, {"id": "ratedHeatExchange", "name": "额定换热量", "unit": "kW", "required": true}, {"id": "ratedHotSideInTemp", "name": "额定热侧进水温度", "unit": "℃", "required": true}, {"id": "ratedHotSideOutTemp", "name": "额定热侧出水温度", "unit": "℃", "required": true}, {"id": "ratedColdSideInTemp", "name": "额定冷侧进水温度", "unit": "℃", "required": true}, {"id": "ratedColdSideOutTemp", "name": "额定冷侧出水温度", "unit": "℃", "required": true}], "水泵": [{"id": "flow", "name": "额定流量", "unit": "m³/h", "required": true}, {"id": "flow_max", "name": "最大流量", "unit": "m³/h", "required": true}, {"id": "flow_min", "name": "最小流量", "unit": "m³/h", "required": true}, {"id": "water_lift", "name": "额定扬程", "unit": "m", "required": true}, {"id": "feq_min", "name": "最小频率", "unit": "Hz", "required": true}, {"id": "ratedPower", "name": "额定功率", "unit": "kW", "required": true}, {"id": "InputOrOutput", "name": "投入/投出", "unit": "", "required": true, "options": [["0", "投入"], ["1", "投出"]]}], "冷却塔": [{"id": "flow", "name": "额定流量", "unit": "m³/h", "required": true}, {"id": "minTowerFlow", "name": "最小流量", "unit": "m³/h", "required": true}, {"id": "maxTowerFlow", "name": "最大流量", "unit": "m³/h", "required": true}, {"id": "frequency", "name": "最小频率", "unit": "Hz", "required": true}, {"id": "approachTemperature", "name": "额定逼近度", "unit": "℃", "required": true}, {"id": "MaxApproachTemperature", "name": "最大逼近度", "unit": "℃", "required": true}, {"id": "ratedPower", "name": "额定功率", "unit": "kW", "required": true}, {"id": "fans_num", "name": "风扇数量", "unit": "", "required": true, "integer": true, "inferred": true}, {"id": "InputOrOutput", "name": "投入/投出", "unit": "", "required": true, "options": [["0", "投入"], ["1", "投出"]]}, {"id": "ratedAirFlow", "name": "额定风量", "unit": "m³/h", "required": true}, {"id": "designWetBulbTemp", "name": "设计湿球温度", "unit": "℃", "required": true}, {"id": "designInletWaterTemp", "name": "设计进塔水温", "unit": "℃", "required": true}, {"id": "designOutletWaterTemp", "name": "设计出塔水温", "unit": "℃", "required": true}, {"id": "ratedFrequency", "name": "额定频率", "unit": "Hz", "required": true}], "蓄冷罐": [{"id": "capacity", "name": "容量", "unit": "m³", "required": true}, {"id": "InputOrOutput", "name": "投入/投出", "unit": "", "required": true, "options": [["0", "投入"], ["1", "投出"]]}], "并联冷却塔管路": [{"id": "MaxCoolWaterTpDiff", "name": "最大冷却水温差", "unit": "℃", "required": true, "readonly": false}, {"id": "ratedTowerGroupPressureDrop", "name": "冷却塔组额定压降", "unit": "bar", "required": true, "readonly": false}], "并联二次泵管路": [{"id": "maxBypassFlow", "name": "最大旁通流量", "unit": "m³/h", "required": false, "readonly": false}, {"id": "minBypassFlow", "name": "最小旁通流量", "unit": "m³/h", "required": false, "readonly": false}, {"id": "ratedSecPumpGroupPressureDrop", "name": "二次泵组额定压降", "unit": "bar", "required": true, "readonly": false}], "蓄冷罐设备组": [{"id": "connection_method", "name": "连接方式", "unit": "", "required": true, "readonly": false, "options": [["串联式", "串联式"], ["并联式", "并联式"]]}, {"id": "safe_factor", "name": "安全系数", "unit": "", "required": true, "readonly": false}, {"id": "min_safe_time", "name": "最低安全放冷时长", "unit": "min", "required": true, "readonly": false}, {"id": "volume", "name": "容积", "unit": "m³", "required": false, "readonly": true}, {"id": "design_temp_diff", "name": "设计温差", "unit": "℃", "required": true, "readonly": false}, {"id": "design_cool_capacity", "name": "设计蓄冷量", "unit": "KWh", "required": false, "readonly": true}]};
 const defaults={climate:'2',coolmode:['0','1','2'],end_diff:'0.8',min_adcerse_diff:'0.5',max_cold_pressure_diff:'3',max_cold_return_temp:'18',max_cold_supply_temp:'14',cool_pressure_diff:'1.2',maxEndAcSupplyTemp:'26',MaxColdWaterTpDiff:'8',configOrientation:'0',RatedCool:'3868',ratedPower:'650',cop:'5.95',RatedColdFlow:'665',ratedColdPressurediff:'0.8',RatedCoolFlow:'780',ratedCoolPressurediff:'0.7',minLoad:'20',maxLoad:'100',minCoolWaterIntp:'15',mintpdiff:'3',minColdFlow:'300',minCoolFlow:'350',min_coldtp_set:'6',max_coldtp_set:'12',chillerRatio:'0.93',InputOrOutput:'0',ratedColdOutletTemp:'7',ratedCoolInletTemp:'30',ratedCoolTempRise:'5',compressorType:'1',regulationType:'2',ratedOutdoorDryBulbTemp:'35',flow:'665',flow_max:'800',flow_min:'250',water_lift:'32',feq_min:'25',minTowerFlow:'350',maxTowerFlow:'1000',frequency:'25',approachTemperature:'4',MaxApproachTemperature:'8',fans_num:'2',ratedAirFlow:'420000',designWetBulbTemp:'28',designInletWaterTemp:'37',designOutletWaterTemp:'32',ratedFrequency:'50',ratedHeatTransferTpdiff:'2',RatedColdPresseurediff:'0.5',RatedCoolPresseurediff:'0.5',ratedHeatExchange:'3868',ratedHotSideInTemp:'14',ratedHotSideOutTemp:'9',ratedColdSideInTemp:'7',ratedColdSideOutTemp:'12',capacity:'1200'};
@@ -38,7 +37,7 @@ Object.assign(defaults,{MaxCoolWaterTpDiff:'8',ratedTowerGroupPressureDrop:'0.3'
 DEFS['群控系统']=[{id:'InputOrOutput',name:'投入/投出',unit:'',required:true,options:[['0','投入'],['1','投出']]}];
 const GROUP_MODELS={tower:'并联冷却塔管路',second:'并联二次泵管路',tank:'蓄冷罐设备组'};
 const LABELS={unit:'制冷单元',freeze:'并联冷冻水泵管路',cool:'并联冷却水泵管路',tower:'并联冷却塔管路',second:'并联二次泵管路',tank:'蓄冷罐组'};
-const keys=['coldStationConfigs','coldStationConfigDraft','coldStationInService'];
+const keys=['coldStationConfigs','coldStationInService'];
 let memory={}, fallback=false;
 try{const saved=JSON.parse(global.name||'null');if(saved?.coldStationDemoFallback){memory=saved.values||{};fallback=true;}}catch{}
 function carry(){try{global.name=JSON.stringify({coldStationDemoFallback:true,values:memory});}catch{}}
@@ -47,6 +46,17 @@ function read(key,otherwise){if(!fallback){try{const raw=global.localStorage.get
 }
 function write(key,value){memory[key]=clone(value);try{if(fallback)throw Error();if(value==null)global.localStorage.removeItem(key);else global.localStorage.setItem(key,JSON.stringify(value));}catch{fallback=true;carry();}return clone(value);}
 function valuesFor(model){return Object.fromEntries((DEFS[model]||[]).map(p=>[p.id,clone(defaults[p.id]??'')]));}
+function bindingKey(id,device){return 'coldStationPointDemo:'+encodeURIComponent(id)+':'+encodeURIComponent(device);}
+function boundCount(id,d,total){
+ const value=read(bindingKey(id,d.id),d.points);
+ return Number.isInteger(value)&&value>=0&&value<=total?value:null;
+}
+function demoBind(id,device,count){
+ const s=getEffective(id),d=s?.devices.find(x=>x.id===device);
+ const limit=d&&deviceGroups(s).find(x=>x.key===d.group)?.points;
+ if(!limit||!Number.isInteger(count)||count<0||count>limit)return false;
+ write(bindingKey(id,device),count);return true;
+}
 function deviceGroups(s){return [{key:'CH',kind:'ch',name:s.systemType==='air'?'风冷冷水机组':'冷水主机',model:s.systemType==='air'?'风冷冷水机组':'水冷冷水机组',points:s.systemType==='air'?6:10},{key:'HX',kind:'hx',name:'板式换热器',short:'板换',model:'板式换热器',include:'板换',water:true,points:9},{key:'CHWP',kind:'fp',name:'冷冻水泵',model:'水泵',points:6},{key:'CWP',kind:'cp',name:'冷却水泵',model:'水泵',water:true,points:6},{key:'SWP',kind:'sp',name:'二次泵',model:'水泵',include:'二次泵',points:6},{key:'CT',kind:'ct',name:'冷却塔',model:'冷却塔',water:true,points:4},{key:'TK',kind:'tk',name:'蓄冷罐',model:'蓄冷罐',include:'蓄冷罐',points:4}].filter(g=>(!g.water||s.systemType==='water')&&(!g.include||(s.includes||[]).includes(g.include)));}
 function makeDevice(s,g,n){const attrs=valuesFor(g.model),isNew=s.id==='A'&&g.key==='CH'&&n===6;
  if(g.model==='水泵')attrs.ratedPower=g.key==='SWP'?'75':'110';if(g.key==='CT')attrs.ratedPower='22';
@@ -66,7 +76,7 @@ function createTopology(s){const groups=[],relations=[],defs=groupDefs(),ds=s.de
 }
 function normalize(s){s=migrate(clone(s));s.systemType=/air|风冷/.test(s.systemType||s.type||'water')?'air':'water';s.type=s.systemType;s.includes=s.includes||s.systemIncludes||[];if(s.systemType==='air')s.includes=s.includes.filter(x=>x!=='板换');s.systemIncludes=clone(s.includes);s.name=s.name??s.systemName??'';s.systemName=s.name;s.attributes=s.attributes||valuesFor('水冷冷水系统');if(s.systemType==='air'){s.attributes.coolmode=['0'];delete s.attributes.cool_pressure_diff;}
  s.devices=s.devices||[];const allowed=new Set(deviceGroups(s).map(g=>g.key).concat('GC'));s.devices=s.devices.filter(d=>allowed.has(d.group));for(const d of s.devices){d.attrs=d.attrs||{};d.output=d.attrs.InputOrOutput==='1';d.capacity=Number(d.attrs.capacity||0);d.initial=clone(d.attrs);}
- s.topology=s.topology||(s.devices.length?createTopology(s):{groups:[],relations:[]});s.topology.systemId=s.id;s.units=s.topology.groups.filter(g=>g.type==='unit').length||Number(s.units)||0;return updateComputed(s);
+ s.topology=s.topology||(s.devices.length?createTopology(s):{groups:[],relations:[]});s.topology.systemId=s.id;s.units=s.topology.groups.filter(g=>g.type==='unit').length;return updateComputed(s);
 }
 // 演示系统 D：混合拓扑。设备名沿用现场编号写法（非 n# 格式），用于演示编号识别取最后一组数字。
 function seedMixed(s){
@@ -105,18 +115,20 @@ function seed(id){const row=seeds.find(s=>s.id===id);if(!row)return null;const s
  s.topology=createTopology(s);return normalize(s);
 }
 function getSaved(id){return read(keys[0],{})[id]||null;}
-function getInService(id,devId){const record=read(keys[2],{})[id]?.[devId];if(record&&['0','1'].includes(record.value))return record.value;const d=(getSaved(id)||seed(id))?.devices.find(d=>d.id===devId);return d?.attrs?.InputOrOutput==='1'?'1':'0';}
+function getInService(id,devId){const record=read(keys[1],{})[id]?.[devId];if(record&&['0','1'].includes(record.value))return record.value;const d=(getSaved(id)||seed(id))?.devices.find(d=>d.id===devId);return d?.attrs?.InputOrOutput==='1'?'1':'0';}
 function getEffective(id){const s=migrate(getSaved(id)||seed(id));if(!s)return null;for(const d of s.devices||[]){d.attrs.InputOrOutput=getInService(id,d.id);d.output=d.attrs.InputOrOutput==='1';}return updateComputed(s);}
 function hvacTree(){const tree=ENERGY_VIEW.map(n=>({name:n.name,hvac:[...n.hvac]}));for(const c of listConfigs()){const [root,...rest]=String(c.hvac||'').split(' / '),name=rest.join(' / ');if(!root||!name)continue;let node=tree.find(n=>n.name===root);if(!node)tree.push(node={name:root,hvac:[]});if(!node.hvac.includes(name))node.hvac.push(name);}return tree;}
 function listConfigs(){const saved=read(keys[0],{}),ids=[...new Set([...seeds.map(s=>s.id),...Object.keys(saved)])];return ids.map(getEffective).filter(Boolean);}
 function saveConfig(snapshot){let s=normalize(snapshot);delete s.newHvac;s.rev=(getSaved(s.id)?.rev||0)+1;s.savedAt=new Date().toISOString();delete s.baseSnapshot;delete s.baseRev;delete s.schemaVersion;
- const records=read(keys[2],{});records[s.id]=records[s.id]||{};for(const d of s.devices){const value=d.attrs.InputOrOutput==='1'?'1':'0',old=records[s.id][d.id];records[s.id][d.id]=old?.value===value?{...old,name:d.name}:{value,name:d.name,updatedAt:s.savedAt,source:'冷站配置'};}
- const configs=read(keys[0],{});configs[s.id]=s;write(keys[0],configs);write(keys[2],records);return clone(s);
+ const records=read(keys[1],{});records[s.id]=records[s.id]||{};for(const d of s.devices){const value=d.attrs.InputOrOutput==='1'?'1':'0',old=records[s.id][d.id];records[s.id][d.id]=old?.value===value?{...old,name:d.name}:{value,name:d.name,updatedAt:s.savedAt,source:'冷站配置'};}
+ const configs=read(keys[0],{});configs[s.id]=s;write(keys[0],configs);write(keys[1],records);return clone(s);
 }
-// 保存即生效：寻优读取的就是已保存配置。寻优运行中的系统页头标「寻优运行中 · 保存即生效」。
+// 保存即生效，寻优读取已保存配置。
 const OPTIMIZING={A:true,B:true};
 function isOptimizing(id){return !!OPTIMIZING[id];}
 function saveStep(snapshot,step){const draft=clone(snapshot),current=getEffective(draft.id);
+ if(!current&&(draft.baseSnapshot||step!==1))throw Error('冷水系统已删除，请返回列表。');
+ if(!draft.baseSnapshot&&(current||(/^N\d+$/.test(draft.id)&&Number(draft.id.slice(1))<=highWater())))throw Error('系统编号已失效，请返回列表重新新建。');
  const changes=draft.baseSnapshot?diff(draft.baseSnapshot,draft):null;
  let merged=current&&changes?applyChanges(current,changes):draft;if(draft.newHvac)merged.newHvac=draft.newHvac;
  // 受影响的设备预测模型由设备、系统、分组属性和分组成员变化触发（投入 / 投出、连线不算）；重新同步更新已有模型，不重训。
@@ -124,16 +136,19 @@ function saveStep(snapshot,step){const draft=clone(snapshot),current=getEffectiv
  merged.affectedModels=[...prev,...fresh.filter(m=>!prev.some(p=>p.id===m.id&&p.name===m.name))];
  if(fresh.length){merged.modelSyncRequested=false;merged.modelSyncStatus='待同步';}else merged.modelSyncStatus=current?.modelSyncStatus||'无受影响模型';
  delete merged.progress;delete merged.validationStale;
- const out=saveConfig(merged);if(getDraft(draft.id))clearDraft();return out;}
-function removeConfig(id){if(seeds.some(s=>s.id===id))return false;const configs=read(keys[0],{});delete configs[id];write(keys[0],configs);const records=read(keys[2],{});delete records[id];write(keys[2],records);if(getDraft(id))clearDraft();return true;}
-function nextId(){const saved=read(keys[0],{}),d=read(keys[1],null);let n=1;while(saved['N'+n]||d?.id==='N'+n)n++;return 'N'+n;}
-function pendingDraft(){return read(keys[1],null);}
-function inServiceRecords(id){return read(keys[2],{})[id]||{};}
-function getDraft(id){const d=read(keys[1],null);return d?.id===id?d:null;}
-function setDraft(d){return write(keys[1],d);}
-function clearDraft(){write(keys[1],null);}
+ return saveConfig(merged);}
+function deletionRefs(id){
+ return ({A:['仿真模型「A路冷站仿真模型」','安全边界「A路冷站安全边界」','柔性寻优策略'],B:['仿真模型「B路风冷仿真模型」'],C:['能源拓扑「3#数据中心」'],D:['混合拓扑演示模型（原型示例）']})[id]||[];
+}
+function removeConfig(id){if(deletionRefs(id).length||!getSaved(id))return false;const configs=read(keys[0],{});write('coldStationLastNumber',highWater());for(const d of configs[id].devices||[])write(bindingKey(id,d.id),null);delete configs[id];write(keys[0],configs);const records=read(keys[1],{});delete records[id];write(keys[1],records);return true;}
+// 删除后不复用系统编号。打开未保存的新建页不会写入任何配置。
+function highWater(){
+ return Object.keys(read(keys[0],{})).reduce((n,k)=>/^N\d+$/.test(k)?Math.max(n,Number(k.slice(1))):n,Number(read('coldStationLastNumber',0))||0);
+}
+function nextId(){return 'N'+(highWater()+1);}
+function inServiceRecords(id){return read(keys[1],{})[id]||{};}
 function createDraft(id){const effective=getEffective(id);if(effective)return {...effective,baseRev:effective.rev||0,baseSnapshot:clone(effective)};const s={id:id||nextId(),name:'',hvac:'',systemType:'water',includes:['板换','二次泵','蓄冷罐'],units:6,attributes:valuesFor('水冷冷水系统'),devices:null,baseRev:0,baseSnapshot:null};return s;}
-function setInService(id,devId,value,source){if(!['0','1'].includes(value))throw Error('请选择投入或投出');const s=getEffective(id),device=s?.devices.find(d=>d.id===devId);if(!device)return false;const records=read(keys[2],{});records[id]=records[id]||{};records[id][devId]={value,name:device.name,updatedAt:new Date().toISOString(),source};write(keys[2],records);
+function setInService(id,devId,value,source){if(!['0','1'].includes(value))throw Error('请选择投入或投出');const s=getEffective(id),device=s?.devices.find(d=>d.id===devId);if(!device)return false;const records=read(keys[1],{});records[id]=records[id]||{};records[id][devId]={value,name:device.name,updatedAt:new Date().toISOString(),source};write(keys[1],records);
  device.attrs.InputOrOutput=value;const configs=read(keys[0],{});s.rev=(getSaved(id)?.rev||0)+1;s.savedAt=records[id][devId].updatedAt;configs[id]=normalize(s);write(keys[0],configs);return true;
 }
 function inServiceMap(id){return Object.fromEntries((getEffective(id)?.devices||[]).map(d=>[d.id,getInService(id,d.id)]));}
@@ -204,5 +219,5 @@ function toKeRawGraph(input){
 }
 function freeze(v){if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
 freeze(DEFS);
-global.ColdStationStore=Object.freeze({getEffective,getSaved,listConfigs,saveConfig,removeConfig,nextId,getDraft,setDraft,clearDraft,pendingDraft,inServiceRecords,getInService,setInService,inServiceMap,isUnitInService,summarize,DEFS,valuesFor,deviceGroups,makeDevice,createDraft,createTopology,groupDefs,diff,applyChanges,affectedModels,markModelSync,safeBack,backLabel,toKeRawGraph,hvacTree,projectOf,positionOf,saveStep,isOptimizing});
+global.ColdStationStore=Object.freeze({getEffective,getSaved,listConfigs,saveConfig,removeConfig,deletionRefs,nextId,inServiceRecords,getInService,setInService,inServiceMap,isUnitInService,summarize,DEFS,valuesFor,deviceGroups,makeDevice,createDraft,createTopology,groupDefs,diff,applyChanges,affectedModels,markModelSync,safeBack,backLabel,toKeRawGraph,hvacTree,projectOf,positionOf,saveStep,isOptimizing,boundCount,demoBind});
 })(window);

@@ -1892,7 +1892,7 @@
           <div class="anno-filter-tags" id="annoFilterTags"></div>
         </div>
         <div class="page-shell">
-<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§7.1</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-11-23</p><p><b>变更概述：</b>新增冷站配置入口，与能效视图共用设备关联和属性；「创建集合」选水冷冷水系统只填名称，保存即在冷站配置新建；水冷冷水系统节点去掉「数据质量自检」入口，冷站的配置与数据检查统一在冷站配置列表「校验与预览」。</p><p><b>本页说明：</b>选择水冷冷水系统后，点「冷站配置」进入该系统冷站配置第 1 步（系统信息），按四步维护系统信息、拓扑、设备属性和测点表达式。</p></div></div>
+<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§7.1</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-22</p><p><b>变更概述：</b>冷水系统增删与冷站配置同步。新增冷站配置入口，与能效视图共用设备关联和属性；「创建集合」选水冷冷水系统填写名称和描述，保存即在冷站配置新建；水冷冷水系统节点去掉「数据质量自检」入口，冷站的配置与数据检查统一在冷站配置列表「校验与预览」。</p><p><b>本页说明：</b>选择水冷冷水系统后，点「冷站配置」进入该系统冷站配置第 1 步（系统信息），按四步维护系统信息、拓扑、设备属性和测点表达式。</p></div></div>
 
           <div class="anno anno-version-header" data-version="v2.5">
             <span class="anno-tag">版本信息</span>
@@ -1949,7 +1949,7 @@
                 </ul>
               </div>
             </div>
-<div class="anno anno-data" data-version="v3.0"><span class="anno-tag">数据逻辑</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 · 《冷站配置需求文档》§7.1</span><div class="anno-body"><p><b>关联模块：</b>页头操作区 — 冷站配置、创建集合</p><ul><li>选择水冷冷水系统节点时，在集合按钮组前显示「冷站配置」，点击进入该系统冷站配置第 1 步（系统信息，编辑模式）。</li><li>水冷冷水系统节点不显示「数据质量自检」；冷站的配置与数据检查统一在冷站配置列表「校验与预览」。</li><li>冷站配置与能效视图维护同一份数据；两处对设备关联、属性的修改互相立即可见。</li><li>「创建集合」带上当前节点所在的「一级节点 / 暖通空调系统」，选水冷冷水系统保存时作为冷站配置的所属暖通空调系统。</li></ul></div></div>
+<div class="anno anno-data" data-version="v3.0"><span class="anno-tag">数据逻辑</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 · 《冷站配置需求文档》§7.1</span><div class="anno-body"><p><b>关联模块：</b>页头操作区 — 冷站配置、创建集合</p><ul><li>冷水系统保存成功后同步出现在冷站配置，删除成功后同步移除。被引用不能删，设备实例和属性保留。选择水冷冷水系统节点时，在集合按钮组前显示「冷站配置」，点击进入该系统冷站配置第 1 步（系统信息，编辑模式）。</li><li>水冷冷水系统节点不显示「数据质量自检」；冷站的配置与数据检查统一在冷站配置列表「校验与预览」。</li><li>冷站配置与能效视图维护同一份数据；两处对设备关联、属性的修改互相立即可见。</li><li>「创建集合」带上当前节点所在的「一级节点 / 暖通空调系统」，选水冷冷水系统保存时作为冷站配置的所属暖通空调系统。</li></ul></div></div>
             <div class="page-head">
               <h1 class="page-title">能效视图</h1>
               <div class="page-head-actions" id="headActions"></div>
@@ -2779,6 +2779,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="components/cold-station-store.js"></script>
   <script>
     (function () {
       'use strict';
@@ -3463,13 +3464,21 @@
         }
         if (node.kind === 'water') {
           // v3.0：冷站的配置与数据检查统一在冷站配置列表「校验与预览」，此处不再提供「数据质量自检」；「冷站配置」进入第 1 步
-          var configBtn = makeBtn('冷站配置', 'btn-outline', function () { window.location.href = '冷站配置-创建.html?id=C&mode=edit'; });
+          var configBtn = makeBtn('冷站配置', 'btn-outline', function () { window.location.href = '冷站配置-创建.html?id='+encodeURIComponent(node.stationId||'C')+'&mode=edit'; });
           configBtn.dataset.version = 'v3.0';
           headActions.appendChild(configBtn);
         }
         headActions.appendChild(makeBtn('创建集合', 'btn-primary', function () { window.location.href = createCollectionUrl(currentNode); }));
         headActions.appendChild(makeBtn('关联设备', 'btn-ghost', function () { showToast('示意：进入关联设备页（左侧选择设备树 + 右侧已选设备，保存生效）'); }));
-        headActions.appendChild(makeBtn('删除', 'btn-danger-outline', function () { showToast('示意：二次确认后删除；若节点下存在包含关系的设备或集合对象，提示「请先删除名下的设备或者集合对象」'); }));
+        headActions.appendChild(makeBtn('删除', 'btn-danger-outline', function () {
+          if(node.kind==='water'){
+            var store=window.ColdStationStore,id=node.stationId||'C',refs=store.deletionRefs(id);
+            if(refs.length){showToast('不能删除，仍被引用：'+refs.join('、'));return;}
+            if(!window.confirm('确认删除「'+node.name+'」及下级分组和供水关系？设备实例和属性保留。'))return;
+            if(!store.removeConfig(id)){showToast('删除失败，请刷新后核对配置。');return;}
+            showHome();syncStations();showToast('已删除，冷站配置列表已同步移除');return;
+          }
+          showToast('示意：二次确认后删除；若节点下存在包含关系的设备或集合对象，提示「请先删除名下的设备或者集合对象」'); }));
       }
 
       /* ---------- 视图切换：首页态 / 节点态 ---------- */
@@ -5313,6 +5322,60 @@
       });
 
       refreshMeteringBlock();
+
+      // 动态冷站节点引用同一演示存储。已有 C 对应树上的 s493，其他项目按暖通路径定位。
+      function syncStations(){
+        var store=window.ColdStationStore;
+        if(!store)return;
+        var configs=store.listConfigs();
+        var tree=document.querySelector('.tree-row[data-node="root"]').nextElementSibling;
+        var branches={};
+        function branch(parent,id,name,model,kind,stationId){
+          if(branches[id])return branches[id];
+          var row=document.querySelector('.tree-row[data-node="'+id+'"]');
+          if(!row){
+            row=document.createElement('div');row.className='tree-row';row.dataset.node=id;
+            row.innerHTML='<span class="tree-chevron"></span><span class="tree-label"></span>';
+            row.addEventListener('click',function(){selectNode(id);});
+            row.querySelector('.tree-chevron').textContent=stationId?'▸':'▼';
+            row.querySelector('.tree-label').textContent=name;
+            parent.box.appendChild(row);
+            NODES[id]={name:name,model:model,kind:kind,parent:parent.id,stationId:stationId,points:[]};
+          }
+          var box=row.nextElementSibling;
+          if(!stationId&&(!box||!box.classList.contains('tree-children'))){
+            box=document.createElement('div');box.className='tree-children';row.after(box);
+            row.querySelector('.tree-chevron').textContent='▼';
+            row.querySelector('.tree-chevron').onclick=function(e){e.stopPropagation();box.hidden=!box.hidden;this.textContent=box.hidden?'▸':'▼';};
+          }
+          return branches[id]={id:id,box:box};
+        }
+        var root={id:'root',box:tree},live=new Set();
+        configs.forEach(function(st){
+          if(st.id==='C'){
+            NODES.s493.name='0_493:'+st.name;
+            document.querySelector('[data-node="s493"] .tree-label').textContent=NODES.s493.name;
+            return;
+          }
+          var parts=(st.hvac||'').split(' / '),project=parts.shift(),hvac=parts.join(' / ')||'暖通空调系统';
+          var pid=project==='软POC项目'?'p475':project==='人保北方信息中心'?'p39':'csP'+encodeURIComponent(project);
+          var p=branch(root,pid,project,'数据中心单元','collection');
+          var hid=pid==='p475'&&hvac==='暖通空调系统'?'s477':pid+'H'+encodeURIComponent(hvac);
+          var h=branch(p,hid,hvac,'系统集合','collection');
+          var id='cs_'+encodeURIComponent(st.id);live.add(id);
+          branch(h,id,st.name,st.systemType==='air'?'风冷冷水系统':'水冷冷水系统','water',st.id);
+          NODES[id].name=st.name;
+          document.querySelector('.tree-row[data-node="'+id+'"] .tree-label').textContent=st.name;
+        });
+        Object.keys(NODES).filter(function(id){return NODES[id].stationId&&!live.has(id);}).forEach(function(id){
+          if(currentNode===id)showHome();
+          document.querySelector('.tree-row[data-node="'+id+'"]')?.remove();delete NODES[id];
+        });
+        if(currentNode&&NODES[currentNode]?.kind==='water')document.getElementById('crumbName').textContent=NODES[currentNode].name;
+      }
+      syncStations();
+      window.addEventListener('pageshow',syncStations);
+      window.addEventListener('storage',function(e){if(!e.key||e.key==='coldStationConfigs')syncStations();});
 
       /* ---------- 初始态：直接进入带组件的设备内置指标，便于评审本体 / 组件分组 ---------- */
       selectNode('ahu101');

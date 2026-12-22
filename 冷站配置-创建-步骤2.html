@@ -770,14 +770,14 @@ button.action-link{background:none;border:0;padding:0;font-family:inherit;line-h
 <body>
 <div class="layout"><div id="app-header"></div><div class="body-wrap"><div id="app-sidebar"></div><main class="main" id="mainContent">
 <div class="anno-filter-bar" id="annoFilterBar"><span class="anno-filter-label">批注版本：</span><div class="anno-filter-tags" id="annoFilterTags"></div></div>
-<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.3、§4.7、§4.8</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-11-23</p><p><b>变更概述：</b>本步只管拓扑关系：建分组，在分组成员列关联设备，单独关联群控系统，配置供水关系；分组属性在第 3 步「属性配置」填写。一键生成按制冷单元数量生成分组和连线，不自动分配设备；供水关系用连接矩阵配置，支持母管制、一对一和混合连接。</p><p><b>本页说明：</b>冷站配置四步主线第 2 步（系统信息 → 系统拓扑 → 属性配置 → 测点表达式），新建、编辑、查看共用。本步可单独保存，保存即生效，寻优读取已保存配置。底栏最左侧「校验与预览 ↗」在新标签页查看配置校验和组态预览。</p></div></div>
+<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.3、§4.7、§4.8</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-22</p><p><b>变更概述：</b>按供水方向配置矩阵，按实际起点数量补齐母管连接。群控更换与解除分开。建分组，在分组成员列关联设备，单独关联群控系统，配置供水关系；分组属性在第 3 步「属性配置」填写。一键生成仅在分组标题旁，按数量生成分组和连线，不自动分配设备；供水关系用连接矩阵配置，支持母管制、一对一和混合连接。</p><p><b>本页说明：</b>冷站配置四步主线第 2 步（系统信息 → 系统拓扑 → 属性配置 → 测点表达式），新建、编辑、查看共用。本步可单独保存，保存即生效，寻优读取已保存配置。底栏最左侧「校验与预览 ↗」在新标签页查看配置校验和组态预览。</p></div></div>
 <div class="page-header"><div><a class="back-link" href="冷站配置-列表.html" data-action="cancel" title="返回列表">← <span id="pageTitle">新建冷站配置</span></a><div class="page-sub" id="systemSummary"></div></div><div class="page-header-right"><div id="demoAnno"></div><div class="demo-switch" role="group" aria-label="原型演示保存结果"><span class="demo-switch-label">原型演示</span><button class="demo-opt is-active" data-action="scene" data-scene="normal">正常</button><button class="demo-opt" data-action="scene" data-scene="conflict">有冲突</button><button class="demo-opt" data-action="scene" data-scene="fail">写入失败</button></div></div></div>
 <div id="flowSteps"></div>
 <div id="saveError" class="save-error" role="alert" hidden></div>
 <div class="content-body"><div class="content-left">
 <section class="panel-card"><div id="groupsAnno"></div><div class="panel-title-bar"><h2 class="panel-title">分组配置</h2><button class="btn btn-primary btn-sm" data-action="generate">一键生成</button></div><div id="groupsContainer"></div></section>
 <section class="panel-card" id="gcPanel"><div id="gcAnno"></div><div class="panel-title-bar"><h2 class="panel-title">群控系统</h2></div><div id="gcContainer"></div></section>
-<section class="panel-card"><div id="relationsAnno"></div><div class="panel-title-bar"><h2 class="panel-title">供水关系</h2><button class="btn btn-sm" data-action="generate">一键生成</button></div><div id="relationsContainer"></div></section>
+<section class="panel-card"><div id="relationsAnno"></div><div class="panel-title-bar"><h2 class="panel-title">供水关系</h2></div><div id="relationsContainer"></div></section>
 </div></div>
 <div id="saveAnno"></div><footer class="csf-footer"><button class="btn" data-action="cancel">返回列表</button><button class="btn" data-action="step" data-step="1">上一步</button><button class="btn" data-action="save" id="saveButton">保存</button><button class="btn btn-primary" data-action="step" data-step="3" id="nextStepButton">下一步：属性配置</button></footer>
 </main></div></div>
@@ -790,12 +790,10 @@ button.action-link{background:none;border:0;padding:0;font-family:inherit;line-h
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), copy=v=>v==null?v:JSON.parse(JSON.stringify(v));
 const params=new URLSearchParams(location.search), Store=window.ColdStationStore, Flow=window.ColdStationFlow, readonly=params.get('mode')==='view';
-const systemId=params.get('id')||Store.pendingDraft()?.id||Store.nextId(), configId=systemId;
+const systemId=params.get('id')||Store.nextId(), configId=systemId;
 const back=Store.safeBack(params.get('back'));
-// 进入本页读已保存配置；只有选择「恢复」时才读草稿，且草稿须基于最新已保存版本，过期草稿不覆盖已保存内容。
-function draftUsable(d){if(!d)return false;const saved=Store.getEffective(systemId);return saved?!!d.baseSnapshot&&(d.baseRev||0)===(saved.rev||0):true;}
-const recovery=readonly?null:Store.getDraft(systemId), staleDraft=!!recovery&&!draftUsable(recovery);
-let draft=(params.get('resume')==='1'&&!staleDraft?recovery:null)||Store.createDraft(systemId);
+// 只从已保存配置建立本页编辑副本。
+let draft=Store.createDraft(systemId);
 let isNewConfiguration=!Store.getEffective(systemId);
 const unitCount=Number(draft.units)||6, air=draft.systemType==='air';
 const includes=draft.includes||[], has=x=>includes.includes(x), name=draft.name||'新建冷水系统';
@@ -811,15 +809,33 @@ function defaults(type){ return Object.fromEntries((attrDefs[type]||[]).filter(d
 function initialTopology(){if(draft.topology)return draft.topology;if(isNewConfiguration||!devices.length)return {groups:[],relations:[]};try{return Store.createTopology({...draft,devices});}catch{return {groups:[],relations:[]};}}
 let sequence=100;
 function newGroup(type,number,members,automatic=false){return {id:type+'-'+number,name:typeByKey(type).label+' '+number,type,slot:String(number),members,attrs:defaults(type),originalAttrs:defaults(type),auto:automatic};}
-const relDefs=[{key:'freeze',label:'冷冻侧供水',from:'freeze',to:'unit'},...(!air?[{key:'cool',label:'冷却侧供水',from:'unit',to:'cool',flow:'reverse'},{key:'tower',label:'冷却塔供水',from:'cool',to:'tower',flow:'reverse'}]:[]),...(has('二次泵')?[{key:'second',label:'二次侧供水',from:'second',to:'freeze',readonly:true}]:[])];
-// 载入页面数据：进入本页和每次保存成功后，都以最新已保存配置（或可恢复的草稿）为基线重建，连续保存不会重复叠加修改。
+const relDefs=[{key:'freeze',label:'冷冻侧供水',from:'freeze',to:'unit'},...(!air?[{key:'cool',label:'冷却侧供水',from:'cool',to:'unit'},{key:'tower',label:'冷却塔供水',from:'tower',to:'cool'}]:[]),...(has('二次泵')?[{key:'second',label:'二次侧供水',from:'second',to:'freeze',readonly:true}]:[])];
+// 编辑、显示、生成始终按真实供水方向。仅在读取/提交时转换演示存储的反向邻接表，其他页面无需迁移。
+function reverseStored(key){return key==='cool'||key==='tower';}
+function transposeRelations(rows,original=[]){
+ const out=[],reversed=new Map();
+ for(const row of rows){
+  if(!reverseStored(row.key)){out.push(copy(row));continue;}
+  for(const id of row.to){
+   const key=row.key+'|'+id;
+   let dest=reversed.get(key);
+   if(!dest){dest={key:row.key,from:id,to:[],auto:true};reversed.set(key,dest);out.push(dest);}
+   if(!dest.to.includes(row.from))dest.to.push(row.from);
+   dest.auto=dest.auto&&!!row.auto;
+  }
+ }
+ // 保留已有空行，避免只打开页面便产生虚假差异。
+ for(const r of original)if(reverseStored(r.key)&&!r.to.length&&group(r.from)&&!reversed.has(r.key+'|'+r.from))out.push(copy(r));
+ return out;
+}
+// 载入页面数据：进入本页和每次保存成功后，都以最新已保存配置为基线重建，连续保存不会重复叠加修改。
 function load(d){
  draft=d;isNewConfiguration=!Store.getEffective(systemId);baseSnapshot=draft.baseSnapshot===undefined?Store.getEffective(systemId):copy(draft.baseSnapshot);
  allDevices=Array.isArray(draft.devices)?draft.devices:isNewConfiguration?[]:Store.deviceGroups(draft).flatMap(g=>Array.from({length:g.key==='TK'?(systemId==='C'?3:2):unitCount},(_,i)=>Store.makeDevice(draft,g,i+1)));
  devices=allDevices.filter(d=>groupTypes.some(t=>t.device.includes(d.kind)));
  state=copy(initialTopology());
  state.groups=(state.groups||[]).filter(g=>typeByKey(g.type)).map(g=>({...g,members:g.members.filter(id=>deviceById(id)),attrs:g.attrs||defaults(g.type),originalAttrs:copy(g.attrs||defaults(g.type))}));
- state.relations=(state.relations||[]).filter(r=>group(r.from)&&relDefs.some(d=>d.key===r.key)).map(r=>({...r,to:r.to.filter(id=>group(id))}));
+ state.relations=transposeRelations(state.relations||[]).filter(r=>group(r.from)&&relDefs.some(d=>d.key===r.key)).map(r=>({...r,to:r.to.filter(id=>group(id))}));
  // groupAttributes 是同一分组的表格表示；拓扑内分组为主，导入同时写入两者。
  for(const saved of draft.groupAttributes||[]){const g=state.groups.find(g=>g.id===saved.id);if(g&&!g.attrs)g.attrs=copy(saved.attrs);}
 }
@@ -831,13 +847,13 @@ function anno(type,module,items,source='需求文档 ·《冷站配置需求文�
  return `<div class="anno anno-${type}" data-version="v3.0"><span class="anno-tag">${tags[type]}</span><span class="anno-version">v3.0</span><span class="anno-source">${source}</span><div class="anno-body"><p><b>关联模块：</b>${module}</p><ul>${items.map(s=>`<li>${s}</li>`).join('')}</ul></div></div>`;
 }
 $('demoAnno').innerHTML=anno('ux','原型演示',['仅用于评审，切换保存时的正常、有冲突和写入失败结果；点「保存」或离开本步自动保存时生效。','切换不改表格内容。','所有操作使用本页演示数据，不提交真实系统。'],'产品推断');
-$('groupsAnno').innerHTML=anno('field','分组配置',['先建分组，再在成员列「关联设备」：关联即把设备加入本冷水系统和该分组，一台设备只在一个分组。成员列显示设备名，过长截断、悬停看全部；没有成员显示「待关联」。','制冷单元一行分「冷水主机」「板换」两格分别关联，各最多 1 台；风冷或不含板换时只有冷水主机。只有板换的单元标「仅板换 · 免费供冷」，只在自然冷、混合制冷时运行。','可新增、改名、删除分组；每类可折叠，标题显示分组数。有任一分组时列出全部类型。','新增分组后，供水关系矩阵同步增加对应的行或列，缺省未连接，需手动勾选；二次侧供水自动连接。','删除先做引用检查；删除有成员的分组，成员设备一并解除与本冷水系统的关联，设备实例和属性保留。']);
-$('groupsAnno').innerHTML+=anno('field','分组名与草稿',['分组名须非空、同类分组内不重名，最多 50 字；格式不符时定位并提示。','未保存的修改暂存为草稿；再次进入本步时先选择恢复或丢弃；早于最新已保存配置的草稿不再恢复，按已保存配置打开。'],'产品推断');
-$('groupsAnno').innerHTML+=anno('state','分组配置 · 空状态',['新建配置还没有分组时，分组配置显示空状态：主操作「一键生成」，也可按类型直接新增分组；供水关系提示先建分组。','某类没有分组时，该类显示「暂无分组」，可新增或一键生成。','已关联但不在任何分组的设备，在对应类型下提示「未分组设备」，在分组的「关联设备」中勾选即可移入。','查看模式只显示「暂无分组」，不提供操作。'],'产品推断');
-$('gcAnno').innerHTML=anno('field','群控系统',['群控系统不进分组，单独关联，每个冷水系统最多 1 套；候选范围与关联设备相同，已属于其他冷水系统的置灰。','关联后显示名称、所在空间和组件；组件（冷冻水总管、冷却水总管、最不利末端支管、室外温湿度仪表）随群控系统带出，不单独关联，风冷不带冷却水总管。','「更换」在弹窗中勾选另一套即替换；「解除关联」先确认，设备实例和属性保留。未关联时显示「未关联群控系统」和关联入口。'],'需求文档 ·《冷站配置需求文档》§4.3');
-$('relationsAnno').innerHTML=anno('field','供水关系 · 连接矩阵',['每类关系一张矩阵：行是起点，列是终点，勾选即连通；只配连接，不填权重或比例。','标题旁显示连接方式：全部连通为母管制，一一对应为一对一，其余为混合连接；没有连线的起点标「未连接」。','「全部连通 / 按序号一对一 / 清空」作用于整类，行尾「全连 / 清空」作用于本行；有移除时先确认并做引用检查。','二次侧只读，每个二次泵管路自动连到全部冷冻水泵管路。']);
-$('relationsAnno').innerHTML+=anno('ux','混合拓扑',['两种做法：一键生成后，在连接矩阵中调整特殊部分；或先手工建好特殊分组和专用连线，再用一键生成的「只补空」生成其余部分。','只补空不改已有连线；母管制补空时只连还没被连上的终点，先配好的专用连接不会被并入母管。','新增分组要并入已有母管时，在矩阵中用「全部连通」或行尾「全连」。'],'产品推断');
-$('saveAnno').innerHTML=anno('ux','底部操作',['编辑：「校验与预览 ↗」（最左）｜返回列表 · 上一步 · 保存 · 下一步：属性配置；查看模式没有保存。','保存即生效，寻优下一轮按新配置执行；先做格式校验，必填未填、连接不完整不拦。只提交本步修改，他人改过同一项时逐项选择保留值后再次提交；写入失败时已保存配置不变并定位失败行。','上一步、下一步、点步骤条：有修改先保存再跳，保存被拦或取消则留在本步。返回列表：有修改时选择继续编辑、不保存返回或保存并返回。','最左侧「校验与预览 ↗」先保存本步，再在新标签页打开校验与预览（只读，原页面保存后自动重新校验）。'],'需求文档 ·《冷站配置需求文档》§4.7');
+$('groupsAnno').innerHTML=anno('field','分组配置',['先建分组，再在成员列「关联设备」：关联即把设备加入本冷水系统和该分组，一台设备只在一个分组。成员列显示设备名，过长截断、悬停看全部；没有成员显示「待关联」。','制冷单元一行分「冷水主机」「板换」两格分别关联，各最多 1 台；风冷或不含板换时只有冷水主机。确认关联后立即按成员显示「仅板换 · 免费供冷」，空组或关联主机后不显示。仅自然冷或混合制冷运行。','可新增、改名、删除分组；每类可折叠，标题显示分组数。有任一分组时列出全部类型。','新增分组后，供水关系矩阵同步增加对应的行或列，缺省未连接，需手动勾选；二次侧供水自动连接。','删除先做引用检查；删除有成员的分组，成员设备一并解除与本冷水系统的关联，设备实例和属性保留。']);
+$('groupsAnno').innerHTML+=anno('field','分组名',['先去首尾空白，再校验 1～50 字，不自动截断，同类型内不可重名。不符合时拦截保存并定位。']);
+$('groupsAnno').innerHTML+=anno('state','分组配置 · 空状态',['新建配置还没有分组时，分组配置显示空状态：通过标题右侧「一键生成」，也可按类型直接新增分组；供水关系提示先建分组。','某类没有分组时，该类显示「暂无分组」，可新增或一键生成。','已关联但不在任何分组的设备，在对应类型下提示「未分组设备」，在分组的「关联设备」中勾选即可移入。','查看模式只显示「暂无分组」，不提供操作。'],'产品推断');
+$('gcAnno').innerHTML=anno('field','群控系统',['每个冷水系统最多关联 1 套，不进分组。候选与关联设备范围相同，已属于其他冷水系统的置灰。','水冷、风冷均显示冷冻水总管、最不利末端支管、室外温湿度仪表。仅水冷另有冷却水总管。随群控带出，不单独选择，不随板换、二次泵、蓄冷罐变化。','「更换」只能单选另一套，清空请用「解除关联」。两者均先检查引用再确认，提交时复核。被引用则不提交，原设备及属性保留。'],'需求文档 ·《冷站配置需求文档》§4.3、§4.8');
+$('relationsAnno').innerHTML=anno('field','供水关系 · 连接矩阵',['每类关系一张矩阵，行是供水起点，列是终点，勾选即连通；只配连接，不填权重或比例。','标题旁显示连接方式：全部连通为母管制，一一对应为一对一，其余为混合连接；没有连线的起点和终点标「未连接」。','「全部连通 / 按序号一对一 / 清空」作用于整类，行尾「全连 / 清空」作用于本行；有移除时先确认并做引用检查。','二次侧只读，每个二次泵管路自动连到全部冷冻水泵管路。']);
+$('relationsAnno').innerHTML+=anno('ux','快捷调整与一键生成',['快捷调整没有变化只提示，纯新增直接更新。涉及移除先检查引用，有引用则整次不执行，无引用再确认新增和移除数量。按序号只配同号，没有对应序号的行将清空。','一键生成只在「分组配置」标题右侧。「只补空」保留原连线。一对一只补两端均未连的同号对。母管制只有一个起点时补齐所有未连接终点，多个起点时只在原先未连接的行列之间全连。','剩余未连接项需人工核对，二次侧始终自动全连。']);
+$('saveAnno').innerHTML=anno('ux','底部操作',['空拓扑可以保存和跳步。刷新或关闭前如有未保存修改则由浏览器提示，放弃后不再恢复。','编辑：「校验与预览 ↗」（最左）｜返回列表 · 上一步 · 保存 · 下一步：属性配置；查看模式没有保存。','保存即生效，寻优下一轮按新配置执行；先做格式校验，必填未填、连接不完整不拦。只提交本步修改，他人改过同一项时逐项选择保留值后再次提交；写入失败时已保存配置不变并定位失败行。','上一步、下一步、点步骤条：有修改先保存再跳，保存被拦或取消则留在本步。返回列表：有修改时选择继续编辑、不保存返回或保存并返回。','最左侧「校验与预览 ↗」先保存本步，再在新标签页打开校验与预览（只读，原页面保存后自动重新校验）。'],'需求文档 ·《冷站配置需求文档》§4.7');
 $('systemSummary').textContent=name+' · '+(air?'风冷':'水冷')+' · 系统拓扑';
 // 页头标题、寻优运行中标签与四步步骤条；保存后重画。
 function paintFlow(){$('pageTitle').textContent=Flow.title(Store,systemId,readonly);$('flowSteps').innerHTML=Flow.stepper({current:2,id:systemId,store:Store,readonly});}
@@ -846,11 +862,10 @@ paintFlow();Flow.bind($('flowSteps'),step=>goStep(step));
 if(typeof Flow.mountVerify==='function')Flow.mountVerify(document.querySelector('.csf-footer'),{store:Store,id:systemId,readonly,beforeOpen:go=>saveThen(go)});
 if(readonly)$('nextStepButton').textContent='下一步';
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3400);}
-function snapshot(){return {...copy(draft),id:systemId,name,systemName:name,systemType:air?'air':'water',type:air?'air':'water',includes:copy(includes),systemIncludes:copy(includes),units:state.groups.filter(g=>g.type==='unit').length,devices:allDevices.map(d=>copy(devices.find(x=>x.id===d.id)||d)),groupAttributes:groupAttributeRows(),topology:copy({...state,systemId})};}
-function persist(){if(!readonly)Store.setDraft(snapshot());return true;}
+function snapshot(){return {...copy(draft),id:systemId,name,systemName:name,systemType:air?'air':'water',type:air?'air':'water',includes:copy(includes),systemIncludes:copy(includes),units:state.groups.filter(g=>g.type==='unit').length,devices:allDevices.map(d=>copy(devices.find(x=>x.id===d.id)||d)),groupAttributes:groupAttributeRows(),topology:{...copy(state),systemId,relations:transposeRelations(state.relations,draft.topology?.relations)}};}
 
 function groupAttributeRows(){return state.groups.filter(g=>attrDefs[g.type]).map(g=>({id:g.id,name:g.name,model:{tower:'并联冷却塔管路',second:'并联二次泵管路',tank:'蓄冷罐设备组'}[g.type],attrs:Object.fromEntries(attrDefs[g.type].map(d=>[d.key,computed(g,d.key)]))}));}
-function touch(){if(readonly)return;persist();drawTopology();}
+function touch(){if(!readonly)drawTopology();}
 function relation(r,from){return state.relations.find(x=>x.key===r.key&&x.from===from)||{key:r.key,from,to:[],auto:false};}
 function getRelation(key,from){return relation(relDefs.find(r=>r.key===key),from);}
 function computed(g,key){
@@ -873,8 +888,8 @@ function homeGroup(id){return state.groups.find(g=>g.members.includes(id))||null
 function looseOf(t){return devices.filter(d=>t.device.includes(d.kind)&&!homeGroup(d.id));}
 function inSystem(id){return allDevices.some(d=>d.id===id);}
 // 演示引用：A 路的 1#冷水主机被全局寻优「指定开机设备」引用，不能移出分组或解除关联。
-function deviceReferenced(id){return systemId==='A'&&id==='CH1';}
-function deviceBlockedDialog(d){openModal('设备正在被引用，不能解除关联',anno('edge','设备引用检查弹窗；入口：关联设备取消勾选、删除含该设备的分组',['移出分组即解除与本冷水系统的关联，先列出预测模型、仿真模型、安全边界和寻优策略的引用。','仍被引用时不允许移出，设备、分组成员和连线保持不变。','可打开引用位置查看；解除引用后再返回修改。'],'需求文档 ·《冷站配置需求文档》§4.8')+`<p class="danger-text">${esc(d.name)}仍被以下配置引用：</p><ul class="model-list"><li>全局寻优「指定开机设备」 <button class="action-link" data-action="reference-device">查看引用位置 ↗</button></li></ul>`,'<button class="btn btn-primary" data-action="close-modal">知道了</button>');}
+function deviceReferenced(id){return (systemId==='A'&&id==='CH1')||!!allDevices.find(d=>d.id===id)?.references?.length;}
+function deviceBlockedDialog(d){if(d.references?.length){openModal('设备正在被引用，不能解除关联',anno('edge','引用检查；入口：群控更换、解除关联',['请先解除所列引用，原关联不变。'],'需求文档 ·《冷站配置需求文档》§4.8')+'<p>'+esc(d.name)+' · '+d.references.map(esc).join('、')+'</p>','<button class="btn btn-primary" data-action="close-modal">知道了</button>');return;}openModal('设备正在被引用，不能解除关联',anno('edge','设备引用检查弹窗；入口：关联设备取消勾选、删除含该设备的分组',['移出分组即解除与本冷水系统的关联，先列出预测模型、仿真模型、安全边界和寻优策略的引用。','仍被引用时不允许移出，设备、分组成员和连线保持不变。','可打开引用位置查看；解除引用后再返回修改。'],'需求文档 ·《冷站配置需求文档》§4.8')+`<p class="danger-text">${esc(d.name)}仍被以下配置引用：</p><ul class="model-list"><li>全局寻优「指定开机设备」 <button class="action-link" data-action="reference-device">查看引用位置 ↗</button></li></ul>`,'<button class="btn btn-primary" data-action="close-modal">知道了</button>');}
 function slotHtml(g,key,labeled){const t=typeOfKey(key),ds=membersOf(g,key),text=ds.map(d=>d.name).join('、');
  const value=ds.length?`<span class="member-text" title="${esc(text)}">${esc(text)}</span>`:'<span class="member-pending">待关联</span>';
  const btn=readonly?'':`<button class="action-link member-link" data-action="associate" data-id="${g.id}" data-key="${key}" aria-label="为${esc(g.name)}关联${esc(slotLabel(t))}">${labeled?(ds.length?'更换':'关联'):'关联设备'}</button>`;
@@ -891,6 +906,14 @@ function candidates(t){
  for(const n of spare[t.key]||[]){const d=Store.makeDevice(draft,t,n);if(pool.has(d.id))continue;d.position=Store.positionOf({id:spareKey||systemId,hvac:draft.hvac},t.key);d.attrs=Object.fromEntries((Store.DEFS[t.model]||[]).map(p=>[p.id,p.id==='InputOrOutput'?'0':'']));d.initial=copy(d.attrs);d.output=false;d.capacity=0;d.isNew=true;d.points=0;pool.set(d.id,d);}
  for(const d of [...Object.values(detached),...allDevices].filter(d=>d.group===t.key)){if(pool.get(d.id)?.belongs)continue;const c=copy(d);delete c.belongs;pool.set(d.id,c);}
  if(t.key==='GC'&&![...pool.values()].some(d=>!d.belongs)){const id='GC'+systemId;pool.set(id,{id,group:'GC',kind:'gc',name:(project||'本项目')+'冷站群控系统',model:'群控系统',number:1,position:Store.positionOf({id:systemId,hvac:draft.hvac},'GC'),attrs:{InputOrOutput:'0'},initial:{InputOrOutput:'0'},output:false,points:0,totalPoints:0});}
+ if(t.key==='GC'){
+  const other=[...pool.values()].find(x=>!x.belongs);
+  if(other&&![...pool.values()].some(x=>!x.belongs&&!inSystem(x.id))){
+   const alt='GC'+systemId+'-alt';
+   const id=other.id===alt?'GC'+systemId:alt;
+   pool.set(id,{...copy(other),id,name:(project||'本项目')+(id===alt?'备用':'')+'冷站群控系统',number:id===alt?2:1});
+  }
+ }
  return [...pool.values()];
 }
 const pickCandidate=id=>association?.candidates.find(x=>x.id===id&&!x.belongs);
@@ -910,33 +933,34 @@ function openAssociate(key,groupId){
  const rank=d=>d.belongs?3:initial.includes(d.id)?0:inSystem(d.id)?1:2;
  const list=candidates(t).map((d,i)=>({d,i})).sort((x,y)=>rank(x.d)-rank(y.d)||x.i-y.i).map(x=>x.d);
  association={t,g,limit:g?.type==='unit'||key==='GC'?1:Infinity,candidates:list,initial,selected:new Set(initial),notice:''};
- const name=slotLabel(t),src='需求文档 ·《冷站配置需求文档》§4.3、§4.8';
- const annos=g?anno('field','关联设备弹窗；入口：分组成员列「关联设备」',['候选取自空间视图：本项目空间及其全部子孙空间下的'+name+'，可按名称和所在空间筛选；已属于其他冷水系统的置灰并显示所属系统。','预选本分组当前成员；本系统其他分组的设备可勾选，行内注明「当前在 X，确认后移入本分组」。','制冷单元内冷水主机、板换各最多 1 台，勾选另一台时替换当前选择并提示。'],src)+anno('ux','关联设备确认',['新勾选的设备关联到本冷水系统并加入本分组；从其他分组勾选的移入本分组，同时从原分组移出。','取消勾选的设备从本分组移出并解除关联，先确认；被引用的设备不能移出。分组变空时连线保留。','底部预览关联、移入、解除台数，没有变化时不能确认；确认后改本页内容，点保存或离开本步时保存。'],src)
-  :anno('field','关联群控系统弹窗；入口：群控系统「关联群控系统 / 更换」',['候选取自空间视图：本项目空间及其全部子孙空间下的群控系统，可按名称和所在空间筛选；已属于其他冷水系统的置灰并显示所属系统。','每个冷水系统最多 1 套，勾选另一套时替换并提示；被替换的群控系统确认后解除关联。','群控系统不进分组；组件随群控系统带出，不单独关联。'],src);
+ const name=slotLabel(t),annotationSource='需求文档 ·《冷站配置需求文档》§4.3、§4.8';
+ const annos=g?anno('field','关联设备弹窗；入口：分组成员列「关联设备」',['候选取自空间视图：本项目空间及其全部子孙空间下的'+name+'，可按名称和所在空间筛选；已属于其他冷水系统的置灰并显示所属系统。','预选本分组当前成员；本系统其他分组的设备可勾选，行内注明「当前在 X，确认后移入本分组」。','制冷单元内冷水主机、板换各最多 1 台，勾选另一台时替换当前选择并提示。'],annotationSource)+anno('ux','关联设备确认',['新勾选的设备关联到本冷水系统并加入本分组；从其他分组勾选的移入本分组，同时从原分组移出。','取消勾选的设备从本分组移出并解除关联，先确认；被引用的设备不能移出。分组变空时连线保留。','底部预览关联、移入、解除台数，没有变化时不能确认；确认后改本页内容，点保存或离开本步时保存。'],annotationSource)
+  :anno('field','关联群控系统弹窗；入口：群控系统「关联群控系统 / 更换」',['候选取自空间视图：本项目空间及其全部子孙空间下的群控系统，可按名称和所在空间筛选；已属于其他冷水系统的置灰并显示所属系统。','每个冷水系统最多 1 套，单选另一套后确认更换，不能取消到空。解除请使用原页面「解除关联」。','群控系统不进分组；组件随群控系统带出，不单独关联。'],annotationSource);
  openModal(g?`关联${name} · ${g.name}`:'关联群控系统',annos+`<div class="association-layout"><div class="modal-left"><div class="candidate-filters"><div><label class="field-label" for="candidateSearch">搜索设备</label><input id="candidateSearch" class="field-control" placeholder="输入设备名称" autocomplete="off"></div><div><label class="field-label" for="candidateSpace">所在空间</label><select id="candidateSpace" class="field-control"><option value="">全部空间</option>${[...new Set(list.map(d=>d.position).filter(Boolean))].sort().map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></div></div><div id="assocNotice"></div><div id="candidateRows"></div></div><div class="modal-right"><div class="modal-right-title" id="selectedCount"></div><div id="selectedRows" class="modal-selected-list"></div></div></div>`,'<div class="assoc-foot" id="assocFoot"></div><button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="assoc-confirm" id="assocConfirm">确认关联</button>',true);
  $('modalDialog').classList.add('assoc-dialog');
  $('candidateSearch').oninput=renderAssociation;$('candidateSpace').onchange=renderAssociation;renderAssociation();
 }
 // 制冷单元每类最多 1 台、群控系统最多 1 套：勾第二台时替换当前选择，并在弹窗内说明。
-function toggleCandidate(id,on){const a=association;if(!a||!pickCandidate(id))return;a.notice='';
+function toggleCandidate(id,on){const a=association;if(!a||!pickCandidate(id))return;if(a.t.key==='GC'&&!on)return;a.notice='';
  if(on&&!a.selected.has(id)){if(a.selected.size>=a.limit){const old=[...a.selected];a.selected.clear();a.notice=(a.g?`制冷单元内${slotLabel(a.t)}最多 1 台`:'每个冷水系统最多关联 1 套群控系统')+`，已用「${pickCandidate(id).name}」替换「${associationNames(old)}」`+(old.some(x=>a.initial.includes(x))?(a.g?'；确认后被替换的设备移出本分组并解除关联':'；确认后被替换的群控系统解除关联'):'')+'。';}a.selected.add(id);}
  else if(!on)a.selected.delete(id);
  renderAssociation();}
 function renderAssociation(){const a=association;if(!a||!$('candidateRows'))return;const q=$('candidateSearch').value.trim(),sp=$('candidateSpace').value,focusId=document.activeElement?.dataset?.candidate;
  const rows=a.candidates.filter(d=>d.name.includes(q)&&(!sp||d.position===sp));
- $('candidateRows').innerHTML=`<table class="data-table candidate-table"><thead><tr><th>选择</th><th>设备名称 / 所在空间</th><th>${a.g?'当前归属':'归属'}</th></tr></thead><tbody>${rows.map(d=>{const st=candidateStatus(a,d),on=!d.belongs&&a.selected.has(d.id);return `<tr class="${d.belongs?'disabled-row':'pick-row'}${on?' is-picked':''}"${d.belongs?'':` data-pick="${esc(d.id)}"`}><td><input type="checkbox" aria-label="选择${esc(d.name)}" data-candidate="${esc(d.id)}" ${on?'checked':''} ${d.belongs?'disabled':''}></td><td>${esc(d.name)}<div class="sub-text">${esc(d.position)}</div></td><td><span class="assoc-status ${st.cls}">${esc(st.text)}</span></td></tr>`;}).join('')||'<tr><td colspan="3" class="empty-state">没有匹配设备</td></tr>'}</tbody></table>`;
+ $('candidateRows').innerHTML=`<table class="data-table candidate-table"><thead><tr><th>选择</th><th>设备名称 / 所在空间</th><th>${a.g?'当前归属':'归属'}</th></tr></thead><tbody>${rows.map(d=>{const st=candidateStatus(a,d),on=!d.belongs&&a.selected.has(d.id);return `<tr class="${d.belongs?'disabled-row':'pick-row'}${on?' is-picked':''}"${d.belongs?'':` data-pick="${esc(d.id)}"`}><td><input type="${a.t.key==='GC'?'radio':'checkbox'}" ${a.t.key==='GC'?'name="groupControl"':''} aria-label="选择${esc(d.name)}" data-candidate="${esc(d.id)}" ${on?'checked':''} ${d.belongs?'disabled':''}></td><td>${esc(d.name)}<div class="sub-text">${esc(d.position)}</div></td><td><span class="assoc-status ${st.cls}">${esc(st.text)}</span></td></tr>`;}).join('')||'<tr><td colspan="3" class="empty-state">没有匹配设备</td></tr>'}</tbody></table>`;
  $('assocNotice').innerHTML=a.notice?`<div class="assoc-notice" role="status">${esc(a.notice)}</div>`:'';
  $('selectedCount').textContent='已选 '+a.selected.size+(a.limit===1?' / 1':'')+(a.t.key==='GC'?' 套':' 台');
- $('selectedRows').innerHTML=[...a.selected].map(id=>{const d=pickCandidate(id);return `<div class="modal-selected-item"><span>${esc(d?.name||id)}</span><button class="remove-btn" aria-label="移除${esc(d?.name||id)}" data-remove-selected="${esc(id)}">×</button></div>`;}).join('')||'<div class="sub-text">尚未选择设备</div>';
+ $('selectedRows').innerHTML=[...a.selected].map(id=>{const d=pickCandidate(id);return `<div class="modal-selected-item"><span>${esc(d?.name||id)}</span><button ${a.t.key==='GC'?'hidden disabled':''} class="remove-btn" aria-label="移除${esc(d?.name||id)}"  data-remove-selected="${esc(id)}">×</button></div>`;}).join('')||'<div class="sub-text">尚未选择设备</div>';
  const c=associationChanges(a),unit=a.t.key==='GC'?'套':'台',parts=[c.added.length?`关联到本系统 ${c.added.length} ${unit}`:'',c.moved.length?`从其他分组移入 ${c.moved.length} 台`:'',c.removed.length?`移出并解除关联 ${c.removed.length} ${unit}（${associationNames(c.removed)}）`:''].filter(Boolean);
  $('assocFoot').innerHTML=parts.length?'<b>确认后：</b>'+esc(parts.join(' · ')):'暂无变化';
- $('assocConfirm').disabled=!parts.length;
+ $('assocConfirm').disabled=!parts.length||(a.t.key==='GC'&&a.selected.size!==1);
+ if(a.t.key==='GC'&&a.initial.length)$('assocConfirm').textContent='确认更换';
  document.querySelectorAll('[data-candidate]').forEach(el=>el.onchange=()=>toggleCandidate(el.dataset.candidate,el.checked));
  document.querySelectorAll('[data-pick]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('input,button,a,label'))return;toggleCandidate(tr.dataset.pick,!a.selected.has(tr.dataset.pick));});
  document.querySelectorAll('[data-remove-selected]').forEach(b=>b.onclick=()=>toggleCandidate(b.dataset.removeSelected,false));
  if(focusId)[...document.querySelectorAll('#candidateRows [data-candidate]:not([disabled])')].find(el=>el.dataset.candidate===focusId)?.focus();
 }
-function applyAssociate(){const a=association;if(!a)return;
+function applyAssociate(){const a=association;if(!a||(a.t.key==='GC'&&a.selected.size!==1))return;
  const c=associationChanges(a),removed=c.removed.map(id=>allDevices.find(d=>d.id===id)).filter(Boolean),blocked=removed.find(d=>deviceReferenced(d.id));if(blocked){deviceBlockedDialog(blocked);return;}
  const target=a.g?.name||'群控系统',unit=a.t.key==='GC'?'套':'台';
  const apply=()=>{
@@ -953,13 +977,17 @@ function applyAssociate(){const a=association;if(!a)return;
   toast(`已更新「${target}」：${parts.join('，')||'无变化'}`);
  };
  if(!removed.length){apply();return;}
+ if(!a.g&&a.t.key==='GC'){
+  openModal('确认更换群控系统？',anno('ux','更换确认弹窗；入口：群控系统「更换」',['原关联通过引用检查后方可更换。原设备及属性保留，确认后更新本页，随本步保存生效。'],'需求文档 ·《冷站配置需求文档》§4.3、§4.8')+`<p>将「${esc(removed[0].name)}」更换为「${esc(associationNames([...a.selected]))}」？组件将随新群控系统更新。</p>`,'<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="confirm-removal">确认更换</button>');
+  confirmAction=apply;return;
+ }
  openModal('确认移出并解除关联？',anno('ux','移出确认弹窗；入口：关联设备「确认关联」',['取消勾选的设备'+(a.g?'从本分组移出，并':'')+'解除与本冷水系统的关联。','设备实例与属性保留；分组和供水关系保留。','被引用的设备不允许移出。'],'需求文档 ·《冷站配置需求文档》§4.8')+`<p>「${esc(associationNames(removed.map(d=>d.id)))}」将${a.g?'从「'+esc(target)+'」移出并':''}解除与本冷水系统的关联，设备实例与属性保留。</p>${c.added.length||c.moved.length?`<p class="summary-text" style="margin-top:8px">同时${c.added.length?'关联 '+esc(associationNames(c.added)):''}${c.added.length&&c.moved.length?'；':''}${c.moved.length?'从其他分组移入 '+esc(associationNames(c.moved)):''}。</p>`:''}`,'<button class="btn" data-action="close-modal">取消</button><button class="btn btn-danger" data-action="confirm-removal">确认移出</button>');confirmAction=apply;
 }
 // 群控系统块：不进分组，每个冷水系统最多 1 套；组件随群控系统带出。
 function renderGC(){const gc=allDevices.filter(d=>d.group==='GC');
  if(!gc.length){$('gcContainer').innerHTML=`<div class="gc-empty"><span>未关联群控系统</span>${readonly?'':'<button class="btn btn-sm" data-action="gc-associate">关联群控系统</button>'}</div>`;return;}
  $('gcContainer').innerHTML=gc.map(d=>`<div class="gc-card"><div class="gc-main"><div class="gc-name">${esc(d.name)}</div><div class="gc-pos">${esc(d.position||'')}</div></div><div class="gc-parts"><span class="gc-parts-label">组件</span>${GC_PARTS.map(x=>`<span class="gc-chip">${x}</span>`).join('')}</div>${readonly?'':`<div class="gc-ops"><button class="action-link" data-action="gc-associate">更换</button><button class="action-link delete" data-action="gc-unlink" data-id="${esc(d.id)}">解除关联</button></div>`}</div>`).join('');}
-function unlinkGC(id){const d=allDevices.find(x=>x.id===id);if(!d)return;openModal('解除群控系统关联？',anno('ux','解除群控系统确认弹窗；入口：群控系统「解除关联」',['确认后群控系统及其组件不再属于本冷水系统，设备实例与属性保留。','可再次关联本项目内的群控系统。'],'需求文档 ·《冷站配置需求文档》§4.3、§4.8')+`<p>解除「${esc(d.name)}」与本冷水系统的关联？组件随之移除，设备实例与属性保留。</p>`,'<button class="btn" data-action="close-modal">取消</button><button class="btn btn-danger" data-action="confirm-removal">解除关联</button>');confirmAction=()=>{unlinkDevices([id]);closeModal();render();touch();toast(`已解除「${d.name}」的关联`);};}
+function unlinkGC(id){const d=allDevices.find(x=>x.id===id);if(!d)return;if(deviceReferenced(id)){deviceBlockedDialog(d);return;}openModal('解除群控系统关联？',anno('ux','解除群控系统确认弹窗；入口：群控系统「解除关联」',['确认后群控系统及其组件不再属于本冷水系统，设备实例与属性保留。','可再次关联本项目内的群控系统。'],'需求文档 ·《冷站配置需求文档》§4.3、§4.8')+`<p>解除「${esc(d.name)}」与本冷水系统的关联？组件随之移除，设备实例与属性保留。</p>`,'<button class="btn" data-action="close-modal">取消</button><button class="btn btn-danger" data-action="confirm-removal">解除关联</button>');confirmAction=()=>{unlinkDevices([id]);closeModal();render();touch();toast(`已解除「${d.name}」的关联`);};}
 // 制冷单元组成：冷水主机、板换各最多 1 台；只有板换的单元只在自然冷、混合制冷时运行
 function unitKinds(g){const ks=g.members.map(id=>deviceById(id)?.kind).filter(Boolean);return {ch:ks.filter(k=>k==='ch').length,hx:ks.filter(k=>k==='hx').length};}
 function unitBadge(g){if(g.type!=='unit')return '';const k=unitKinds(g);if(k.ch>1||k.hx>1)return '<span class="unit-kind kind-err">'+(k.ch>1?'冷水主机超过 1 台':'板换超过 1 台')+'</span>';if(!k.ch&&!k.hx)return '';if(!k.ch)return '<span class="unit-kind kind-hx" title="只在自然冷、混合制冷时运行">仅板换 · 免费供冷</span>';return '';}
@@ -968,11 +996,11 @@ function typeByKeyLabel(k){return (groupTypes.find(t=>t.key===k)||{}).label||k;}
 const EMPTY_ICON='<svg class="groups-empty-icon" viewBox="0 0 64 48" aria-hidden="true"><rect x="2" y="17" width="16" height="14" rx="3"/><rect x="24" y="4" width="16" height="14" rx="3"/><rect x="24" y="30" width="16" height="14" rx="3"/><rect x="46" y="17" width="16" height="14" rx="3"/><path d="M18 24h3c2 0 3-13 3-13M18 24h3c2 0 3 13 3 13M40 11h3c2 0 3 13 3 13M40 37h3c2 0 3-13 3-13"/></svg>';
 function groupsEmpty(){
  if(readonly)return '<div class="groups-empty"><h3>暂无分组</h3></div>';
- return `<div class="groups-empty">${EMPTY_ICON}<h3>还没有分组</h3><p>按制冷单元数量一键生成分组和供水关系，也可以按类型逐个新增。<br>建好分组后，在成员列「关联设备」。</p><div class="groups-empty-actions"><button class="btn btn-primary" data-action="generate">一键生成</button></div><div class="groups-empty-quick"><span>新增分组：</span>${groupTypes.map(t=>`<button class="chip-btn" data-action="add-group" data-type="${t.key}">+ ${t.label}</button>`).join('')}</div></div>`;
+ return `<div class="groups-empty">${EMPTY_ICON}<h3>还没有分组</h3><p>可用右上角「一键生成」创建分组和供水关系，也可逐个新增。<br>建好分组后，在成员列「关联设备」。</p><div class="groups-empty-quick"><span>新增分组：</span>${groupTypes.map(t=>`<button class="chip-btn" data-action="add-group" data-type="${t.key}">+ ${t.label}</button>`).join('')}</div></div>`;
 }
 function renderGroups(){
  if(!state.groups.length){$('groupsContainer').innerHTML=groupsEmpty();lockView();return;}
- $('groupsContainer').innerHTML=groupTypes.map(t=>{const closed=collapsedSections.has(t.key);return `<section class="section-block ${closed?'is-collapsed':''}" id="section-${t.key}"><div class="section-head"><button class="section-toggle" data-action="toggle-section" data-key="${t.key}" aria-expanded="${!closed}"><span class="chev">▾</span>${t.label} <span class="badge badge-blue">${list(t.key).length}</span></button><button class="action-link" data-action="add-group" data-type="${t.key}">+ 新增分组</button></div>${closed?'':looseNote(t)+(list(t.key).length?`<table class="data-table group-table"><thead><tr><th class="name-cell">分组名</th><th>成员</th><th style="width:64px">操作</th></tr></thead><tbody>${list(t.key).map(g=>`<tr class="${g.auto?'is-auto':''} ${selected===g.id?'is-selected':''}" id="group-${g.id}"><td><div class="name-line"><input class="group-name-input" aria-label="${esc(g.name)} 分组名" data-name="${g.id}" value="${esc(g.name)}" maxlength="50"></div><div class="row-actions">${unitBadge(g)}${g.auto?'<span class="auto-mark">自动生成</span>':''}</div></td><td class="member-cell">${memberCell(g)}</td><td><button class="action-link delete" data-action="delete-group" data-id="${g.id}">删除</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty-state">暂无分组，可新增或一键生成</div>')}</section>`;}).join('');
+ $('groupsContainer').innerHTML=groupTypes.map(t=>{const closed=collapsedSections.has(t.key);return `<section class="section-block ${closed?'is-collapsed':''}" id="section-${t.key}"><div class="section-head"><button class="section-toggle" data-action="toggle-section" data-key="${t.key}" aria-expanded="${!closed}"><span class="chev">▾</span>${t.label} <span class="badge badge-blue">${list(t.key).length}</span></button><button class="action-link" data-action="add-group" data-type="${t.key}">+ 新增分组</button></div>${closed?'':looseNote(t)+(list(t.key).length?`<table class="data-table group-table"><thead><tr><th class="name-cell">分组名</th><th>成员</th><th style="width:64px">操作</th></tr></thead><tbody>${list(t.key).map(g=>`<tr class="${g.auto?'is-auto':''} ${selected===g.id?'is-selected':''}" id="group-${g.id}"><td><div class="name-line"><input class="group-name-input" aria-label="${esc(g.name)} 分组名" data-name="${g.id}" value="${esc(g.name)}"></div><div class="row-actions">${unitBadge(g)}${g.auto?'<span class="auto-mark">自动生成</span>':''}</div></td><td class="member-cell">${memberCell(g)}</td><td><button class="action-link delete" data-action="delete-group" data-id="${g.id}">删除</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty-state">暂无分组，可新增或一键生成</div>')}</section>`;}).join('');
  lockView();
 }
 function relPattern(r){const rows=list(r.from),cols=list(r.to);if(r.readonly)return cols.length&&rows.length?'母管制':'未连接';
@@ -983,17 +1011,17 @@ function relPattern(r){const rows=list(r.from),cols=list(r.to);if(r.readonly)ret
 function renderRelations(){
  if(!state.groups.length){$('relationsContainer').innerHTML='<div class="empty-state">建好分组后，在这里用连接矩阵配置供水关系</div>';return;}
  $('relationsContainer').innerHTML=relDefs.map(r=>{const rows=list(r.from),cols=list(r.to),closed=collapsedSections.has('rel-'+r.key),pattern=relPattern(r),locked=readonly||r.readonly;
- const head=`<div class="section-head"><button class="section-toggle" data-action="toggle-section" data-key="rel-${r.key}" aria-expanded="${!closed}"><span class="chev">▾</span>${r.label}<span class="section-meta">${r.flow==='reverse'?typeByKeyLabel(r.to)+' → '+typeByKeyLabel(r.from):typeByKeyLabel(r.from)+' → '+typeByKeyLabel(r.to)}</span></button><span class="pattern-badge pattern-${{'母管制':'bus','一对一':'one','混合连接':'mix','未连接':'none'}[pattern]}">${pattern}</span>${r.readonly?'<span class="badge badge-green">自动生成 · 只读</span>':`<span class="mx-tools"><button class="action-link" data-action="mx-bulk" data-key="${r.key}" data-op="all">全部连通</button><button class="action-link" data-action="mx-bulk" data-key="${r.key}" data-op="one">按序号一对一</button><button class="action-link delete" data-action="mx-bulk" data-key="${r.key}" data-op="none">清空</button></span>`}</div>`;
+ const head=`<div class="section-head"><button class="section-toggle" data-action="toggle-section" data-key="rel-${r.key}" aria-expanded="${!closed}"><span class="chev">▾</span>${r.label}<span class="section-meta">${typeByKeyLabel(r.from)+' → '+typeByKeyLabel(r.to)}</span></button><span class="pattern-badge pattern-${{'母管制':'bus','一对一':'one','混合连接':'mix','未连接':'none'}[pattern]}">${pattern}</span>${r.readonly?'<span class="badge badge-green">自动生成 · 只读</span>':`<span class="mx-tools"><button class="action-link" data-action="mx-bulk" data-key="${r.key}" data-op="all">全部连通</button><button class="action-link" data-action="mx-bulk" data-key="${r.key}" data-op="one">按序号一对一</button><button class="action-link delete" data-action="mx-bulk" data-key="${r.key}" data-op="none">清空</button></span>`}</div>`;
  if(closed)return `<section class="section-block is-collapsed" id="relations-${r.key}">${head}</section>`;
  if(!rows.length||!cols.length)return `<section class="section-block" id="relations-${r.key}">${head}<div class="empty-state">${!rows.length?'暂无'+typeByKeyLabel(r.from):'暂无'+typeByKeyLabel(r.to)}，请先在分组配置中新增</div></section>`;
  // 列头显示分组全称；名称整体不拆行，窄时只在序号前换行
  const colName=n=>{const m=String(n).match(/^(.*\S)\s+(\d+)$/);return m?`<span class="mx-nm">${esc(m[1])}</span> <span class="mx-no">${esc(m[2])}</span>`:`<span class="mx-nm">${esc(n)}</span>`;};
- const table=`<div class="mx-wrap"><table class="mx-table"><thead><tr><th class="mx-corner"><span>${esc(typeByKeyLabel(r.from))} ↓</span><span>${esc(typeByKeyLabel(r.to))} →</span></th>${cols.map(c=>`<th class="mx-col" title="${esc(c.name)}"><button class="mx-col-name" data-action="select-group" data-id="${c.id}">${colName(c.name)}</button>${r.to==='unit'?unitBadgeMini(c):''}</th>`).join('')}${locked?'':'<th class="mx-row-tools"></th>'}</tr></thead><tbody>${rows.map(g=>{const rel=r.readonly?{to:cols.map(c=>c.id),auto:true}:relation(r,g.id),n=rel.to.filter(id=>group(id)).length;return `<tr id="rel-${r.key}-${g.id}" class="${rel.auto&&n?'is-auto':''} ${failedFrom===r.key+'-'+g.id?'fail-row':''} ${!n?'is-empty-row':''} ${selected===g.id?'is-selected':''}"><th class="mx-row" title="${esc(g.name)}"><button class="mx-row-name" data-action="select-group" data-id="${g.id}">${esc(g.name)}</button>${r.from==='unit'?unitBadgeMini(g):''}${rel.auto&&n?'<span class="auto-mark">自动</span>':''}${!n?'<span class="mx-missing">未连接</span>':''}</th>${cols.map(c=>`<td class="mx-cell ${selected===c.id?'is-col-selected':''}"><label><input type="checkbox" data-mx="${r.key}|${g.id}|${c.id}" aria-label="${esc(g.name)} 连接 ${esc(c.name)}" ${rel.to.includes(c.id)?'checked':''} ${locked?'disabled':''}></label></td>`).join('')}${locked?'':`<td class="mx-row-tools"><button class="action-link" data-action="mx-row" data-key="${r.key}" data-id="${g.id}" data-op="all">全连</button><button class="action-link delete" data-action="mx-row" data-key="${r.key}" data-id="${g.id}" data-op="none">清空</button></td>`}</tr>`;}).join('')}</tbody></table></div>`;
+ const table=`<div class="mx-wrap"><table class="mx-table"><thead><tr><th class="mx-corner"><span>${esc(typeByKeyLabel(r.from))} ↓</span><span>${esc(typeByKeyLabel(r.to))} →</span></th>${cols.map(c=>`<th class="mx-col" title="${esc(c.name)}"><button class="mx-col-name" data-action="select-group" data-id="${c.id}">${colName(c.name)}</button>${r.to==='unit'?unitBadgeMini(c):''}${!r.readonly&&!rows.some(g=>relation(r,g.id).to.includes(c.id))?'<span class="danger-text"> 未连接</span>':''}</th>`).join('')}${locked?'':'<th class="mx-row-tools"></th>'}</tr></thead><tbody>${rows.map(g=>{const rel=r.readonly?{to:cols.map(c=>c.id),auto:true}:relation(r,g.id),n=rel.to.filter(id=>group(id)).length;return `<tr id="rel-${r.key}-${g.id}" class="${rel.auto&&n?'is-auto':''} ${failedFrom===r.key+'-'+g.id?'fail-row':''} ${!n?'is-empty-row':''} ${selected===g.id?'is-selected':''}"><th class="mx-row" title="${esc(g.name)}"><button class="mx-row-name" data-action="select-group" data-id="${g.id}">${esc(g.name)}</button>${r.from==='unit'?unitBadgeMini(g):''}${rel.auto&&n?'<span class="auto-mark">自动</span>':''}${!n?'<span class="mx-missing">未连接</span>':''}</th>${cols.map(c=>`<td class="mx-cell ${selected===c.id?'is-col-selected':''}"><label><input type="checkbox" data-mx="${r.key}|${g.id}|${c.id}" aria-label="${esc(g.name)} 连接 ${esc(c.name)}" ${rel.to.includes(c.id)?'checked':''} ${locked?'disabled':''}></label></td>`).join('')}${locked?'':`<td class="mx-row-tools"><button class="action-link" data-action="mx-row" data-key="${r.key}" data-id="${g.id}" data-op="all">全连</button><button class="action-link delete" data-action="mx-row" data-key="${r.key}" data-id="${g.id}" data-op="none">清空</button></td>`}</tr>`;}).join('')}</tbody></table></div>`;
  return `<section class="section-block" id="relations-${r.key}">${head}${table}</section>`;}).join('');
 }
 function unitBadgeMini(g){const k=unitKinds(g);return !k.ch&&k.hx?'<span class="unit-kind kind-hx mini">仅板换</span>':'';}
-function relTargetsFor(r,op,row){const cols=list(r.to),rows=list(r.from);if(op==='none')return [];if(op==='all')return cols.map(c=>c.id);
- const bySlot=cols.find(c=>c.slot&&c.slot===row.slot);if(bySlot)return [bySlot.id];const i=rows.indexOf(row);return rows.length===cols.length&&cols[i]?[cols[i].id]:[];}
+function relTargetsFor(r,op,row){const cols=list(r.to);if(op==='none')return [];if(op==='all')return cols.map(c=>c.id);
+ const bySlot=pairOf(row,cols);return bySlot?[bySlot.id]:[];}
 function applyRelationOps(key,changes,label){const r=relDefs.find(x=>x.key===key);let added=0,removed=0;const lost=[];
  for(const {row,to} of changes){const cur=relation(r,row.id).to;added+=to.filter(id=>!cur.includes(id)).length;const gone=cur.filter(id=>!to.includes(id));removed+=gone.length;if(gone.length)lost.push(row.id);}
  if(!added&&!removed){toast('连接没有变化');return;}
@@ -1014,7 +1042,7 @@ function topoSvg(width){
  let headers='',nodeSVG='';
  columns.forEach((t,col)=>{const x=pad+colWidth*col+colWidth/2;headers+=`<text x="${x}" y="20" text-anchor="middle" class="topo-col-title">${TOPO_LABEL[t]}</text>`;list(t).forEach((g,i)=>{const y=top+i*rowH+h/2;nodes[g.id]={x,y,w};const label=big?topoShort(g.name):topoCompact(t,g.name),max=Math.max(3,Math.floor((w-12)/font));nodeSVG+=`<g class="topology-node topo-${t} ${selected===g.id?'selected':''}" data-action="select-group" data-id="${g.id}" role="button" tabindex="0" aria-label="${esc(g.name)}"><title>${esc(g.name)}：${g.members.map(id=>esc(deviceById(id)?.name)).join('、')||'暂无成员'}</title><rect class="node-ac-rect" x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="7"/><text class="node-ac-text" style="font-size:${font}px" text-anchor="middle" x="${x}" y="${y-2}">${esc(label.length>max?label.slice(0,max-1)+'…':label)}</text><text class="node-ac-sub ${t==='unit'&&!unitKinds(g).ch&&unitKinds(g).hx?'is-hx':''}" text-anchor="middle" x="${x}" y="${y+12}">${t==='unit'&&!unitKinds(g).ch&&unitKinds(g).hx?'仅板换':g.members.length+' 台'}${g.auto?' · 自动':''}</text></g>`;});});
  const edges=allEdges(),focus=selected&&group(selected)?selected:'';
- const edgeSVG=edges.map(e=>{const a=nodes[e.from],b=nodes[e.to];if(!a||!b)return '';const on=focus&&(e.from===focus||e.to===focus),dim=focus&&!on,x1=a.x+a.w/2,x2=b.x-b.w/2,rev=e.key==='cool'||e.key==='tower',d=rev?`M${x2} ${b.y} C${(x1+x2)/2} ${b.y},${(x1+x2)/2} ${a.y},${x1+2} ${a.y}`:`M${x1} ${a.y} C${(x1+x2)/2} ${a.y},${(x1+x2)/2} ${b.y},${x2-2} ${b.y}`;return `<path class="edge-line ${e.key==='second'?'is-auto':''} ${on?'selected':''} ${dim?'dim':''}" d="${d}" marker-end="url(#arrow${on?'On':''})"/>`;}).join('');
+ const edgeSVG=edges.map(e=>{const a=nodes[e.from],b=nodes[e.to];if(!a||!b)return '';const on=focus&&(e.from===focus||e.to===focus),dim=focus&&!on,dir=b.x>a.x?1:-1,x1=a.x+dir*a.w/2,x2=b.x-dir*(b.w/2+2),d=`M${x1} ${a.y} C${(x1+x2)/2} ${a.y},${(x1+x2)/2} ${b.y},${x2} ${b.y}`;return `<path class="edge-line ${e.key==='second'?'is-auto':''} ${on?'selected':''} ${dim?'dim':''}" d="${d}" marker-end="url(#arrow${on?'On':''})"/>`;}).join('');
  const tankY=height-28,tw=big?190:150;
  const tankSVG=tanks.map((g,i)=>`<g class="topology-node topo-tank ${selected===g.id?'selected':''}" data-action="select-group" data-id="${g.id}" role="button" tabindex="0" aria-label="${esc(g.name)}"><title>${esc(g.name)}：${g.members.map(id=>esc(deviceById(id)?.name)).join('、')||'暂无成员'}</title><rect class="node-ac-rect" x="${pad+i*(tw+10)}" y="${tankY-14}" width="${tw}" height="30" rx="7"/><text class="node-ac-sub" x="${pad+i*(tw+10)+tw/2}" y="${tankY+5}" text-anchor="middle">${esc(g.name)} · ${g.members.length} 台</text></g>`).join('');
  const empty=!state.groups.length?`<text x="${width/2}" y="${height/2+10}" text-anchor="middle" class="topo-empty">暂无分组，可新增分组或一键生成</text>`:'';
@@ -1046,16 +1074,16 @@ function deleteGroup(id){const g=group(id),members=g.members.map(deviceById).fil
 }
 function removeRelation(key,from,to){confirmRemoval(from,()=>{const r=getRelation(key,from);r.to=r.to.filter(x=>x!==to);r.auto=false;},`移除「${group(from).name} → ${group(to).name}」？`);}
 function formatCheck(){
- for(const g of state.groups){if(!g.name.trim()||state.groups.some(o=>o.id!==g.id&&o.type===g.type&&o.name===g.name)){if(collapsedSections.delete(g.type))renderGroups();const input=document.querySelector(`[data-name="${g.id}"]`);input.classList.add('is-invalid');input.focus();input.scrollIntoView({block:'center'});toast('请填写不重复的分组名');return false;}
+ for(const g of state.groups){if(!g.name.trim()||[...g.name.trim()].length>50||state.groups.some(o=>o.id!==g.id&&o.type===g.type&&o.name.trim()===g.name.trim())){if(collapsedSections.delete(g.type))renderGroups();const input=document.querySelector(`[data-name="${g.id}"]`);input.classList.add('is-invalid');input.focus();input.scrollIntoView({block:'center'});toast('分组名须为 1～50 字，且同类型内不能重名');return false;}
 }
  return true;
 }
 // 离开本步：有修改先保存（格式校验、冲突处理通过后）再跳转；没有修改直接跳。保存被拦、失败或取消时留在本步。
 function hasChanges(){return !readonly&&changesSinceOpen().length>0;}
-function dropDraft(){if(!readonly&&Store.getDraft(systemId))Store.clearDraft();}
-function saveThen(next){if(readonly||!hasChanges()){dropDraft();next();return;}save(next);}
+const discardAndLeave=Flow.guardEdits(hasChanges);
+function saveThen(next){if(readonly||!hasChanges()){next();return;}save(next);}
 function goStep(step){step=Number(step);if(!step||step===2)return;const url=Flow.url(step,{id:systemId,mode:readonly?'view':'edit',back});saveThen(()=>{location.href=url;});}
-function leave(dest){leaveTarget=dest||Flow.LIST;if(!hasChanges()){dropDraft();location.href=leaveTarget;return;}
+function leave(dest){leaveTarget=dest||Flow.LIST;if(!hasChanges()){location.href=leaveTarget;return;}
  openModal('保存修改后返回？',anno('ux','返回确认弹窗；入口：页头「←」、底部「返回列表」'+(back?'、页头「'+esc(Store.backLabel(back).replace(/\s*→$/,''))+'」':''),['本步没有未保存修改时直接返回，不弹窗。','继续编辑：关闭弹窗，留在本步。','不保存，返回：放弃本步未保存的修改，已保存的配置不受影响。','保存并返回：按「保存」规则保存，成功后返回；保存被拦或有冲突时留在本步处理。'],'需求文档 ·《冷站配置需求文档》§4.7')+'<p>当前步骤有未保存的修改。</p>','<button class="btn" data-action="close-modal">继续编辑</button><button class="btn" data-action="leave-discard">不保存，返回</button><button class="btn btn-primary" data-action="leave-save">保存并返回</button>');}
 </script>
 
@@ -1066,7 +1094,7 @@ const GEN_PIPES=[['freeze','冷冻水泵管路'],...(!air?[['cool','冷却水泵
 const GEN_LINKS=[{key:'freeze',label:'冷冻侧连接',pipes:['freeze']},...(!air?[{key:'cool',label:'冷却侧连接',pipes:['cool']},{key:'tower',label:'冷却塔连接',pipes:['cool','tower']}]:[])];
 function seqOf(g){const n=Number(g.slot);if(Number.isInteger(n)&&n>0)return n;const m=String(g.id).match(/(\d+)$/);return m?Number(m[1]):Infinity;}
 function bySeq(a,b){return seqOf(a)-seqOf(b);}
-function defaultUnitCount(){const n=list('unit').length;if(n)return Math.min(n,GEN_MAX);const u=Number(draft.units);return Number.isInteger(u)&&u>0?Math.min(u,GEN_MAX):1;}
+function defaultUnitCount(){const n=list('unit').length;if(n)return Math.min(n,GEN_MAX);return 1;}
 // 对应管路选「全部一个」时只能母管制；冷却塔连接两端是冷却水泵管路和冷却塔管路。
 function linkForcedBy(key,cfg){return (GEN_LINKS.find(l=>l.key===key)?.pipes||[]).filter(p=>cfg[p]==='all');}
 function linkMode(key,cfg){return linkForcedBy(key,cfg).length?'all':cfg[key+'Link'];}
@@ -1075,8 +1103,8 @@ function edgeSet(s){const ids=new Set(s.groups.map(g=>g.id)),out=new Set();
  for(const r of s.relations)if(relDefs.some(d=>d.key===r.key&&!d.readonly)&&ids.has(r.from))for(const to of r.to)if(ids.has(to))out.add(r.key+'|'+r.from+'|'+to);
  if(relDefs.some(d=>d.key==='second'))for(const a of s.groups.filter(g=>g.type==='second'))for(const b of s.groups.filter(g=>g.type==='freeze'))out.add('second|'+a.id+'|'+b.id);
  return out;}
-function pairOf(src,srcs,tgts){const n=seqOf(src),same=Number.isFinite(n)?tgts.find(t=>seqOf(t)===n):null;if(same)return same;return srcs.length===tgts.length?tgts[srcs.indexOf(src)]:null;}
-// 生成计划。只补空：已有分组和连线不变，按数量补齐缺少的分组（序号取空缺的最小值），只给还没有连线的起点连线，终点只取还没被连上的分组；
+function pairOf(src,tgts){const n=seqOf(src);return Number.isFinite(n)?tgts.find(t=>seqOf(t)===n):null;}
+// 只补空先确定每张矩阵原有的占用关系，再按实际起点总数决定补线范围。
 // 覆盖已有：按数量重建分组和连线，同类型同序号的分组保留名称、成员和属性，多出的分组删除、其成员设备解除关联。
 function planGeneration(cfg){
  const overwrite=cfg.mode==='overwrite',usedIds=new Set(state.groups.map(g=>g.id)),groups=[],added=[],removed=[],kept=[];
@@ -1095,17 +1123,32 @@ function planGeneration(cfg){
  }
  const ids=new Set(groups.map(g=>g.id));
  const relations=overwrite?[]:copy(state.relations).filter(r=>ids.has(r.from)).map(r=>({...r,to:r.to.filter(id=>ids.has(id))}));
+ const missing=[];
  for(const r of relDefs.filter(r=>!r.readonly)){
-  const mode=linkMode(r.key,cfg),srcs=groups.filter(g=>g.type===r.from),tgts=groups.filter(g=>g.type===r.to),linked=new Set(relations.filter(x=>x.key===r.key).flatMap(x=>x.to));
-  for(const src of srcs){const rel=relations.find(x=>x.key===r.key&&x.from===src.id);if(rel&&rel.to.length)continue;
-   let to;if(mode==='all')to=tgts.filter(t=>!linked.has(t.id)).map(t=>t.id);else{const p=pairOf(src,srcs,tgts);to=p&&!linked.has(p.id)?[p.id]:[];}
-   if(!to.length)continue;if(rel){rel.to=to;rel.auto=true;}else relations.push({key:r.key,from:src.id,to,auto:true});}
+  const mode=linkMode(r.key,cfg),srcs=groups.filter(g=>g.type===r.from),tgts=groups.filter(g=>g.type===r.to);
+  const rows=new Map(relations.filter(x=>x.key===r.key).map(x=>[x.from,x]));
+  const occupied=new Set([...rows.values()].flatMap(x=>x.to));
+  const free=tgts.filter(t=>!occupied.has(t.id));
+  for(const src of srcs){
+   const rel=rows.get(src.id);
+   if(rel?.to.length && !(mode==='all'&&srcs.length===1))continue;
+   const targets=mode==='all'?free:[pairOf(src,free)].filter(Boolean);
+   // 同号一对一的终点只能使用一次，母管制则共用补线前的空列集合。
+   if(mode!=='all'&&targets.length)free.splice(free.indexOf(targets[0]),1);
+   if(!targets.length)continue;
+   const ids=targets.map(t=>t.id);
+   if(rel){rel.to.push(...ids);rel.auto=true;}
+   else {const line={key:r.key,from:src.id,to:ids,auto:true};relations.push(line);rows.set(src.id,line);}
+  }
+  const received=new Set([...rows.values()].flatMap(x=>x.to));
+  const loose=[...srcs.filter(g=>!rows.get(g.id)?.to.length),...tgts.filter(g=>!received.has(g.id))];
+  if(loose.length)missing.push(r.label+'：'+loose.map(g=>g.name).join('、'));
  }
  const result={...copy(state),groups,relations},before=edgeSet(state),after=edgeSet(result);
  const addedEdges=[...after].filter(e=>!before.has(e)).length,removedEdges=[...before].filter(e=>!after.has(e)).length;
  const unlink=removed.flatMap(g=>g.members.map(deviceById).filter(Boolean));
  const blocked=state.groups.filter(g=>isReferenced(g.id)).find(g=>removed.includes(g)||[...before].some(e=>{const [,f,t]=e.split('|');return (f===g.id||t===g.id)&&!after.has(e);}));
- return {overwrite,result,added,removed,kept,unlink,addedEdges,removedEdges,blocked,changes:added.length+removed.length+addedEdges+removedEdges};
+ return {overwrite,result,added,removed,kept,unlink,missing,addedEdges,removedEdges,blocked,changes:added.length+removed.length+addedEdges+removedEdges};
 }
 function rangeText(nums){const s=[...nums].sort((a,b)=>a-b),out=[];for(let i=0;i<s.length;){let j=i;while(j+1<s.length&&s[j+1]===s[j]+1)j++;out.push(j>i?s[i]+'–'+s[j]:String(s[i]));i=j+1;}return out.join('、');}
 function groupNamesText(gs){return groupTypes.map(t=>{const mine=gs.filter(g=>g.type===t.key);if(!mine.length)return '';return mine.every(g=>g.name===t.label+' '+seqOf(g))?t.label+' '+rangeText(mine.map(seqOf)):mine.map(g=>g.name).join('、');}).filter(Boolean).join('；');}
@@ -1113,9 +1156,9 @@ function openGenerator(){
  autoConfig={units:defaultUnitCount(),freeze:'each',cool:'each',tower:'each',freezeLink:'one',coolLink:'one',towerLink:'one',mode:'fill'};lastPlan=null;
  const seg=(key,label,options)=>`<div class="seg" role="radiogroup" aria-label="${label}">${options.map(([v,t])=>`<label class="seg-opt"><input type="radio" name="gen-${key}" value="${v}" data-gen="${key}" ${autoConfig[key]===v?'checked':''}><span>${t}</span></label>`).join('')}</div>`;
  const row=(label,control,forId='')=>`<div class="gen-row"><div class="gen-label">${forId?`<label for="${forId}">${label}</label>`:label}</div><div class="gen-ctrl">${control}</div></div>`;
- const pipeOpts=[['each','每个制冷单元一个'],['all','全部一个']],linkOpts=[['one','一对一（按序号）'],['all','母管制（全部互连）']];
- const annos=anno('field','一键生成弹窗；入口：分组配置、供水关系、空状态的「一键生成」',['按数量生成，不需要设备。制冷单元数量填 1–50 的整数，缺省取已有制冷单元数，没有时取系统信息中的单元数，再没有取 1；格式不对时标红，不能确认。','冷冻水泵、冷却水泵、冷却塔管路各选「每个制冷单元一个」或「全部一个」，缺省每个制冷单元一个；二次泵管路、蓄冷罐组各一个，只读说明。风冷不显示冷却侧各项，未包含二次泵或蓄冷罐时不显示对应项。','冷冻侧、冷却侧、冷却塔连接各选「一对一（按序号）」或「母管制（全部互连）」，缺省一对一；对应管路选「全部一个」时一对一置灰并说明，只能母管制。'])
-  +anno('data','生成方式与预览',['只补空（缺省）：已有分组和连线不变；按数量补齐缺少的分组，序号取空缺的最小值；只给还没有连线的起点连线，终点只取还没被连上的分组，一对一取同序号。','覆盖已有：按数量重建分组和连线；同类型同序号的分组保留名称、成员和属性，多出的分组删除，其成员设备解除与本冷水系统的关联（设备实例和属性保留）。','预览随选项实时更新：新增 / 删除的分组数和连线数、新增分组名称；覆盖时列出将删除的分组和将解除关联的设备。'])
+ const pipeOpts=[['each','每个制冷单元一个'],['all','全部一个']],linkOpts=[['one','一对一（按序号）'],['all','母管制']];
+ const annos=anno('field','一键生成弹窗；入口：分组配置标题右侧「一键生成」',['按数量生成，不需要设备。制冷单元数量填 1–50 的整数，缺省取已有制冷单元数，没有时取 1；格式不对时标红，不能确认。','冷冻水泵、冷却水泵、冷却塔管路各选「每个制冷单元一个」或「全部一个」，缺省每个制冷单元一个；二次泵管路、蓄冷罐组各一个，只读说明。风冷不显示冷却侧各项，未包含二次泵或蓄冷罐时不显示对应项。','冷冻侧、冷却侧、冷却塔连接各选「一对一（按序号）」或「母管制（全部互连）」，缺省一对一；对应管路选「全部一个」时一对一置灰并说明，只能母管制。'])
+  +anno('data','生成方式与预览',['只补空保留已有分组、成员和连线，补缺组时取最小空缺序号。一对一只补两端都空的同号对。母管制按补组后的实际起点总数判断，单起点补齐空列，多起点只在补线前的空行与空列之间全连。','覆盖已有按数量重建，同类型同序号保留名称、成员和属性，多余分组删除并解除成员关联。移除前查引用。','预览新增、删除、解除关联和仍未连接的项，确认后回填本页。二次侧自动全连。'])
   +anno('ux','确认生成',['确认后关闭弹窗并提示新增 / 删除数量；生成的分组和连线标「自动」，改名、改属性或改连线后去掉。分组按「制冷单元 1…N」「并联冷冻水泵管路 1…N」等命名。','没有要补或要改的内容时确认按钮置灰并说明；覆盖会删除被引用的分组或移除其连线时不能确认，并提示引用对象。','覆盖有删除时按钮为「确认覆盖」（红色）；取消不改页面内容。'])
   +anno('data','缺省值与下游数量',['新建安全边界的制冷单元数量上限缺省为投入的单元数，下限 1。','一对一时泵数量缺省等于单元数；母管制为单元数至单元数加 1，上限不超投入泵数；混合连接不给缺省。'],'需求文档 ·《冷站配置需求文档》§4.3、§7.4');
  const body=annos+`<div class="section-note">按数量生成分组和供水关系，不自动分配设备；成员在分组的「关联设备」中关联。混合拓扑可生成后在连接矩阵中调整特殊部分，或先手工建好特殊部分再选「只补空」。</div>
@@ -1126,7 +1169,7 @@ ${has('二次泵')?row('二次泵管路','<span class="gen-fixed">1 个 · 自�
 <h3 class="gen-title">连接方式</h3>
 ${GEN_LINKS.map(l=>row(l.label,seg(l.key+'Link',l.label,linkOpts)+`<div class="gen-hint" id="genHint-${l.key}"></div>`)).join('')}
 <h3 class="gen-title">生成方式</h3>
-<div class="mode-cards" role="radiogroup" aria-label="生成方式"><label class="mode-card"><input type="radio" name="generateMode" value="fill" checked><span class="mode-card-body"><b>只补空</b><small>已有分组和连线不变，按数量补齐缺少的分组，只给还没有连线的起点连线</small></span></label><label class="mode-card"><input type="radio" name="generateMode" value="overwrite"><span class="mode-card-body"><b>覆盖已有</b><small>按数量重建分组和连线；同序号的分组保留成员，多出的分组删除、其成员设备解除关联</small></span></label></div></div>
+<div class="mode-cards" role="radiogroup" aria-label="生成方式"><label class="mode-card"><input type="radio" name="generateMode" value="fill" checked><span class="mode-card-body"><b>只补空</b><small>保留已有连接。一对一补同号空行空列；母管单起点补齐空列，多起点只连空行与空列。</small></span></label><label class="mode-card"><input type="radio" name="generateMode" value="overwrite"><span class="mode-card-body"><b>覆盖已有</b><small>按数量重建分组和连线；同序号的分组保留成员，多出的分组删除、其成员设备解除关联</small></span></label></div></div>
 <div class="gen-preview" id="generatePreview" aria-live="polite"></div>`;
  openModal('一键生成分组与供水关系',body,'<div class="gen-foot" id="genFoot"></div><button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="apply-generate" id="applyGenerate">确认生成</button>');
  $('modalDialog').classList.add('gen-dialog');
@@ -1150,7 +1193,8 @@ function paintGenerator(){
  if(plan.removed.length)lines.push(line('is-danger','将删除',plan.removed.map(g=>{const ms=g.members.map(id=>deviceById(id)?.name).filter(Boolean);return esc(g.name)+(ms.length?'（'+esc(ms.join('、'))+'）':'');}).join('；')));
  if(plan.unlink.length)lines.push(line('is-danger','将解除关联',esc(plan.unlink.map(d=>d.name).join('、'))+'<small class="gen-note">共 '+plan.unlink.length+' 台；设备实例和属性保留，可在其他分组的「关联设备」中重新关联</small>'));
  if(plan.kept.length)lines.push(line('is-muted','保留',plan.kept.length+' 个分组'+(plan.overwrite?'，名称、成员和属性不变，连线按所选方式重建':'和已有连线不变')));
- const status=plan.blocked?`<p class="gen-status is-danger">无法覆盖：${esc(plan.blocked.name)}被安全边界「A路冷站安全边界」引用，覆盖会删除它或移除它的连线。请调整数量、连接方式，或改用只补空。</p>`:!plan.changes?`<p class="gen-status">${plan.overwrite?'与现有分组和连线一致，无需覆盖。':'已按数量配齐，没有需要补的分组和连线。'}</p>`:'';
+ if(plan.missing.length)lines.push(line('is-danger','仍未连接',plan.missing.map(esc).join('<br>')+'。请在矩阵中手动核对。'));
+ const status=plan.blocked?`<p class="gen-status is-danger">无法覆盖：${esc(plan.blocked.name)}被安全边界「A路冷站安全边界」引用，覆盖会删除它或移除它的连线。请调整数量、连接方式，或改用只补空。</p>`:!plan.changes?`<p class="gen-status">${plan.overwrite?'与现有分组和连线一致，无需覆盖。':'按当前规则没有可补的分组或连线。'}</p>`:'';
  $('generatePreview').innerHTML=`<div class="gen-preview-head">生成预览</div><div class="gen-stats">${stat('新增分组',plan.added.length,'add')}${stat('删除分组',plan.removed.length,'del')}${stat('新增连线',plan.addedEdges,'add')}${stat('删除连线',plan.removedEdges,'del')}</div>${lines.length?`<ul class="gen-lines">${lines.join('')}</ul>`:''}${status}`;
  const destructive=plan.overwrite&&(plan.removed.length>0||plan.removedEdges>0);
  btn.disabled=!!plan.blocked||!plan.changes;btn.textContent=destructive?'确认覆盖':'确认生成';btn.className='btn '+(destructive?'btn-danger':'btn-primary');
@@ -1159,10 +1203,11 @@ function paintGenerator(){
 }
 function applyGeneration(){
  const plan=lastPlan;if(!plan||plan.blocked||!plan.changes)return;
+ const held=plan.unlink.find(d=>deviceReferenced(d.id));if(held){deviceBlockedDialog(held);return;}
  const gone=plan.unlink.map(d=>d.id);
  state=plan.result;unlinkDevices(gone);expanded=new Set();selected='';closeModal();render();touch();
  const parts=[`新增 ${plan.added.length} 个分组、${plan.addedEdges} 条连线`];if(plan.removed.length||plan.removedEdges)parts.push(`删除 ${plan.removed.length} 个分组、${plan.removedEdges} 条连线`);if(gone.length)parts.push(`${gone.length} 台设备已解除关联`);
- toast('已生成：'+parts.join('；'));
+ toast('已生成：'+parts.join('；')+(plan.missing.length?'。还有未连接项，请核对供水关系。':''));
 }
 function changesSinceOpen(){return Store.diff(baseSnapshot,snapshot());}
 function valueAt(snapshot,path){let value=snapshot;for(const key of path){value=Array.isArray(value)?value.find(x=>(x.id||x.key+'|'+x.from)===key):value?.[key];}return copy(value);}
@@ -1177,7 +1222,7 @@ function conflictValue(change){
  return String(v).slice(0,42)+'（他人修改）';
 }
 // 保存：格式校验 → 冲突检测（他人已保存过本步修改的同一项时逐项选择）→ 写入。next 为保存成功后要继续的跳转。
-function save(next=null){if(readonly||saving)return;afterSave=null;if(!formatCheck())return;$('saveError').hidden=true;failedFrom=null;renderRelations();const page=snapshot(),changes=changesSinceOpen(),current=Store.getEffective(systemId),external=Store.diff(baseSnapshot,current||page);
+function save(next=null){if(readonly||saving)return;afterSave=null;if(!formatCheck())return;for(const g of state.groups)g.name=g.name.trim();$('saveError').hidden=true;failedFrom=null;renderRelations();const page=snapshot(),changes=changesSinceOpen(),current=Store.getEffective(systemId),external=Store.diff(baseSnapshot,current||page);
  const intersects=(a,b)=>a.every((x,i)=>x===b[i])||b.every((x,i)=>x===a[i]);
  const conflicts=current&&current.rev!==(draft.baseRev||0)?changes.filter(c=>external.some(e=>intersects(c.path,e.path))):[];
  pendingSave={page,changes,current,conflicts:conflicts.map(c=>({change:c,current:valueAt(current,c.path)}))};
@@ -1189,12 +1234,19 @@ function showConflicts(){openModal('配置已被他人修改',anno('field','保�
 function resubmit(){if(!pendingSave||readonly)return;for(let i=0;i<pendingSave.conflicts.length;i++){const selected=document.querySelector(`[name="conflict${i}"]:checked`);if(!selected)return;const c=pendingSave.conflicts[i];if(selected.value==='current')c.change.value=copy(c.current);}
  if(scene==='fail'){closeModal();showSaveFailure();return;}commit();
 }
-function showSaveFailure(){const c=pendingSave?.changes[0];$('saveError').textContent='保存失败：'+(c?c.object+' · '+(c.label||c.kind):'冷站配置')+'写入失败，已保存配置保持不变，修改内容已保留';$('saveError').hidden=false;persist();let el;if(c?.kind==='供水关系'){const v=c.value||c.before;failedFrom=v.key+'-'+v.from;renderRelations();el=$('rel-'+failedFrom);}else if(c?.groupId){renderGroups();el=$('group-'+c.groupId);}else el=$('saveError');el?.scrollIntoView({block:'center',behavior:'smooth'});el?.setAttribute('tabindex','-1');el?.focus({preventScroll:true});}
+function showSaveFailure(){const c=pendingSave?.changes[0];$('saveError').textContent='保存失败：'+(c?c.object+' · '+(c.label||c.kind):'冷站配置')+'写入失败，已保存配置保持不变，修改内容已保留';$('saveError').hidden=false;let el;if(c?.kind==='供水关系'){const v=c.value||c.before,source=reverseStored(v.key)?(v.to[0]||c.before?.to[0]):v.from;failedFrom=v.key+'-'+source;renderRelations();el=$('rel-'+failedFrom);}else if(c?.groupId){renderGroups();el=$('group-'+c.groupId);}else el=$('saveError');el?.scrollIntoView({block:'center',behavior:'smooth'});el?.setAttribute('tabindex','-1');el?.focus({preventScroll:true});}
 // 写入：以最新已保存配置为基线、只带最终取值交给 Store.saveStep（冲突中选「保留当前值」的项与已保存值相同，不再写入）。
 // 成功后以新的已保存配置重建基线，本页继续可编辑；受影响的设备预测模型由 saveStep 累计。
 function commit(){if(readonly||!pendingSave)return;saving=true;const next=afterSave;afterSave=null;
  const current=Store.getEffective(systemId);
- const toSave=current?{...Store.applyChanges(current,pendingSave.changes),baseRev:current.rev||0,baseSnapshot:copy(current)}:pendingSave.page;
+ if(!current){saving=false;closeModal();toast('冷水系统不存在，请返回列表。');return;}
+ const toSave={...Store.applyChanges(current,pendingSave.changes),baseRev:current.rev||0,baseSnapshot:copy(current)};
+ // 引用可能在弹窗确认至提交之间发生变化，以提交时为准。
+ const held=current.devices.find(d=>!toSave.devices.some(n=>n.id===d.id)&&(d.references?.length||deviceReferenced(d.id)));
+ if(held){saving=false;closeModal();deviceBlockedDialog(held);return;}
+ if(toSave.devices.filter(d=>d.group==='GC').length>1){
+  saving=false;closeModal();toast('群控关联已被其他页面修改，请重新打开本步核对。');return;
+ }
  try{Store.saveStep(toSave,2);}catch(e){saving=false;showSaveFailure();return;}
  saving=false;pendingSave=null;if($('modal').classList.contains('is-open'))closeModal();
  $('saveError').hidden=true;failedFrom=null;load(Store.createDraft(systemId));render();paintFlow();
@@ -1215,7 +1267,7 @@ document.addEventListener('click',event=>{
  if(a==='generate')return openGenerator();if(a==='close-modal')return closeModal();
  if(a==='gen-step'){const input=$('genUnits');if(!input)return;const raw=input.value.trim(),base=/^\d+$/.test(raw)?Number(raw):autoConfig.units;input.value=String(Math.min(GEN_MAX,Math.max(1,base+Number(el.dataset.delta))));paintGenerator();return;}
  if(a==='step')return goStep(el.dataset.step);if(a==='cancel')return leave(Flow.LIST);
- if(a==='leave-discard'){const dest=leaveTarget||Flow.LIST;dropDraft();closeModal();location.href=dest;return;}
+ if(a==='leave-discard'){const dest=leaveTarget||Flow.LIST;closeModal();discardAndLeave(dest);return;}
  if(a==='leave-save'){const dest=leaveTarget||Flow.LIST;closeModal();return save(()=>{location.href=dest;});}
  if(a==='add-group'){const type=el.dataset.type,num=Math.max(0,...list(type).map(g=>Number(g.slot)||0))+1,g=newGroup(type,num,[]);while(group(g.id))g.id=type+'-'+(++sequence);state.groups.push(g);render();touch();$('group-'+g.id)?.scrollIntoView({block:'center'});document.querySelector(`[data-name="${g.id}"]`)?.focus();return;}
  if(a==='delete-group')return deleteGroup(el.dataset.id);
@@ -1231,7 +1283,7 @@ document.addEventListener('input',event=>{if(readonly)return;const el=event.targ
  if(el.dataset.name){const g=group(el.dataset.name);g.name=el.value;g.auto=false;el.classList.remove('is-invalid');el.closest('tr').classList.remove('is-auto');el.closest('td').querySelector('.auto-mark')?.remove();touch();}
 });
 document.addEventListener('change',event=>{if(readonly)return;const el=event.target;
- if(el.dataset.name){render();return;}
+ if(el.dataset.name){el.value=el.value.trim();group(el.dataset.name).name=el.value;renderRelations();drawTopology();return;}
  if(el.dataset.gen){autoConfig[el.dataset.gen]=el.value;paintGenerator();return;}
  if(el.name==='generateMode'){autoConfig.mode=el.value;paintGenerator();return;}
  if(el.dataset.conflict!==undefined){$('resubmit').disabled=!pendingSave.conflicts.every((c,i)=>document.querySelector('[name="conflict'+i+'"]:checked'));return;}
@@ -1250,11 +1302,6 @@ render();
 const target=params.get('group')||params.get('dev');
 if(target){const g=group(target)||state.groups.find(g=>g.name.replace(/\s/g,'')===target.replace(/\s/g,''))||state.groups.find(g=>g.members.includes(target));if(g){selected=g.id;render();setTimeout(()=>{const rel=params.get('rel'),el=(rel?$('rel-'+rel+'-'+g.id):null)||$('group-'+g.id);if(el){el.classList.add('located');el.scrollIntoView({block:'center'});el.querySelector('input,select')?.focus();}},80);}else toast('未找到对应分组，请检查配置');}
 if(back){const link=document.createElement('button');link.className='return-link';link.textContent=Store.backLabel(back);link.onclick=()=>leave(back);(document.querySelector('.page-header-right')||document.querySelector('.page-header')).append(link);}
-// 草稿恢复：只提示基于最新已保存版本、且确有修改的草稿；过期或无修改的草稿直接清理，按已保存配置打开。
-if(staleDraft||(recovery&&recovery.baseSnapshot&&params.get('resume')!=='1'&&!Store.diff(recovery.baseSnapshot,recovery).length)){Store.clearDraft();if(staleDraft)toast('草稿早于最新已保存配置，已按已保存配置打开');}
-else if(!readonly&&recovery&&params.get('resume')!=='1'){
- const main=$('mainContent'),bar=document.createElement('div');bar.className='banner';bar.innerHTML=anno('ux','未保存修改',['有同一配置未保存的草稿时，先选择恢复或丢弃。','恢复后按草稿开始编辑时的已保存版本做冲突检查；草稿早于最新已保存配置时不再提示，直接按已保存配置打开。','丢弃仅清理草稿，保留已保存的配置。'],'需求文档 ·《冷站配置需求文档》§4.7')+'有未保存的修改：<button class="btn" id="restoreDraft">恢复</button> <button class="btn" id="discardDraft">丢弃</button>';Array.from(main.children).forEach(el=>el.inert=true);main.prepend(bar);const reload=resume=>{const q=new URLSearchParams(location.search);q.set('resume',resume?'1':'0');location.replace(location.pathname+'?'+q);};$('restoreDraft').onclick=()=>reload(true);$('discardDraft').onclick=()=>{Store.clearDraft();reload(false);};
-}
 
 </script>
 <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="冷站配置"></script>

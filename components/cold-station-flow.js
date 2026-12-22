@@ -1,5 +1,5 @@
 /* 冷站配置四步主线（内网可用，无依赖）：步骤定义、步骤地址、步骤条、页头标签、底栏样式。
- * 四步：1 系统信息 · 2 系统拓扑（分组、设备关联、群控系统、供水关系）· 3 属性配置（按物模型类型配置设备和分组属性）· 4 测点表达式。校验与预览不在主线内：列表和第 1–4 步底栏最左侧「校验与预览 ↗」都在浏览器新标签页打开（VERIFY 页，同一配置复用同一个标签页）。
+ * 四步：1 系统信息 · 2 系统拓扑（分组、设备关联、群控系统、供水关系）· 3 属性配置（按物模型类型配置设备和分组属性）· 4 测点表达式。校验与预览不在主线内：列表和第 1–4 步底栏最左侧「校验与预览 ↗」都在浏览器新标签页打开（每次独立打开）。
  * 规则：每步可保存，保存即生效（寻优读已保存配置）；配置首次保存后，步骤条任意一步都可直接点进；
  * 首次保存前只能停留在第 1 步。离开当前步（上一步 / 下一步 / 点步骤条）时先自动保存本步修改，保存失败则留在本步。
  * API（挂在 window.ColdStationFlow）：
@@ -10,7 +10,7 @@
  *   bind(root,onGo(step))                               步骤条点击，onGo 负责先保存再跳转
  *   title(store,id,readonly)->'新建冷站配置'|'编辑冷站配置'|'查看冷站配置'
  *   savedMessage(store,id)->string                      保存成功提示文案
- *   verifyTarget(id)->string / openVerify(id)           校验与预览标签页名称（coldStationVerify-<id>）/ 在该标签页打开
+ *   openVerify(id) 每次新开只读页。guardEdits(changed) 为未保存修改注册离开提示，返回放弃修改并跳转的方法。
  *   mountVerify(footer,{store,id,readonly,beforeOpen(go)}) 第 1–4 步底栏最左侧加「校验与预览 ↗」：beforeOpen 里先保存本步，成功后调 go()
  * 底栏统一用 <footer class="csf-footer">，按钮顺序：返回列表 · 上一步 · 保存 · 下一步：下一步名称（主按钮在最右）；第 4 步最后为「完成」，回列表。
  */
@@ -47,9 +47,22 @@
     return VERIFY + (qs ? '?' + qs : '');
   }
 
-  // 校验与预览：在浏览器新标签页打开，同一配置复用同一个标签页；页内按已保存配置执行，原页面保存后自动重新校验。
-  function verifyTarget(id) { return 'coldStationVerify-' + id; }
-  function openVerify(id) { if (!id) return null; var w = global.open(verifyUrl(id), verifyTarget(id)); if (w && w.focus) w.focus(); return w; }
+  // 每个预览标签页独立读取和监听同一配置。
+  function openVerify(id) { if (id) global.open(verifyUrl(id), '_blank', 'noopener'); }
+  function guardEdits(changed) {
+    function warn(e) {
+      if (!changed()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    }
+    global.addEventListener('beforeunload', warn);
+    // 从浏览器的往返缓存恢复时同样重新读已保存值。
+    global.addEventListener('pageshow', function (e) { if (e.persisted) global.location.reload(); });
+    return function discardAndLeave(url) {
+      global.removeEventListener('beforeunload', warn);
+      global.location.href = url;
+    };
+  }
   function mountVerify(footer, o) {
     o = o || {};
     if (!footer || footer.querySelector('[data-flow-verify]')) return;
@@ -132,5 +145,5 @@
   }
   injectCss();
 
-  global.ColdStationFlow = Object.freeze({ STEPS: STEPS, LIST: LIST, VERIFY: VERIFY, url: url, verifyUrl: verifyUrl, stepper: stepper, bind: bind, title: title, savedMessage: savedMessage, verifyTarget: verifyTarget, openVerify: openVerify, mountVerify: mountVerify });
+  global.ColdStationFlow = Object.freeze({ STEPS: STEPS, LIST: LIST, VERIFY: VERIFY, url: url, verifyUrl: verifyUrl, stepper: stepper, bind: bind, title: title, savedMessage: savedMessage, guardEdits: guardEdits, openVerify: openVerify, mountVerify: mountVerify });
 })(window);

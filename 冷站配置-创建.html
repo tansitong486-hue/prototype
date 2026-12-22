@@ -641,15 +641,15 @@ button.back-link{background:none;border:0;padding:0;font-family:inherit;cursor:p
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const params=new URLSearchParams(location.search), readonly=params.get('mode')==='view';
 let mode=params.get('mode')||(params.has('id')?'edit':'new');
-const Store=window.ColdStationStore, Flow=window.ColdStationFlow, pending=Store.pendingDraft();
-const configId=params.get('id')||(/^N\d+$/.test(pending?.id||'')?pending.id:null)||Store.nextId();
+const Store=window.ColdStationStore, Flow=window.ColdStationFlow;
+const configId=params.get('id')||Store.nextId();
 const back=Store.safeBack(params.get('back'));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=v=>JSON.parse(JSON.stringify(v));
 const FILES={list:'冷站配置-列表.html',one:'冷站配置-创建.html',two:'冷站配置-创建-步骤2.html',three:'冷站配置-创建-步骤3.html',verify:'冷站配置-配置校验.html',expression:'冷站配置-测点表达式.html'};
 const systems=Store.listConfigs();
 function anno(module,items,section='4.3',kind='field',inferred=false){const tag={field:'字段说明',ux:'交互说明',data:'数据逻辑',edge:'边界与异常',state:'状态说明'}[kind];return `<div class="anno anno-${kind}" data-version="v3.0"><span class="anno-tag">${tag}</span><span class="anno-version">v3.0</span><span class="anno-source">${inferred?'产品推断':'需求文档 ·《冷站配置需求文档》§'+section}</span><div class="anno-body"><p><b>关联模块：</b>${module}</p><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;}
-function version(desc,page){return `<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.1–4.6</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-11-23</p><p><b>变更概述：</b>${desc}</p><p><b>本页说明：</b>${page}</p></div></div>`;}
+function version(desc,page){return `<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.1–4.7</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-22</p><p><b>变更概述：</b>${desc}</p><p><b>本页说明：</b>${page}</p></div></div>`;}
 let toastTimer;
 function toast(message,link){const el=$('#toast');el.innerHTML=esc(message)+(link?` <a href="${esc(link)}">去校验 →</a>`:'');el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),link?10000:3500);}
 let modalCallback=null, previousFocus=null;
@@ -658,14 +658,11 @@ function closeModal(){$('#modal').classList.remove('is-open');modalCallback=null
 $('#modalClose').onclick=closeModal;$('#modalCancel').onclick=closeModal;$('#modalConfirm').onclick=()=>modalCallback?.();
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal'))closeModal();});
 document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('is-open'))return;if(e.key==='Escape')closeModal();if(e.key==='Tab'){const els=$$('#modal button:not([disabled]):not([hidden]),#modal input:not([disabled]),#modal select:not([disabled]),#modal a[href]').filter(x=>x.getClientRects().length);if(!els.length)return;const first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-function loadDraft(){return Store.getDraft(configId);}
 function isSaved(){return !!Store.getEffective(configId);}
-// 本页草稿只用于异常关闭后恢复；离开本步（保存或放弃）时清理。
-function dropDraft(){const p=Store.pendingDraft();if(p&&p.id===configId)Store.clearDraft();}
 // 返回列表 / 页头返回：本步没有未保存修改直接返回；有修改三选一。
-function leave(target){if(readonly||!computeDirty()){if(!readonly)dropDraft();location.href=target;return;}
+function leave(target){if(readonly||!computeDirty()){location.href=target;return;}
  openModal('保存修改后返回？',anno('返回确认弹窗；入口：返回列表、页头返回',['本步没有未保存的修改时直接返回，不弹窗。','继续编辑：关闭弹窗，留在本步。','不保存，返回：放弃本步未保存的修改，已保存的配置不变；新建配置首次保存前放弃则不创建。','保存并返回：按保存规则校验，通过后保存并返回；被拦则留在本步并定位问题。'],'4.7','ux')+'<p>当前步骤有未保存的修改。</p>',()=>{closeModal();if(save())location.href=target;},'保存并返回');
- $('#modalCancel').textContent='继续编辑';const alt=$('#modalAlt');alt.textContent='不保存，返回';alt.hidden=false;alt.onclick=()=>{closeModal();dropDraft();location.href=target;};}
+ $('#modalCancel').textContent='继续编辑';const alt=$('#modalAlt');alt.textContent='不保存，返回';alt.hidden=false;alt.onclick=()=>{closeModal();discardAndLeave(target);};}
 function initAnnotations(){ $('#annoToggle').onclick=()=>{document.body.classList.toggle('annotation-mode');$('#annoToggle').textContent=document.body.classList.contains('annotation-mode')?'退出批注':'批注';};$('#annoVersion').onchange=()=>{const v=$('#annoVersion').value;$$('.anno').forEach(a=>a.classList.toggle('anno-filter-hidden',v!=='all'&&a.dataset.version!==v));}; }
 initAnnotations();
 
@@ -693,24 +690,23 @@ function propHtml(p,v,key,disabled=false,edited=false,section='4.3'){const missi
 return `<div class="prop-item ${missing?'is-missing':''} ${err?'is-invalid':''} ${edited?'is-edited':''}" data-field="${key}-${p.id}">${propAnnotation(p,section)}<label class="prop-label" for="field-${key}-${p.id}">${p.required?'<span class="required">*</span>':''}${p.name}<span class="edit-tag">已修改</span></label><div class="prop-value">${input}${p.unit?`<span class="prop-unit">${esc(p.unit)}</span>`:''}</div><span class="prop-err">${esc(err)}</span></div>`;}
 function updatePropUI(el,p,v,changed){const item=el.closest('.prop-item');item.classList.toggle('is-missing',p.required&&empty(v));item.classList.toggle('is-invalid',!!propError(p,v));item.classList.toggle('is-edited',changed);item.querySelector('.prop-err').textContent=propError(p,v);el.setAttribute('aria-invalid',!!propError(p,v));}
 
-let draft=freshDraft(configId);const persisted=loadDraft();
+let draft=freshDraft(configId);
 // 未保存修改的判断基线：已保存配置对比 baseSnapshot；新建首次保存前对比空白表单。
 function sig(d){return JSON.stringify({name:d.name,hvac:d.hvac,systemType:d.systemType,includes:d.includes,attributes:d.attributes,newHvac:d.newHvac||null});}
 const pristine=sig(draft);
 function computeDirty(){if(readonly)return false;if(draft.baseSnapshot)return Store.diff(draft.baseSnapshot,draft).length>0;return sig(draft)!==pristine;}
-if(!readonly&&params.get('resume')==='1'&&persisted)draft=persisted;
 
 if(!Store.getEffective(configId)&&!Array.isArray(draft.devices)){draft.devices=[];draft.topology={groups:[],relations:[]};}
 let dirty=computeDirty();
-$('#versionHead').innerHTML=version('新增冷站配置系统信息与系统属性；冷站配置为四步主线，每步可保存；系统类型在第 2 步关联设备前可改、关联设备后锁定。','四步主线第 1 步「系统信息」，支持新建和编辑。每步都能保存，保存即生效，寻优读取已保存配置；首次保存后步骤条四步都可直接进入。');
+$('#versionHead').innerHTML=version('仅创建最终选中的新增暖通空调系统。冷站配置为四步主线，每步可保存；系统类型在第 2 步关联设备前可改、关联设备后锁定。','四步主线第 1 步「系统信息」，支持新建和编辑。每步都能保存，保存即生效，寻优读取已保存配置；首次保存后步骤条四步都可直接进入。');
 function renderHead(){const saved=Store.getEffective(configId);$('#pageTitle').textContent=Flow.title(Store,configId,readonly);$('#pageSub').textContent=(saved?.name||'新建冷水系统')+' · '+(draft.systemType==='air'?'风冷':'水冷')+' · 系统信息';$('#steps').innerHTML=Flow.stepper({current:1,id:configId,store:Store,readonly});}
 renderHead();
 $('#basicAnno').innerHTML=anno('系统信息',['所属暖通空调系统必选：冷水系统挂在能效视图的暖通空调系统下。设备可分布在不同空间，不按空间限定。','冷水系统名称必填；系统类型必选。','所属暖通空调系统首次保存后不可修改；系统类型在第 2 步关联设备前可改，关联了设备后不可改。','系统包含可多选，按水冷或风冷显示对应项目。'],'4.2','field');
-$('#spaceAnno').innerHTML=anno('所属暖通空调系统',['下拉为能效视图：一级节点下列出已有的暖通空调系统，只能选暖通空调系统。','一级节点下没有合适的暖通空调系统时，点「新增暖通空调系统」填写名称（必填，同一节点下不重名）；随本步保存一起创建，未保存就离开则不创建。','配置首次保存后（含能效视图创建集合时已建好的配置）及查看时不可修改；编辑时置灰，悬停提示「首次保存后不可修改」。'],'4.2','field');
+$('#spaceAnno').innerHTML=anno('所属暖通空调系统',['下拉为能效视图：一级节点下列出已有的暖通空调系统，只能选暖通空调系统。','一级节点下没有合适的暖通空调系统时，点「新增暖通空调系统」填写名称（必填，同一节点下不重名）；保存时仍选中该项才一起创建。改选已有系统、放弃或保存失败均不创建。','配置首次保存后（含能效视图创建集合时已建好的配置）及查看时不可修改；编辑时置灰，悬停提示「首次保存后不可修改」。'],'4.2','field');
 $('#nameAnno').innerHTML=anno('冷水系统名称',['名称必填，空白不作为有效名称。','保存后仍可修改；查看只读显示。','保存或离开本步时未填则拦截并定位本项。'],'4.2','field');
 $('#typeAnno').innerHTML=anno('系统类型',['水冷冷水系统与风冷冷水系统二选一。','水冷可包含板换、二次泵、蓄冷罐；风冷可包含二次泵、蓄冷罐。','切换类型即时刷新可选项、制冷模式范围与冷却水主管设计压差。','关联设备前可改（含已保存的配置）；关联了设备后不可改，选项置灰，悬停提示「已关联设备，系统类型不可修改；需先在第 2 步「系统拓扑」解除全部设备关联」。'],'4.2','field');
 $('#includeAnno').innerHTML=anno('系统包含',['决定第 2 步出现哪些分组、第 3 步出现哪些属性分区；保存本步只创建冷水系统，不生成分组。','已保存的配置取消勾选前检查引用；被引用不可移除并列出引用位置。','未被引用允许移除，同时清理分组成员与连线，设备和属性保留。'],'4.8','field');
-$('#actionsAnno').innerHTML=anno('底部操作',['按钮依次为「返回列表 · 保存 · 下一步：系统拓扑」，主按钮在最右；最左侧「校验与预览 ↗」先保存本步（被拦则不打开），再在浏览器新标签页打开校验与预览，同一配置复用同一个标签页。','保存：所属暖通空调系统、冷水系统名称未填或属性格式错误时拦截并定位；必填属性未填只标红，留待配置校验。保存即生效，寻优运行中的系统提示下一轮寻优按新配置执行。','首次保存后步骤条四步都可直接点；下一步、点步骤条时先自动保存本步修改，被拦则留在本步。','返回列表、页头返回：没有修改直接回列表；有修改弹窗「继续编辑 / 不保存，返回 / 保存并返回」。'],'4.7','ux');
+$('#actionsAnno').innerHTML=anno('底部操作',['未保存的修改只在本页保留。刷新或关闭前由浏览器提示，放弃后重新进入只加载已保存值。','按钮依次为「返回列表 · 保存 · 下一步：系统拓扑」，主按钮在最右；最左侧「校验与预览 ↗」先保存本步（被拦则不打开），再在浏览器新标签页打开校验与预览，每次独立打开。','保存：所属暖通空调系统、冷水系统名称未填或属性格式错误时拦截并定位；必填属性未填只标红，留待配置校验。保存即生效，寻优运行中的系统提示下一轮寻优按新配置执行。','首次保存后步骤条四步都可直接点；下一步、点步骤条时先自动保存本步修改，被拦则留在本步。','返回列表、页头返回：没有修改直接回列表；有修改弹窗「继续编辑 / 不保存，返回 / 保存并返回」。'],'4.7','ux');
 $('#attributeAnno').innerHTML=anno('系统属性',['按标准物模型静态数据展示水冷 11 项。','风冷制冷模式范围固定为压缩制冷且只读，不展示冷却水主管设计压差。','枚举用下拉、数值带单位；修改即标记，格式错误即提示；保存后清除修改标记。','从配置校验等页面定位到属性时，滚动并高亮对应属性格。'],'4.2','data');
 $('#spaceValue').textContent=draft.hvac||'请选择能效视图中的暖通空调系统';$('#name').value=draft.name;
 // 所属暖通空调系统首次保存后锁定；系统类型关联了设备后锁定（按已保存配置的设备判断）。
@@ -723,7 +719,7 @@ function suggestHvacName(node){let name='暖通空调系统',i=2;while(node.hvac
 function hvacNodes(){const tree=Store.hvacTree(),p=draft.newHvac;if(p){const n=tree.find(x=>x.name===p.parent);if(n&&!n.hvac.includes(p.name))n.hvac.push(p.name);}return tree;}
 function renderHvacTree(){const p=draft.newHvac;$('#spaceTree').innerHTML='<div class="tree-caption">能效视图</div>'+hvacNodes().map(n=>`<div class="tree-group tree-root"><span>▾ ${esc(n.name)}</span><button type="button" class="tree-add" data-hvac-add="${esc(n.name)}">＋ 新增暖通空调系统</button></div>${n.hvac.map(h=>{const path=n.name+' / '+h,isNew=p&&p.parent===n.name&&p.name===h;return `<button type="button" class="tree-node${draft.hvac===path?' selected':''}" data-hvac="${esc(path)}" role="option" aria-selected="${draft.hvac===path}">${esc(h)}${isNew?'<span class="tree-tag">新增 · 随配置保存创建</span>':''}</button>`;}).join('')||(addingHvac===n.name?'':'<div class="tree-empty">暂无暖通空调系统</div>')}${addingHvac===n.name?`<div class="tree-add-form"><input class="field-control" id="hvacNewName" value="${esc(suggestHvacName(n))}" maxlength="40" aria-label="新暖通空调系统名称"><button type="button" class="btn btn-primary" data-hvac-confirm="${esc(n.name)}">确定</button><button type="button" class="btn" data-hvac-cancel="1">取消</button><span class="field-error" id="hvacNewError"></span></div>`:''}`).join('');}
 function pickHvac(path){draft.hvac=path;if(draft.newHvac&&path!==draft.newHvac.parent+' / '+draft.newHvac.name)delete draft.newHvac;$('#spaceValue').textContent=path;closeHvacTree();$('#spaceButton').classList.remove('invalid');$('#spaceError').textContent='';touch();}
-function confirmNewHvac(parent){const name=$('#hvacNewName').value.trim(),node=Store.hvacTree().find(n=>n.name===parent);if(!name){$('#hvacNewError').textContent='请输入暖通空调系统名称';return;}if(node?.hvac.includes(name)){$('#hvacNewError').textContent='该节点下已有同名暖通空调系统';return;}draft.newHvac={parent,name};addingHvac=null;pickHvac(parent+' / '+name);toast('已新增「'+name+'」，随本次配置保存一起创建');}
+function confirmNewHvac(parent){const name=$('#hvacNewName').value.trim(),node=Store.hvacTree().find(n=>n.name===parent);if(!name){$('#hvacNewError').textContent='请输入暖通空调系统名称';return;}if(node?.hvac.includes(name)){$('#hvacNewError').textContent='该节点下已有同名暖通空调系统';return;}draft.newHvac={parent,name};addingHvac=null;pickHvac(parent+' / '+name);toast('已选中「'+name+'」，保存时仍选中才会创建');}
 $('#spaceButton').onclick=()=>{const open=$('#spaceTree').hidden;if(open){addingHvac=null;renderHvacTree();}$('#spaceTree').hidden=!open;$('#spaceButton').setAttribute('aria-expanded',open);};
 $('#spaceTree').addEventListener('click',e=>{e.stopPropagation();const t=e.target.closest('button');if(!t)return;
  if(t.dataset.hvac)return pickHvac(t.dataset.hvac);
@@ -732,7 +728,7 @@ $('#spaceTree').addEventListener('click',e=>{e.stopPropagation();const t=e.targe
  if(t.dataset.hvacConfirm)confirmNewHvac(t.dataset.hvacConfirm);});
 $('#spaceTree').addEventListener('keydown',e=>{if(e.target.id!=='hvacNewName')return;if(e.key==='Enter'){e.preventDefault();confirmNewHvac(e.target.closest('.tree-add-form').querySelector('[data-hvac-confirm]').dataset.hvacConfirm);}if(e.key==='Escape'){e.stopPropagation();addingHvac=null;renderHvacTree();}});
 document.addEventListener('click',e=>{if(!e.target.closest('.space-picker'))$('#spaceTree').hidden=true;});
-function touch(){draft.type=draft.systemType;draft.systemIncludes=clone(draft.includes);draft.systemName=draft.name;dirty=computeDirty();if(!readonly)Store.setDraft(draft);}
+function touch(){draft.type=draft.systemType;draft.systemIncludes=clone(draft.includes);draft.systemName=draft.name;dirty=computeDirty();}
 $('#name').oninput=()=>{draft.name=$('#name').value;$('#name').classList.remove('invalid');$('#nameError').textContent='';touch();};
 function renderChoices(){$('#systemTypes').innerHTML=['water','air'].map(t=>`<label class="pill ${draft.systemType===t?'selected':''}"><input type="radio" name="systemType" value="${t}" ${draft.systemType===t?'checked':''} ${readonly||hasDevices()?'disabled':''}>${t==='water'?'水冷冷水系统':'风冷冷水系统'}</label>`).join('');$('#systemTypes').title=!readonly&&hasDevices()?'已关联设备，系统类型不可修改；需先在第 2 步「系统拓扑」解除全部设备关联':'';$('#includes').innerHTML=(draft.systemType==='water'?['板换','二次泵','蓄冷罐']:['二次泵','蓄冷罐']).map(x=>`<label class="check-pill ${draft.includes.includes(x)?'selected':''}"><input type="checkbox" value="${x}" ${draft.includes.includes(x)?'checked':''} ${readonly?'disabled':''}>${x}</label>`).join('');
 $$('[name="systemType"]').forEach(el=>el.onchange=()=>{const next=el.value,lost=next==='air'?(draft.topology?.groups||[]).filter(g=>['cool','tower'].includes(g.type)):[];if(!lost.length){applySystemType(next);return;}
@@ -746,29 +742,21 @@ let originalAttributes=clone(draft.baseSnapshot?.attributes||draft.attributes);
 function renderProps(){$('#systemProps').innerHTML=visibleSystemProps(draft).map(p=>propHtml(p,draft.attributes[p.id],'system',readonly||(draft.systemType==='air'&&p.id==='coolmode'),JSON.stringify(draft.attributes[p.id])!==JSON.stringify(originalAttributes[p.id]),'4.2')).join('');$$('#systemProps [data-prop]').forEach(el=>{const handle=()=>{const p=DEFS['水冷冷水系统'].find(x=>x.id===el.dataset.prop),v=el.multiple?Array.from(el.selectedOptions).map(o=>o.value):el.value;draft.attributes[p.id]=v;updatePropUI(el,p,v,JSON.stringify(v)!==JSON.stringify(originalAttributes[p.id]));touch();};el.addEventListener(el.tagName==='SELECT'?'change':'input',handle);});}
 function validate(){let target=null;if(!draft.hvac){$('#spaceError').textContent='请选择所属暖通空调系统';$('#spaceButton').classList.add('invalid');target=$('#spaceButton');}if(!String(draft.name||'').trim()){$('#nameError').textContent='请输入冷水系统名称';$('#name').classList.add('invalid');target??=$('#name');}if(target){target.focus();target.scrollIntoView({block:'center',behavior:'smooth'});toast('请补齐必填的系统信息');return false;}const errors=visibleSystemProps(draft).filter(p=>propError(p,draft.attributes[p.id]));if(errors.length){target=$(`[data-key="system"][data-prop="${errors[0].id}"]`);target.focus();target.scrollIntoView({block:'center',behavior:'smooth'});toast(`${errors.length} 项属性格式不正确`);return false;}return true;}
 // 保存即生效：写入已保存配置；之后以新保存版本为基线继续编辑。新建首次保存后地址带上配置编号。
-function save(){if(readonly||!validate())return false;const wasNew=!isSaved();try{Store.saveStep(draft,1);}catch(error){toast('保存失败：'+(error?.message||error));return false;}
- dropDraft();draft=freshDraft(configId);originalAttributes=clone(draft.attributes);dirty=false;
+function save(){if(readonly)return false;
+ if(params.has('id')&&!isSaved()){toast('冷水系统不存在，请返回列表。');return false;}
+ if(!validate())return false;const wasNew=!isSaved();try{Store.saveStep(draft,1);}catch(error){toast('保存失败：'+(error?.message||error));return false;}
+ draft=freshDraft(configId);originalAttributes=clone(draft.attributes);dirty=false;
  if(wasNew){mode='edit';try{history.replaceState(null,'',Flow.url(1,{id:configId,mode:'edit',back}));}catch{}}
  $('#name').value=draft.name;$('#spaceValue').textContent=draft.hvac||'请选择能效视图中的暖通空调系统';applyLocks();renderHead();renderChoices();renderProps();toast(Flow.savedMessage(Store,configId));return true;}
 // 上一步 / 下一步 / 点步骤条：本步有未保存修改先保存，保存被拦留在本步。
-function goStep(step){const url=Flow.url(step,{id:configId,mode:readonly?'view':'edit',back});if(!readonly){if(!isSaved()||computeDirty()){if(!save())return;}else dropDraft();}location.href=url;}
+function goStep(step){const url=Flow.url(step,{id:configId,mode:readonly?'view':'edit',back});if(!readonly){if(!isSaved()||computeDirty()){if(!save())return;}}location.href=url;}
 $('#next').onclick=()=>goStep(2);$('#save').hidden=readonly;$('#save').onclick=()=>save();Flow.bind($('#steps'),goStep);Flow.mountVerify(document.querySelector('.csf-footer'),{store:Store,id:()=>configId,readonly,beforeOpen:go=>{if(!isSaved()||computeDirty()){if(!save())return;}go();}});
 $('#backBtn').onclick=()=>leave(Flow.LIST);$('#backList').onclick=()=>leave(Flow.LIST);
 renderChoices();renderProps();
 
 
 const targetAttr=params.get('attr');if(targetAttr){const el=document.getElementById('field-system-'+targetAttr);if(el){el.closest('.prop-item').classList.add('located');setTimeout(()=>{const box=el.closest('.prop-item');(el.hidden?box:el).scrollIntoView({block:'center'});(el.hidden?box.querySelector('input:not([disabled])'):el)?.focus();},50);}else toast('当前系统不适用此属性');}
-// 单独进入时只读生效快照；必须明确选择后才恢复同 ID 草稿。
-function offerDraftRecovery(){
- const old=Store.getDraft(configId);if(readonly||!old||params.get('resume')==='1')return;
- const main=document.querySelector('main.main');const bar=document.createElement('div');bar.className='banner';
- bar.innerHTML=anno('未保存修改',['同一配置有未保存草稿时，可恢复继续编辑或丢弃。','恢复后保留进入编辑时的保存版本作为基线。','丢弃只清理草稿，已保存配置保持不变。'],'4.7','ux')+'有未保存的修改：<button class="btn" id="restoreDraft">恢复</button> <button class="btn" id="discardDraft">丢弃</button>';
- const children=Array.from(main.children);children.forEach(el=>el.inert=true);main.prepend(bar);
- const reload=resume=>{const q=new URLSearchParams(location.search);q.set('id',configId);q.set('mode',mode);q.set('resume',resume?'1':'0');location.replace(location.pathname+'?'+q);};
- bar.querySelector('#restoreDraft').onclick=()=>reload(true);bar.querySelector('#discardDraft').onclick=()=>{Store.clearDraft();reload(false);};
-}
-if(back){const link=document.createElement('a');link.className='return-link';link.textContent=Store.backLabel(back);link.href=back;link.onclick=e=>{if(readonly)return;e.preventDefault();leave(back);};(document.querySelector('.page-header-right')||document.querySelector('.page-header')).append(link);}
-offerDraftRecovery();
+const discardAndLeave=Flow.guardEdits(computeDirty);
 
 
 // 多选属性：可见的勾选胶囊同步到隐藏的 select，沿用原有 change 处理

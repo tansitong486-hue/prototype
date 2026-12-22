@@ -503,15 +503,14 @@ button.action-link{background:none;border:0;padding:0;font-family:inherit;line-h
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const params=new URLSearchParams(location.search), mode=params.get('mode')||(params.has('id')?'edit':'new'), readonly=mode==='view';
-const Store=window.ColdStationStore, pending=Store.pendingDraft();
-const configId=params.get('id')||((params.get('from')==='energyView'||/^N\d+$/.test(pending?.id||''))?pending?.id:null)||Store.nextId();
+const Store=window.ColdStationStore;
 const back=Store.safeBack(params.get('back'));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=v=>JSON.parse(JSON.stringify(v));
 const Flow=window.ColdStationFlow;
 const systems=Store.listConfigs();
 function anno(module,items,section='4.3',kind='field',inferred=false){const tag={field:'字段说明',ux:'交互说明',data:'数据逻辑',edge:'边界与异常',state:'状态说明'}[kind];return `<div class="anno anno-${kind}" data-version="v3.0"><span class="anno-tag">${tag}</span><span class="anno-version">v3.0</span><span class="anno-source">${inferred?'产品推断':'需求文档 ·《冷站配置需求文档》§'+section}</span><div class="anno-body"><p><b>关联模块：</b>${module}</p><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;}
-function version(desc,page){return `<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.1、§4.7</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-11-17</p><p><b>变更概述：</b>${desc}</p><p><b>本页说明：</b>${page}</p></div></div>`;}
+function version(desc,page){return `<div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.1、§4.7</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-22</p><p><b>变更概述：</b>${desc}</p><p><b>本页说明：</b>${page}</p></div></div>`;}
 let toastTimer;
 function toast(message,link){const el=$('#toast');el.innerHTML=esc(message)+(link?` <a href="${esc(link)}">校验与预览 →</a>`:'');el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),link?10000:3500);}
 let modalCallback=null, previousFocus=null;
@@ -520,26 +519,13 @@ function closeModal(){$('#modal').classList.remove('is-open');modalCallback=null
 $('#modalClose').onclick=closeModal;$('#modalCancel').onclick=closeModal;$('#modalConfirm').onclick=()=>modalCallback?.();
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal'))closeModal();});
 document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('is-open'))return;if(e.key==='Escape')closeModal();if(e.key==='Tab'){const els=$$('#modal button:not([disabled]):not([hidden]),#modal input:not([disabled]),#modal select:not([disabled]),#modal a[href]').filter(x=>x.getClientRects().length);if(!els.length)return;const first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-function loadDraft(){return Store.getDraft(configId);}
-function saveDraft(d){if(!readonly)Store.setDraft(d);return true;}
-function navUrl(file,extra={}){const q=new URLSearchParams({id:configId,mode,...(!readonly?{resume:'1'}:{}),...(back?{back}:{}),...extra});return file+'?'+q;}
 function initAnnotations(){ $('#annoToggle').onclick=()=>{document.body.classList.toggle('annotation-mode');$('#annoToggle').textContent=document.body.classList.contains('annotation-mode')?'退出批注':'批注';};$('#annoVersion').onchange=()=>{const v=$('#annoVersion').value;$$('.anno').forEach(a=>a.classList.toggle('anno-filter-hidden',v!=='all'&&a.dataset.version!==v));}; }
 initAnnotations();
 
-function removeDraftMembers(d,ids,removeTypes=[]){
- const set=new Set(ids);d.detachedDevices=d.detachedDevices||{};
- for(const item of d.devices||[])if(set.has(item.id))d.detachedDevices[item.id]=clone(item);
- if(!d.topology?.groups)return;
- const deleted=d.topology.groups.filter(g=>removeTypes.includes(g.type)).map(g=>g.id);
- d.topology.groups=d.topology.groups.filter(g=>!removeTypes.includes(g.type));
- const emptyGroups=[];for(const g of d.topology.groups){const old=g.members.length;g.members=g.members.filter(id=>!set.has(id));if(old&&!g.members.length)emptyGroups.push(g.id);}
- const invalid=new Set([...deleted,...emptyGroups]);
- if(Array.isArray(d.topology.relations))d.topology.relations=d.topology.relations.filter(r=>!invalid.has(r.from)).map(r=>({...r,to:(r.to||[]).filter(id=>!invalid.has(id))}));
-}
 
 let rows=Store.listConfigs();
-$('#versionHead').innerHTML=version('新增冷站配置列表。冷站配置按四步主线完成：系统信息 → 系统拓扑 → 属性配置 → 测点表达式，每步保存即生效；校验与预览从列表进入。','一个冷水系统一行；新建和编辑都从第 1 步开始，首次保存后可用步骤条进入任一步；校验与预览每次打开重新执行。');
-$('#listAnno').innerHTML=anno('冷站配置列表 · 列说明',['一个冷水系统一行：名称、系统类型、所属暖通空调系统（能效视图节点）、制冷单元数、设备台数（总数 + 分类）、最近修改时间。','能效视图已有的冷水系统直接出现在列表，打开即回填现有设备、属性和关系。','不显示配置状态和校验结论：配置中途停下时，已保存的部分即正式配置；校验结果在每次打开校验与预览时重新计算。'],'4.1','field')+anno('冷站配置列表 · 操作',['编辑（含点击名称）：进入第 1 步；首次保存过的配置可用步骤条进入任一步。','校验与预览 ↗：在浏览器新标签页打开校验与预览（同一配置复用同一个标签页），含「配置校验」「组态预览」两个页签，每次打开重新执行校验；编辑页底栏也有同一入口。','删除：被仿真模型、安全边界、寻优策略或能源拓扑引用时不能删除并列出引用方；未被引用时确认后删除冷水系统、下级分组和供水关系，设备和设备属性保留。','新建冷站配置：进入第 1 步，首次保存后列表出现该行。'],'4.1','ux');
+$('#versionHead').innerHTML=version('冷水系统与能效视图同步增删，预览每次独立打开。冷站配置按四步主线完成：系统信息 → 系统拓扑 → 属性配置 → 测点表达式，每步保存即生效；校验与预览从列表进入。','一个冷水系统一行；新建和编辑都从第 1 步开始，首次保存后可用步骤条进入任一步；校验与预览每次打开重新执行。');
+$('#listAnno').innerHTML=anno('冷站配置列表 · 列说明',['一个冷水系统一行：名称、系统类型、所属暖通空调系统（能效视图节点）、制冷单元数、设备台数（总数 + 分类）、最近修改时间。','能效视图的冷水系统与本列表共用数据。新增成功后出现，删除成功后移除，取消或失败不改变列表。两处删除均检查引用。删除后旧页面不能写入新建的同名系统。','不显示配置状态和校验结论：配置中途停下时，已保存的部分即正式配置；校验结果在每次打开校验与预览时重新计算。'],'4.1','field')+anno('冷站配置列表 · 操作',['编辑（含点击名称）：进入第 1 步；首次保存过的配置可用步骤条进入任一步。','校验与预览 ↗：在浏览器新标签页打开校验与预览（每次独立打开），含「配置校验」「组态预览」两个页签，每次打开重新执行校验；编辑页底栏也有同一入口。','删除：被仿真模型、安全边界、寻优策略或能源拓扑引用时不能删除并列出引用方；未被引用时确认后删除冷水系统、下级分组和供水关系，设备和设备属性保留。','新建冷站配置：进入第 1 步，首次保存后列表出现该行。'],'4.1','ux');
 $('#filterAnno').innerHTML=anno('列表搜索与原型演示',['按系统名称搜索并可按水冷、风冷筛选；无匹配显示空态。','“重置演示”清空搜索与筛选条件，已保存配置不回退。','原型演示仅用于评审，不属于正式产品功能。'],'4.1','ux',true);
 function renderList(){rows=Store.listConfigs();const q=$('#search').value.trim(),type=$('#filterType').value;const result=rows.filter(r=>r.name.includes(q)&&(!type||r.systemType===type));$('#listBody').innerHTML=result.map(r=>`<tr data-config-id="${r.id}" class="${params.get('saved')==='1'&&params.get('id')===r.id?'saved-row':''}"><td><a class="action-link" href="${esc(Flow.url(1,{id:r.id,mode:'edit'}))}">${esc(r.name)}</a>${r.id==='C'?'<div class="sub-text">来自能效视图</div>':''}</td><td><span class="ready-badge ${r.systemType==='air'?'ready-warn':'ready-ok'}">${r.systemType==='air'?'风冷':'水冷'}</span></td><td class="space-cell">${spaceCell(r.hvac)}</td><td class="num">${r.topology.groups.filter(g=>g.type==='unit').length}</td><td class="counts-cell">${countsCell(r)}</td><td class="time-cell">${esc(fmtTime(r.savedAt))}</td><td>${opsCell(r)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty-state">暂无匹配的冷站配置，请调整筛选条件</td></tr>';$('#rowCount').textContent=`共 ${result.length} 条`;}
 function deviceCounts(s){return Store.deviceGroups(s).map(g=>g.name+' '+s.devices.filter(d=>d.group===g.key).length).join(' · ');}
@@ -547,10 +533,13 @@ const SHORT={'冷水主机':'冷机','风冷冷水机组':'风冷机组','板式
 function countsCell(s){const parts=Store.deviceGroups(s).map(g=>[SHORT[g.name]||g.name,s.devices.filter(d=>d.group===g.key).length]).filter(x=>x[1]);const total=parts.reduce((a,x)=>a+x[1],0);if(!total)return '<span class="muted">未关联设备</span>';return `<b>${total} 台</b><div class="sub-text one-line" title="${esc(deviceCounts(s))}">${parts.map(x=>x[0]+' '+x[1]).join(' · ')}</div>`;}
 function spaceCell(path){const seg=String(path||'').split(' / ');const last=seg.pop();return `<div>${esc(last||'—')}</div>${seg.length?`<div class="sub-text">${esc(seg.join(' / '))}</div>`:''}`;}
 function fmtTime(t){const d=new Date(t);if(isNaN(d))return '—';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;}
-function opsCell(r){return `<div class="actions"><a class="action-link" href="${esc(Flow.url(1,{id:r.id,mode:'edit'}))}">编辑</a><a class="action-link" href="${esc(Flow.verifyUrl(r.id))}" target="${esc(Flow.verifyTarget(r.id))}" title="在浏览器新标签页打开">校验与预览 ↗</a><button class="action-link delete" onclick="deleteSystem('${r.id}')">删除</button></div>`;}
-function deleteSystem(id){const row=rows.find(r=>r.id===id),refs=id==='A'?['仿真模型「A路冷站仿真模型」','安全边界「A路冷站安全边界」','柔性寻优策略']:id==='B'?['仿真模型「B路风冷仿真模型」']:id==='C'?['能源拓扑「3#数据中心」']:[];if(refs.length){openModal('该冷水系统正在被引用，不能删除',anno('引用检查弹窗；入口：列表删除',['被仿真模型、安全边界、寻优策略或能源拓扑引用时不能删除。','列出引用方，点击可定位引用位置。','关闭弹窗保留当前配置。'],'4.1','ux')+`<p>${row.name}</p><div class="reference-list">${refs.map(r=>`<button class="reference-item" onclick="toast('定位${r}')">${r}<span>定位 →</span></button>`).join('')}</div>`,null);return;}openModal('删除冷站配置？',anno('删除确认弹窗；入口：未引用系统的删除',['删除冷水系统、下级分组和供水关系。','设备实例与设备属性保留。','确认后列表移除该行；取消不改变配置。'],'4.1','ux')+`<p>确认删除「${row.name}」？</p><div class="note-block danger-note">删除冷水系统、下级分组和供水关系，设备和设备属性保留。</div>`,()=>{Store.removeConfig(id);closeModal();renderList();toast('已删除冷站配置，设备和设备属性保留');},'确认删除');}
+function opsCell(r){return `<div class="actions"><a class="action-link" href="${esc(Flow.url(1,{id:r.id,mode:'edit'}))}">编辑</a><a class="action-link" href="${esc(Flow.verifyUrl(r.id))}" target="_blank" rel="noopener" title="在浏览器新标签页打开">校验与预览 ↗</a><button class="action-link delete" onclick="deleteSystem('${r.id}')">删除</button></div>`;}
+function deleteSystem(id){const row=rows.find(r=>r.id===id),refs=Store.deletionRefs(id);if(refs.length){openModal('该冷水系统正在被引用，不能删除',anno('引用检查弹窗；入口：列表删除',['被仿真模型、安全边界、寻优策略或能源拓扑引用时不能删除。','列出引用方，点击可定位引用位置。','关闭弹窗保留当前配置。'],'4.1','ux')+`<p>${esc(row.name)}</p><div class="reference-list">${refs.map(r=>`<button class="reference-item" onclick="toast('定位${r}')">${r}<span>定位 →</span></button>`).join('')}</div>`,null);return;}openModal('删除冷站配置？',anno('删除确认弹窗；入口：未引用系统的删除',['删除冷水系统、下级分组和供水关系。','设备实例与设备属性保留。','确认后列表移除该行；取消不改变配置。'],'4.1','ux')+`<p>确认删除「${esc(row.name)}」？</p><div class="note-block danger-note">删除冷水系统、下级分组和供水关系，设备和设备属性保留。</div>`,()=>{if(!Store.removeConfig(id)){closeModal();renderList();toast("未能删除，请刷新后查看引用和配置状态");return;}closeModal();renderList();toast('已删除冷站配置，设备和设备属性保留');},'确认删除');}
 $('#search').oninput=renderList;$('#filterType').onchange=renderList;
 $('#resetDemo').onclick=()=>{rows=Store.listConfigs();$('#search').value='';$('#filterType').value='';renderList();toast('已重置演示数据');};
+window.addEventListener('pageshow',renderList);
+window.addEventListener('focus',renderList);
+window.addEventListener('storage',e=>{if(!e.key||e.key==='coldStationConfigs')renderList();});
 renderList();if(params.get('saved')==='1'&&params.get('id')){const sid=params.get('id');toast(Flow.savedMessage(Store,sid));}
 
 </script></body></html>
