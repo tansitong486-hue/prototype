@@ -46,17 +46,6 @@ function read(key,otherwise){if(!fallback){try{const raw=global.localStorage.get
 }
 function write(key,value){memory[key]=clone(value);try{if(fallback)throw Error();if(value==null)global.localStorage.removeItem(key);else global.localStorage.setItem(key,JSON.stringify(value));}catch{fallback=true;carry();}return clone(value);}
 function valuesFor(model){return Object.fromEntries((DEFS[model]||[]).map(p=>[p.id,clone(defaults[p.id]??'')]));}
-function bindingKey(id,device){return 'coldStationPointDemo:'+encodeURIComponent(id)+':'+encodeURIComponent(device);}
-function boundCount(id,d,total){
- const value=read(bindingKey(id,d.id),d.points);
- return Number.isInteger(value)&&value>=0&&value<=total?value:null;
-}
-function demoBind(id,device,count){
- const s=getEffective(id),d=s?.devices.find(x=>x.id===device);
- const limit=d&&deviceGroups(s).find(x=>x.key===d.group)?.points;
- if(!limit||!Number.isInteger(count)||count<0||count>limit)return false;
- write(bindingKey(id,device),count);return true;
-}
 function deviceGroups(s){return [{key:'CH',kind:'ch',name:s.systemType==='air'?'风冷冷水机组':'冷水主机',model:s.systemType==='air'?'风冷冷水机组':'水冷冷水机组',points:s.systemType==='air'?6:10},{key:'HX',kind:'hx',name:'板式换热器',short:'板换',model:'板式换热器',include:'板换',water:true,points:9},{key:'CHWP',kind:'fp',name:'冷冻水泵',model:'水泵',points:6},{key:'CWP',kind:'cp',name:'冷却水泵',model:'水泵',water:true,points:6},{key:'SWP',kind:'sp',name:'二次泵',model:'水泵',include:'二次泵',points:6},{key:'CT',kind:'ct',name:'冷却塔',model:'冷却塔',water:true,points:4},{key:'TK',kind:'tk',name:'蓄冷罐',model:'蓄冷罐',include:'蓄冷罐',points:4}].filter(g=>(!g.water||s.systemType==='water')&&(!g.include||(s.includes||[]).includes(g.include)));}
 function makeDevice(s,g,n){const attrs=valuesFor(g.model),isNew=s.id==='A'&&g.key==='CH'&&n===6;
  if(g.model==='水泵')attrs.ratedPower=g.key==='SWP'?'75':'110';if(g.key==='CT')attrs.ratedPower='22';
@@ -140,7 +129,7 @@ function saveStep(snapshot,step){const draft=clone(snapshot),current=getEffectiv
 function deletionRefs(id){
  return ({A:['仿真模型「A路冷站仿真模型」','安全边界「A路冷站安全边界」','柔性寻优策略'],B:['仿真模型「B路风冷仿真模型」'],C:['能源拓扑「3#数据中心」'],D:['混合拓扑演示模型（原型示例）']})[id]||[];
 }
-function removeConfig(id){if(deletionRefs(id).length||!getSaved(id))return false;const configs=read(keys[0],{});write('coldStationLastNumber',highWater());for(const d of configs[id].devices||[])write(bindingKey(id,d.id),null);delete configs[id];write(keys[0],configs);const records=read(keys[1],{});delete records[id];write(keys[1],records);return true;}
+function removeConfig(id){if(deletionRefs(id).length||!getSaved(id))return false;const configs=read(keys[0],{});write('coldStationLastNumber',highWater());delete configs[id];write(keys[0],configs);const records=read(keys[1],{});delete records[id];write(keys[1],records);return true;}
 // 删除后不复用系统编号。打开未保存的新建页不会写入任何配置。
 function highWater(){
  return Object.keys(read(keys[0],{})).reduce((n,k)=>/^N\d+$/.test(k)?Math.max(n,Number(k.slice(1))):n,Number(read('coldStationLastNumber',0))||0);
@@ -219,5 +208,5 @@ function toKeRawGraph(input){
 }
 function freeze(v){if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
 freeze(DEFS);
-global.ColdStationStore=Object.freeze({getEffective,getSaved,listConfigs,saveConfig,removeConfig,deletionRefs,nextId,inServiceRecords,getInService,setInService,inServiceMap,isUnitInService,summarize,DEFS,valuesFor,deviceGroups,makeDevice,createDraft,createTopology,groupDefs,diff,applyChanges,affectedModels,markModelSync,safeBack,backLabel,toKeRawGraph,hvacTree,projectOf,positionOf,saveStep,isOptimizing,boundCount,demoBind});
+global.ColdStationStore=Object.freeze({getEffective,getSaved,listConfigs,saveConfig,removeConfig,deletionRefs,nextId,inServiceRecords,getInService,setInService,inServiceMap,isUnitInService,summarize,DEFS,valuesFor,deviceGroups,makeDevice,createDraft,createTopology,groupDefs,diff,applyChanges,affectedModels,markModelSync,safeBack,backLabel,toKeRawGraph,hvacTree,projectOf,positionOf,saveStep,isOptimizing});
 })(window);
