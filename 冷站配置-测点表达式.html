@@ -64,10 +64,13 @@ button.action-link{background:none;border:0;padding:0;font-family:inherit;line-h
 .empty-devices p{font-size:13px;color:var(--text-secondary);margin-bottom:16px}
 .radio-group .muted{margin-left:-3px}
 </style>
+<link rel="stylesheet" href="components/liquid-station.css">
+<script defer src="components/point-curve-modal.js"></script>
+<script src="components/liquid-station.js"></script>
 </head>
 <body>
 <div class="layout"><div id="app-header"></div><div class="body-wrap"><div id="app-sidebar"></div><main class="main">
-<div class="anno-filter-bar" id="annoFilterBar"><span class="anno-filter-label">批注版本：</span><div class="anno-filter-tags" id="annoFilterTags"><button class="anno-filter-tag active" data-action="anno-all">全部</button><button class="anno-filter-tag" data-action="anno-v3">v3.0</button></div></div>
+<div class="anno-filter-bar" id="annoFilterBar"><span class="anno-filter-label">批注版本：</span><div class="anno-filter-tags" id="annoFilterTags"><button class="anno-filter-tag active" data-action="anno-all">全部</button><button class="anno-filter-tag" data-action="anno-v3">v3.0</button></div><div class="toolbar" id="demoToolbar"><div class="demo-switch" aria-label="原型演示"><span class="demo-switch-label">原型演示</span><button class="demo-opt is-active" data-scene="normal" aria-pressed="true">正常文件</button><button class="demo-opt" data-scene="limit" aria-pressed="false">超过 5000 行</button></div></div></div>
 <div class="anno anno-version-header" data-version="v3.0"><span class="anno-tag">版本信息</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.5、§六</span><div class="anno-body"><p><b>当前版本：</b>v3.0</p><p><b>更新日期：</b>2026-12-22</p><p><b>变更概述：</b>按对象统计读取失败，按测点统计当前值缺失及数据时间或表达式状态缺失。测点表达式并入冷站配置四步主线，作为最后一步；支持测点表达式模板导出、预检、确认导入与结果追溯。</p><p><b>本页说明：</b>四步主线第 4 步「测点表达式」，配置首次保存后可从步骤条进入。确认导入即写入测点，本步没有「保存」；点「完成」回到列表。</p></div></div>
 <div class="anno anno-ux" data-version="v3.0"><span class="anno-tag">交互说明</span><span class="anno-version">v3.0</span><span class="anno-source">需求文档 ·《冷站配置需求文档》§4.5</span><div class="anno-body"><p><b>关联模块：</b>页头与步骤条</p><ul><li>标题按进入方式显示「编辑 / 新建冷站配置」；点「←」同底栏「返回列表」。</li><li>副标题「系统名 · 水冷 / 风冷 · 测点表达式」。</li><li>步骤条四步都可直接点进；本步没有未保存内容，直接跳转。导入执行中点击不跳转，提示「导入执行中，请完成后再离开」。</li></ul></div></div>
 <div class="page-header"><div><button type="button" class="back-link" data-nav="list" title="返回冷站配置列表">← <span id="pageTitle">编辑冷站配置</span></button><div class="page-sub" id="pageSub">测点表达式</div></div></div>
@@ -79,7 +82,7 @@ button.action-link{background:none;border:0;padding:0;font-family:inherit;line-h
 </div></section>
 <div id="mainContent">
 <div class="anno anno-field" data-version="v3.0"><span class="anno-tag">字段说明</span><span class="anno-version">v3.0</span><span class="anno-source">产品推断</span><div class="anno-body"><p><b>关联模块：</b>原型演示</p><ul><li>「正常文件 / 超过 5000 行」仅用于评审，切换后清空本次预检与覆盖确认；查看模式不显示。</li><li>上传解析实际 xlsx 或 CSV 内容；导入、并发变化与失败状态仅用于评审，不连接线上系统。</li></ul></div></div>
-<div class="toolbar" id="demoToolbar"><div class="demo-switch" aria-label="原型演示"><span class="demo-switch-label">原型演示</span><button class="demo-opt is-active" data-scene="normal" aria-pressed="true">正常文件</button><button class="demo-opt" data-scene="limit" aria-pressed="false">超过 5000 行</button></div><span class="page-note">演示文件与结果仅用于原型评审</span></div>
+
 <div class="anno anno-state" data-version="v3.0"><span class="anno-tag">状态说明</span><span class="anno-version">v3.0</span><span class="anno-source">产品推断</span><div class="anno-body"><p><b>关联模块：</b>查看模式</p><ul><li>查看模式只能读取统计、下载模板；「上传预检」「确认导入」两块不显示。</li></ul></div></div>
 <div class="banner-result is-running view-notice" id="viewNotice" hidden><strong>查看模式</strong>只能导出模板；上传预检和确认导入请进入编辑。</div>
 <section class="page-card" id="exportSection"><div class="page-head"><h2><span class="step-no">01</span>导出模板</h2><span class="page-note">先读取统计，再下载模板</span></div><div class="card-body">
@@ -125,7 +128,7 @@ button.action-link{background:none;border:0;padding:0;font-family:inherit;line-h
 <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="冷站配置"></script>
 
 <script src="components/cold-station-store.js"></script>
-<script src="components/cold-station-flow.js"></script>
+<script src="components/cold-station-flow.js"></script><script src="components/cold-station-liquid.js"></script>
 <script src="components/xlsx-mini.js"></script>
 <script>
 (function () {
@@ -139,20 +142,20 @@ let running=false,toastTimer=null;
 // 四步主线外框：页头、步骤条、底栏；导入执行中不离开本页。
 function leave(href){if(running){toast('导入执行中，请完成后再离开');return;}location.href=href;}
 $('pageTitle').textContent=Flow.title(Store,systemId,readonly);
-$('pageSub').textContent=(snapshot?(snapshot.name||'冷水系统')+' · '+(snapshot.systemType==='air'?'风冷':'水冷')+' · ':'')+'测点表达式';
+$('pageSub').textContent=(snapshot?(snapshot.name||'冷水系统')+' · '+(snapshot.systemType==='air'?'风冷':'水冷')+(ColdStationLiquid.arch?' · 液冷 CDU · ':' · '):'')+'测点表达式';
 if(snapshot)$('steps').innerHTML=Flow.stepper({current:4,id:systemId,store:Store,readonly});
 Flow.bind($('steps'),step=>leave(Flow.url(step,{id:systemId,mode,back}))); if(snapshot)Flow.mountVerify(document.querySelector('.csf-footer'),{store:Store,id:systemId,readonly:true});
 document.addEventListener('click',event=>{const button=event.target.closest('button');if(!button||button.disabled)return;
  if(button.dataset.nav){leave(button.dataset.nav==='list'?Flow.LIST:Flow.url(Number(button.dataset.nav),{id:systemId,mode,back}));return;}
  const a=button.dataset.action;
  if(a==='annotation'){const enabled=document.body.classList.toggle('annotation-mode');$('annoToggle').textContent=enabled?'退出批注':'批注';$('annoToggle').setAttribute('aria-pressed',String(enabled));}
- if(a==='anno-all'||a==='anno-v3'){document.querySelectorAll('.anno-filter-tag').forEach(t=>t.classList.toggle('active',t===button));document.querySelectorAll('.anno').forEach(x=>x.style.display='');}
+ if(a==='anno-all'||a==='anno-v3'||a==='anno-v32'){document.querySelectorAll('.anno-filter-tag').forEach(t=>t.classList.toggle('active',t===button));document.querySelectorAll('.anno').forEach(x=>x.hidden=a!=='anno-all'&&x.dataset.version!==(a==='anno-v32'?'v3.2':'v3.0'));}
 });
 if(!snapshot){$('prevStepBtn').hidden=true;$('nextStepBtn').hidden=true;document.querySelector('.page-shell').innerHTML='<div class="empty-state">未找到该冷站配置。<a href="冷站配置-列表.html">返回冷站配置列表 →</a></div>';return;}
 // 包括群控在内均未关联时显示空态。
 if(!(snapshot.devices||[]).length){$('mainContent').hidden=true;$('emptyDevices').hidden=false;return;}
 const system=snapshot.name;
-const storageKey='coldStationExpressionDemoRecords:v2:'+systemId;
+const storageKey='coldStationExpressionDemoRecords:v2:'+systemId+(ColdStationLiquid.arch?':liquid:'+ColdStationLiquid.arch:'');
 const project=Store.projectOf(snapshot);
 const projectConfigs=Store.listConfigs().filter(s=>Store.projectOf(s)===project);
 const columns=['父节点 ID','父节点名称','对象 ID','对象名称','物模型','组件 ID','组件名称','测点 ID','属性 ID','测点名称','数据源','当前值','数据时间','状态映射','数据类型','单位','表达式启用状态','原始路径','绑点等级','校验提示','是否需要填写表达式','表达式生成要求','自定义表达式','表达式备注'];
@@ -167,15 +170,15 @@ function metric(label,value,detail='',cls=''){return `<div class="summary-card">
 function tag(label,cls=''){return `<span class="status-tag ${cls}">${esc(label)}</span>`;}
 function scopeName(){return system;}
 function catalog(s){
- const groupModels={unit:'制冷单元',freeze:'并联冷冻水泵管路',cool:'并联冷却水泵管路',tower:'并联冷却塔管路',second:'并联二次泵管路',tank:'蓄冷罐设备组'};
+ const groupModels={cdu:ColdStationLiquid.lineModel,unit:'制冷单元',freeze:'并联冷冻水泵管路',cool:'并联冷却水泵管路',tower:'并联冷却塔管路',second:'并联二次泵管路',tank:'蓄冷罐设备组'};
  const pointNames={ch:['电功率','出水温度','进水温度','运行状态','冷冻出水温度设定','冷冻水流量','负载率','冷却进水温度','冷却出水温度','冷却水流量'],hx:['换热量','出水温度','进水温度','运行状态','冷冻水流量','热侧进水温度','热侧出水温度','热侧流量','阀门开度'],fp:['电功率','运行状态','频率反馈','频率设定','流量','压差'],cp:['电功率','运行状态','频率反馈','频率设定','流量','压差'],sp:['电功率','运行状态','频率反馈','频率设定','流量','压差'],ct:['电功率','出水温度','进水温度','运行状态','风机开机数量设定'],tk:['温度','蓄冷量','运行状态','流量']};
  const objects=[{id:'SYS',name:s.name,model:s.systemType==='air'?'风冷冷水系统':'水冷冷水系统',points:['总功率','总冷量','总流量','系统能效']},...(s.topology?.groups||[]).map(g=>({...g,model:groupModels[g.type],points:['流量','供水温度','回水温度','运行台数']})),...(s.devices||[]).filter(d=>d.kind!=='gc').map(d=>({...d,points:(pointNames[d.kind]||['运行状态']).slice(0,s.systemType==='air'&&d.kind==='ch'?6:undefined)}))];
- const gc=(s.devices||[]).find(d=>d.kind==='gc');if(gc)objects.push({...gc,points:[],components:s.systemType==='air'?['冷冻水总管','最不利末端支管','室外温湿度仪表']:['冷冻水总管','冷却水总管','最不利末端支管','室外温湿度仪表']});
+ const gc=(s.devices||[]).find(d=>d.kind==='gc');if(gc)objects.push({...gc,points:[],components:ColdStationLiquid.isDirect?['冷却水总管','最不利末端支管','室外温湿度仪表']:s.systemType==='air'?['冷冻水总管','最不利末端支管','室外温湿度仪表']:['冷冻水总管','冷却水总管','最不利末端支管','室外温湿度仪表']});
  const index=Store.listConfigs().findIndex(x=>x.id===s.id),offset=(index+1)*1000;
  return objects.flatMap((o,i)=>{
-  const defs=o.components?o.components.flatMap((name,j)=>[{name:name+' · 温度',component:String(j+1),componentName:name},{name:name+' · 压差',component:String(j+1),componentName:name}]):o.points.map(name=>({name,component:'',componentName:''}));
-  return defs.map((p,j)=>{const point=`0_${offset+i+1}_${p.component?'5':'1'}_${100+j}_0${p.component?'#'+p.component:''}`;
-   return {point,object:o.id,name:o.name,model:o.model,pointName:p.name,key:o.id+'.'+p.name,component:p.component,componentName:p.componentName,systemId:s.id,space:o.position||Store.projectOf(s),parentId:p.component?o.id:s.id,parentName:p.component?o.name:s.name,required:!p.name.includes('设定'),old:'',state:'untouched',expression:'',selected:'',note:'未标「是」，不处理',unit:p.name.includes('温度')?'℃':p.name.includes('功率')?'kW':p.name.includes('流量')?'m³/h':'',current:p.name.includes('状态')?'1':'25.5',dataTime:new Date().toLocaleString('sv-SE'),path:(o.position||Store.projectOf(s))+' / '+o.name+(p.component?' / '+p.componentName:''),expressionStatus:'未启用'};
+  const defs=ColdStationLiquid.pointDefs(o)||(o.components?o.components.flatMap((name,j)=>[{name:name+' · 温度',component:String(j+1),componentName:name},{name:name+' · 压差',component:String(j+1),componentName:name}]):o.points.map(name=>({name,component:'',componentName:''})));
+  return defs.map((p,j)=>{const point=p.id?'0_'+(9000+('ABC'.indexOf(ColdStationLiquid.arch)+1)*100+(o.kind==='cdu'?o.number:o.kind==='ct'?70+Number(String(o.id).replace(/\D/g,'')):50+Number(o.slot)))+'_'+p.id:`0_${offset+i+1}_${p.component?'5':'1'}_${100+j}_0${p.component?'#'+p.component:''}`;
+   return {point,attrId:p.id,object:o.id,name:o.name,model:o.model,pointName:p.name,key:o.id+'.'+p.name,component:p.component,componentName:p.componentName,systemId:s.id,space:o.position||Store.projectOf(s),parentId:p.component?o.id:s.id,parentName:p.component?o.name:s.name,required:p.id?p.level==='A'||p.id==='2_2201_0':!p.name.includes('设定'),old:'',state:'untouched',expression:'',selected:'',note:'未标「是」，不处理',unit:p.id?p.unit:p.name.includes('温度')?'℃':p.name.includes('功率')?'kW':p.name.includes('流量')?'m³/h':'',current:p.id?(p.current??''):p.name.includes('状态')?'1':'25.5',dataTime:new Date().toLocaleString('sv-SE'),path:(o.position||Store.projectOf(s))+' / '+o.name+(p.component?' / '+p.componentName:''),expressionStatus:'未启用'};
   });
  });
 }
@@ -188,8 +191,9 @@ try{issues=JSON.parse(localStorage.getItem('coldStationVerifyIssues:'+systemId)|
 if(!Array.isArray(issues))issues=[];
 issues=issues.filter(p=>p&&currentCatalog.some(r=>r.object===p.object&&r.pointName===p.pointName)).map(p=>({...p,key:p.object+'.'+p.pointName}));
 const issueMap=new Map(issues.map(p=>[p.key,p]));
+if(ColdStationLiquid.arch)ColdStationLiquid.bindTemplate(snapshot,allCatalog,invalidateStats,()=>running||reading||preflightBusy)
 function withIssue(r){const p=issueMap.get(r.key);return {...r,selected:p?'是':'',request:p?.reason||'',issue:p?.reason||'',expression:''};}
-function baseCells(r){if(r.cells)return r.cells.slice();return [r.parentId,r.parentName,r.object,r.name,r.model,r.component,r.componentName,r.point,r.point.split('_').slice(2).join('_'),r.pointName,'采集',r.current,r.dataTime,'','数值',r.unit,r.expressionStatus,r.path,r.required?'必绑':'可选',r.issue||'',r.selected||'',r.request||'',r.expression||'',r.remark||''];}
+function baseCells(r){if(r.cells)return r.cells.slice();return [r.parentId,r.parentName,r.object,r.name,r.model,r.component,r.componentName,r.point,r.attrId||r.point.split('_').slice(2).join('_'),r.pointName,'采集',r.current,r.dataTime,'','数值',r.unit,r.expressionStatus,r.path,r.required?'必绑':'可选',r.issue||'',r.selected||'',r.request||'',r.expression||'',r.remark||''];}
 function rowFromCells(cells,line,headers){const value=name=>String(cells[headers.indexOf(name)]??'').trim(),p=byPoint.get(value('测点 ID'));return {...(p||{}),line,cells:headers.map((_,i)=>cells[i]??''),point:value('测点 ID'),object:value('对象 ID'),name:value('对象名称'),pointName:value('测点名称'),component:value('组件 ID'),expression:value('自定义表达式'),selected:value('是否需要填写表达式'),old:p?.old||'',state:'untouched',note:'未标「是」，不处理',refs:[]};}
 function filteredCatalog(){const filter=document.querySelector('input[name=exportFilter]:checked').value,obj=$('objectFilter').value;
  return allCatalog.filter(r=>r.systemId===systemId&&(!obj||r.object===obj)&&(filter!=='required'||r.required)&&(filter!=='issue'||(r.systemId===systemId&&issueMap.has(r.key)))).map(withIssue);

@@ -3,6 +3,7 @@
  * 用法：页面放 <div id="boundaryRulesMount" data-mode="create|edit"></div>，再引用本文件。
  * 变量、硬边界、基础软边界直接读本页三个边界表，不另存一份；编辑页带示例规则。
  * window.BoundaryRules.check()：保存整页前调用，返回第一处问题，没问题返回 ''。
+ * window.BoundaryRules.setWater({ points, tree })：水冷冷水系统换成另一套对象树和测点，传 null 恢复示例（v3.2 液冷系统用）。
  */
 (function () {
   'use strict';
@@ -109,7 +110,10 @@
       let owner = '';
       document.querySelectorAll(`#section${sec}${cap} .data-table tbody tr`).forEach(tr => {
         if (tr.cells.length !== 7) return;
-        const text = i => tr.cells[i].textContent.trim(), soft = i => num((tr.cells[i].querySelector('input') || {}).value);
+        const text = i => tr.cells[i].textContent.trim(), soft = i => {
+          const input = tr.cells[i].querySelector('input');
+          return input ? num(input.value) ?? num(input.dataset.base) : null;   // data-base：留空时生效的产品默认值
+        };
         if (text(0)) owner = text(0);
         const gc = tr.dataset.gcId, instance = tr.dataset.inst || owner;
         const key = gc ? 'gc|' + instance + '|' + gc : [sec, instance, text(1)].join('|');
@@ -147,6 +151,8 @@
     kids: [{ id: 'unit', name: '制冷单元_1', icon: 'group', kids: [{ id: 'chiller', name: '一号冷水机组', icon: 'dev', points: ['chiller.out'] }] }] }] };
   const room = { id: 'room', name: '1F-IT机房101', icon: 'group', points: ['room.it'], kids: [{ id: 's1', name: '冷通道温湿度传感器1', icon: 'dev', points: ['s1.t', 's1.h'] }] };
   const VIEWS = { space: [station, room], capacity: [room], energy: [station, room] };
+  let waterTree = null;
+  const viewRoots = view => VIEWS[view].map(n => (n === station && waterTree && system() === 'water' ? waterTree : n));
   const ICON = {
     home: '<path d="M8 1.6 1.4 7.2H3v6.6h3.7V10h2.6v3.8H13V7.2h1.6z"/>',
     proj: '<path d="M1.5 2.2h13v3.2h-13zM1.5 6.6h6v3h-6zM8.7 6.6h5.8v3H8.7zM1.5 10.8h13V14h-13z"/>',
@@ -220,7 +226,7 @@
   }
 
   // ---------- 批注 ----------
-  const anno = (kind, tag, body) => `<div class="anno anno-${kind}" data-version="v3.1"><span class="anno-tag">${tag}</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档 · 《安全边界按条件生效需求文档》</span><div class="anno-body">${body}</div></div>`;
+  const anno = (kind, tag, body, version = 'v3.1', source = '《安全边界按条件生效需求文档》') => `<div class="anno anno-${kind}" data-version="${version}"><span class="anno-tag">${tag}</span><span class="anno-version">${version}</span><span class="anno-source">需求文档 · ${source}</span><div class="anno-body">${body}</div></div>`;
 
   // ---------- 页面骨架 ----------
   mount.innerHTML = `
@@ -279,6 +285,10 @@
           <li>直接用报表「参数查询 → 测点选择 → 按实例添加」的组件，打开时默认能效视图。</li>
           <li>要选 AI 调不了的量：本安全边界所属的冷水系统 / 机房及其设备上，只能选室外温湿度、制冷量、IT 功率；其他对象上的数值测点都能选。</li>
           <li>确定时检查，不通过就提示、弹窗不关：没勾「请选择数据项」；「测点条件最多 5 个，还能添加 N 个」；「「X」不是数值测点，不能做条件」；选了不能选的测点「「X」由 AI 调节或受 AI 影响，不能做条件」。</li></ul>`)}
+        ${anno('field', '字段说明', `<p><b>关联模块：</b>选测点弹窗（液冷系统）</p><ul>
+          <li>对象树列出所选液冷系统的冷源设备、末端水冷系统、并联 CDU 管路和每台 CDU。</li>
+          <li>这些对象都属于所选冷水系统，只能选室外温湿度和制冷量：系统和单台 CDU 的实时制冷量、管路换热量。水温、流量、频率、功率不能选。</li>
+          <li>机房 IT 功率和其他对象的数值测点可选。</li></ul>`, 'v3.2', '需求 02 §02.7')}
         <div class="twin-select">
           <div class="twin-tree">
             <div class="twin-view"><label class="twin-view-label" for="brPickView">视图</label><select class="twin-view-select" id="brPickView"><option value="space">空间视图</option><option value="capacity">容量视图</option><option value="energy">能效视图</option></select></div>
@@ -416,7 +426,7 @@
       rows.push(`<div class="twin-row${n.id === pick.active ? ' is-active' : ''}" data-id="${n.id}" style="padding-left:${8 + level * 16}px"><span class="twin-caret${kids.length ? '' : ' is-leaf'}${opened ? ' is-open' : ''}"></span>${n.key ? `<span class="twin-cb${pick.keys.includes(n.key) ? ' is-on' : ''}"></span>` : ''}<svg class="twin-icon" viewBox="0 0 16 16">${ICON[n.icon]}</svg><span class="twin-name">${n.name}</span></div>`);
       if (opened) kids.forEach(k => walk(k, level + 1));
     };
-    walk({ id: 'root', name: '示例园区', icon: 'home', kids: VIEWS[pick.view] }, 0);
+    walk({ id: 'root', name: '示例园区', icon: 'home', kids: viewRoots(pick.view) }, 0);
     $('brPickTree').innerHTML = rows.join('');
     $('brPickedCount').textContent = pick.keys.length;
     $('brPickedList').innerHTML = pick.keys.map(k => `<div class="twin-item"><span class="twin-item-type">测点</span><span class="twin-item-name">${POINT[k].name}</span><i data-drop="${k}">×</i></div>`).join('');
@@ -435,7 +445,7 @@
     const word = e.target.value.trim();
     if (e.key !== 'Enter' || !word) return;
     const find = (n, path) => (n.name.includes(word) ? path.concat(n.id) : (n.kids || []).map(k => find(k, path.concat(n.id))).find(Boolean));
-    const path = VIEWS[pick.view].map(n => find(n, ['root'])).find(Boolean);
+    const path = viewRoots(pick.view).map(n => find(n, ['root'])).find(Boolean);
     if (!path) { toast('没有找到匹配的监控对象'); return; }
     pick.open = [...new Set(pick.open.concat(path))]; pick.active = path[path.length - 1];
     renderPick();
@@ -519,6 +529,10 @@
   }).observe(gcRows, { childList: true });
 
   window.BoundaryRules = {
+    setWater(own) {
+      waterTree = own && own.tree;
+      if (own) Object.assign(POINT, own.points);
+    },
     check() {
       const vars = variables();
       for (const r of list()) {

@@ -101,14 +101,81 @@ function seedMixed(s){
 }
 function seed(id){const row=seeds.find(s=>s.id===id);if(!row)return null;const s={...clone(row),rev:0,savedAt:(id==='D'?'2026-11-13T09:20':'2026-11-04T'+({A:'10:32',B:'09:18',C:'08:45'}[id]))+':00+08:00',attributes:valuesFor('水冷冷水系统')};if(row.custom){delete s.custom;return seedMixed(s);}s.devices=deviceGroups(s).flatMap(g=>Array.from({length:g.key==='TK'?(id==='C'?3:2):s.units},(_,i)=>makeDevice(s,g,i+1)));
  if(id!=='C')s.devices.push({id:'GC'+id,group:'GC',kind:'gc',name:id==='A'?'A路水冷群控系统':'B路风冷群控系统',model:'群控系统',position:positionOf(s,'GC'),number:1,attrs:{InputOrOutput:'0'},points:0,totalPoints:0});
- s.topology=createTopology(s);return normalize(s);
+ s.topology=createTopology(s);
+ // 仅初始化内置演示站，已有存量配置不推断下游关系。
+ s.topology.outletCount=1; // A、C 的机组支路在站内汇合，共用末端供回水母管。
+ if(id==='A')s.terminalSupply=[{end:'a1'}];
+ return normalize(s);
 }
 function getSaved(id){return read(keys[0],{})[id]||null;}
 function getInService(id,devId){const record=read(keys[1],{})[id]?.[devId];if(record&&['0','1'].includes(record.value))return record.value;const d=(getSaved(id)||seed(id))?.devices.find(d=>d.id===devId);return d?.attrs?.InputOrOutput==='1'?'1':'0';}
 function getEffective(id){const s=migrate(getSaved(id)||seed(id));if(!s)return null;for(const d of s.devices||[]){d.attrs.InputOrOutput=getInService(id,d.id);d.output=d.attrs.InputOrOutput==='1';}return updateComputed(s);}
 function hvacTree(){const tree=ENERGY_VIEW.map(n=>({name:n.name,hvac:[...n.hvac]}));for(const c of listConfigs()){const [root,...rest]=String(c.hvac||'').split(' / '),name=rest.join(' / ');if(!root||!name)continue;let node=tree.find(n=>n.name===root);if(!node)tree.push(node={name:root,hvac:[]});if(!node.hvac.includes(name))node.hvac.push(name);}return tree;}
 function listConfigs(){const saved=read(keys[0],{}),ids=[...new Set([...seeds.map(s=>s.id),...Object.keys(saved)])];return ids.map(getEffective).filter(Boolean);}
-function saveConfig(snapshot){let s=normalize(snapshot);delete s.newHvac;s.rev=(getSaved(s.id)?.rev||0)+1;s.savedAt=new Date().toISOString();delete s.baseSnapshot;delete s.baseRev;delete s.schemaVersion;
+// v3.2 需求 02 与 v3.3 需求 03。只保留系统间供水。末级泵由站内拓扑解析，末端不存泵或管路编号。
+// 只有模型已确认汇入同一对供回水母管时，多个站内一次泵分组才可共用末端出口。
+// outletCount 仅表示模拟拓扑核验结果，不是末端关系的配置字段。
+function terminalFeed(station) {
+ const topology=station?.topology||{},groups=topology.groups||[];
+ const secondary=station?.includes?.includes('二次泵');
+ const type=secondary?'second':station?.arch==='A'?'cool':'freeze';
+ const pipes=groups.filter(g=>g.type===type);
+ const kind=LABELS[type];
+ const invalid=message=>({type,label:'待核对',issue:message});
+ if(!pipes.length)return invalid('请补充'+kind);
+ if(!secondary&&groups.some(g=>g.type==='second'))return invalid('请核对站房二次泵配置');
+ const legacy=new Set((station?.terminalSupply||[]).map(r=>r.pipe).filter(Boolean));
+ if(legacy.size>1||(topology.outletCount!=null&&topology.outletCount!==1)||(pipes.length>1&&(secondary||topology.outletCount!==1)))
+   return invalid('请核对'+kind+'，本版仅支持一条末端供回水回路');
+ const expected={second:'sp',freeze:'fp',cool:'cp'}[type];
+ const eligible=station.devices&&new Set(station.devices.filter(d=>d.kind===expected).map(d=>d.id));
+ const missing=pipes.find(g=>!g.members?.length||(eligible&&!g.members.some(id=>eligible.has(id))));
+ if(missing)return invalid((missing.name||kind)+' 未关联有效设备');
+ return {type,label:kind+(pipes.length>1?'（共用母管）':''),issue:''};
+}
+// 传统空调读取末端系统已包含的机房。
+const terminalCatalog = [
+ {id:'a1',name:'末端系统 A-01',hvac:seeds[0].hvac,rooms:['A机房','B机房']},
+ {id:'a2',name:'末端系统 A-02',hvac:seeds[0].hvac,rooms:['C机房','D机房']},
+ {id:'a3',name:'末端系统 A-03',hvac:seeds[0].hvac,rooms:[]},
+ {id:'g11',name:'G11末端',hvac:seeds[2].hvac,rooms:['101机房','102机房','103机房','104机房','105机房']},
+ {id:'g12',name:'G12末端',hvac:seeds[2].hvac,rooms:['201机房','202机房']},
+ {id:'d1',name:'一期末端系统',hvac:seeds[3].hvac,rooms:['一层机房']}
+];
+function terminals(station){
+ return clone(terminalCatalog.filter(t=>!station||t.hvac===station.hvac));
+}
+function supplyRows(station){
+ const seen=new Set();
+ const feed=terminalFeed(station);
+ return (station?.terminalSupply||[]).map(link=>{
+  const t=terminalCatalog.find(t=>t.id===link.end&&t.hvac===station.hvac);
+  const invalid=!t?'末端系统已失效':station.systemType!=='water'?'供水冷站类型已改变':seen.has(link.end)?'末端系统重复关联':'';
+  seen.add(link.end);
+  const issue=invalid||feed.issue||(!t.rooms.length?'暂无关联机房':'');
+  return {end:link.end,name:t?.name||link.end,rooms:t?.rooms.slice()||[],source:station.name,feed:feed.label,issue,invalid};
+ });
+}
+function supplyOwners(excludeId){
+ const owners=new Map();
+ for(const c of listConfigs())if(c.id!==excludeId)for(const row of supplyRows(c)){
+  const label=c.name;
+  owners.set(row.end, owners.has(row.end)?'供水关系冲突，待核对':label);
+ }
+ return owners;
+}
+function supplyError(station){
+ const rows=supplyRows(station); if(!rows.length)return '';
+ const owners=supplyOwners(station.id);
+ for(const row of rows){
+  if(row.invalid)return row.name+'：'+row.invalid+'，请先在系统拓扑中核对或解除关联。';
+  if(owners.has(row.end))return row.name+' 已由 '+owners.get(row.end)+' 供水，请先核对关联。';
+ }
+ return '';
+}
+function saveConfig(snapshot){let s=normalize(snapshot);
+ const error=supplyError(s);if(error)throw Error(error);
+ delete s.newHvac;s.rev=(getSaved(s.id)?.rev||0)+1;s.savedAt=new Date().toISOString();delete s.baseSnapshot;delete s.baseRev;delete s.schemaVersion;
  const records=read(keys[1],{});records[s.id]=records[s.id]||{};for(const d of s.devices){const value=d.attrs.InputOrOutput==='1'?'1':'0',old=records[s.id][d.id];records[s.id][d.id]=old?.value===value?{...old,name:d.name}:{value,name:d.name,updatedAt:s.savedAt,source:'冷站配置'};}
  const configs=read(keys[0],{});configs[s.id]=s;write(keys[0],configs);write(keys[1],records);return clone(s);
 }
@@ -151,6 +218,7 @@ function summarize(input){const s=typeof input==='string'?getEffective(input):cl
 }
 // 精确修改清单：仅包含业务字段，忽略展开状态、旧的 initial/originalAttrs 和自动标记。
 function diff(base,current){base=base||{attributes:{},devices:[],topology:{groups:[],relations:[]}};const out=[],same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null),push=(kind,path,object,before,value,extra={})=>{if(!same(before,value))out.push({kind,path,object,before:clone(before),value:clone(value),...extra});};
+ push('末端供水关系',['terminalSupply'],current.name||'冷水系统',base.terminalSupply||[],current.terminalSupply||[]);
  for(const key of ['name','hvac','systemType','includes'])push(key==='name'?'系统名称':'系统信息',[key],current.name||'冷水系统',base[key],current[key]);
  for(const key of new Set([...Object.keys(base.attributes||{}),...Object.keys(current.attributes||{})]))push('系统属性',['attributes',key],current.name,base.attributes?.[key],current.attributes?.[key],{attribute:key,label:DEFS['水冷冷水系统'].find(p=>p.id===key)?.name||key});
  for(const id of new Set([...(base.devices||[]).map(d=>d.id),...(current.devices||[]).map(d=>d.id)])){const old=base.devices?.find(d=>d.id===id),d=current.devices?.find(d=>d.id===id);if(!old||!d)push(d?'关联设备':'解除设备关联',['devices',id],d?.name||old.name,old,d,{deviceId:id});else for(const key of new Set([...Object.keys(old.attrs||{}),...Object.keys(d.attrs||{})]))push(key==='InputOrOutput'?'投入 / 投出':'设备属性',['devices',id,'attrs',key],d.name,old.attrs?.[key],d.attrs?.[key],{deviceId:id,attribute:key,label:DEFS[d.model]?.find(p=>p.id===key)?.name||key});}
@@ -208,5 +276,5 @@ function toKeRawGraph(input){
 }
 function freeze(v){if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
 freeze(DEFS);
-global.ColdStationStore=Object.freeze({getEffective,getSaved,listConfigs,saveConfig,removeConfig,deletionRefs,nextId,inServiceRecords,getInService,setInService,inServiceMap,isUnitInService,summarize,DEFS,valuesFor,deviceGroups,makeDevice,createDraft,createTopology,groupDefs,diff,applyChanges,affectedModels,markModelSync,safeBack,backLabel,toKeRawGraph,hvacTree,projectOf,positionOf,saveStep,isOptimizing});
+global.ColdStationStore=Object.freeze({terminalFeed,terminals,supplyRows,supplyOwners,supplyError,getEffective,getSaved,listConfigs,saveConfig,removeConfig,deletionRefs,nextId,inServiceRecords,getInService,setInService,inServiceMap,isUnitInService,summarize,DEFS,valuesFor,deviceGroups,makeDevice,createDraft,createTopology,groupDefs,diff,applyChanges,affectedModels,markModelSync,safeBack,backLabel,toKeRawGraph,hvacTree,projectOf,positionOf,saveStep,isOptimizing});
 })(window);

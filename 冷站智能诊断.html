@@ -40,8 +40,7 @@
 .diag .gh{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:10px}
 .diag .gh h2{font-size:16px;font-weight:600}
 .diag .key{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--ink2);font-size:13px}
-.diag .key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:var(--soft)}
-.diag .key .k1{background:var(--bad-bg);box-shadow:inset 0 0 0 1px var(--bad)}.diag .key .k0{background:var(--bad)}.diag .key .k2{background:#fff;box-shadow:inset 0 0 0 1px #9AA7B5}.diag .key .k3{background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.diag .key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 .diag .cal{width:100%;border-collapse:separate;border-spacing:3px 2px;table-layout:fixed}
 .diag .cal th{padding:0;font-weight:400;font-size:12px;color:var(--ink2);text-align:center;white-space:nowrap}
 .diag .cal thead th.td{color:var(--ink);font-weight:600}
@@ -49,13 +48,18 @@
 .diag .cal tr.g th{padding-top:5px}
 .diag .cal th button{display:block;width:100%;height:20px;line-height:20px;padding:0 6px;margin-left:-6px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;text-align:left;font-size:13px;font-weight:500;color:var(--ink)}
 .diag .cal th button:hover{color:var(--link);text-decoration:underline}.diag .cal th button.on{background:#EEF5FF;color:var(--link)}
-.diag .cal td{height:20px;padding:0;border-radius:4px;background:var(--soft)}
-.diag .cal td.nil{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.diag .cal td{height:20px;padding:0;border-radius:4px}
+.diag .cal td button{display:block;width:100%;height:20px;line-height:20px;border-radius:4px;color:#55414B;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+/* 图例和日历共用底色与边框，正常格没有按钮。 */
+.diag .key i,.diag .cal td:empty:not(.nil,.wait){background:#DFF5EA}
+.diag .key .k3,.diag .cal td.nil{background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
 .diag .cal td.wait{animation:diag-sk 1.4s ease-in-out infinite;background:#E8ECF1}
-.diag .cal td button{display:block;width:100%;height:20px;line-height:20px;border-radius:4px;background:var(--bad-bg);color:var(--bad);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
-.diag .cal td button:hover{background:#F9D5D5}
-.diag .cal td button.nw{background:var(--bad);color:#fff}
-.diag .cal td button.sw{background:#fff;box-shadow:inset 0 0 0 1px #9AA7B5;color:var(--ink2);font-weight:400}.diag .cal td button.sw:hover{background:var(--soft)}
+.diag .key .k1,.diag .cal td button{background:#FFE9E6}
+.diag .cal td button:hover{background:#FCE1DE}
+.diag .key .k0,.diag .cal td button.nw{background:#FFDBD5;box-shadow:inset 0 0 0 1px #EF9183}
+.diag .cal td button.nw:hover{background:#FFD1C9}
+.diag .key .k2,.diag .cal td button.sw{background:#fff;box-shadow:inset 0 0 0 1px #9AA7B5}
+.diag .cal td button.sw{color:var(--ink2);font-weight:400}.diag .cal td button.sw:hover{background:var(--soft)}
 .diag .cal td button.on{outline:2px solid var(--primary);outline-offset:0}
 .diag .more{margin:8px 0 0 -8px;padding:6px 8px;border-radius:6px;color:var(--ink2)}.diag .more:hover{background:var(--soft)}.diag .more.on{background:#EEF5FF;color:var(--ink)}.diag .more b{color:var(--ink);font-weight:600}
 /* 详情 */
@@ -83,7 +87,13 @@
 @media(max-width:1320px){.diag .bar{column-gap:18px}.diag .wide{display:none}.diag .cols{grid-template-columns:minmax(0,1fr) 380px}.diag .grid{padding:16px 14px 12px}.diag .right{padding:18px 18px 20px}.diag .cal th:first-child{width:max(96px,var(--name,0px))}}
 @media(max-width:1120px){.diag .cols{grid-template-columns:1fr}}
 @media(max-width:760px){.diag .cal{min-width:640px}.diag .grid{overflow-x:auto}.diag .end{margin-left:0}}
+    .diag .bar .end { align-items: center; }
+    .diag .heat-trace {display:inline-block; margin-top:8px}
+    .diag .bar { padding: 9px 16px; min-height: 46px; }
+    @media(max-width:900px) { .sidebar,.header-tools{display:none!important}.header-nav{overflow:auto}.page-shell{padding:12px} }
   </style>
+  <link rel="stylesheet" href="components/chiller-diagnosis.css">
+  <script src="components/chiller-diagnosis.js"></script>
 </head>
 <body>
   <div class="layout">
@@ -101,11 +111,23 @@
   </div>
 
   <div id="annoStore" hidden>
+    <div class="anno anno-version-header" data-version="v3.3" data-at="top">
+      <span class="anno-tag">版本信息</span><span class="anno-version">v3.3</span><span class="anno-source">需求文档</span>
+      <div class="anno-body"><p><b>关联模块：</b>冷站智能诊断 · 需求 04 · 2026-12-23</p>
+        <p>运行诊断与健康诊断共用冷水系统选择。运行诊断显示原设备日历，健康诊断展示同系统的机组样例。</p>
+      </div>
+    </div>
+    <div class="anno anno-ux" data-version="v3.3" data-at="bar">
+      <span class="anno-tag">交互说明</span><span class="anno-version">v3.3</span><span class="anno-source">需求文档</span>
+      <div class="anno-body"><p><b>关联模块：</b>诊断页签与换热问题</p>
+        <p>首次打开显示「运行诊断」。在日历选冷机后切到「健康诊断」查看同一台。点换热问题中的同工况对比，带入当天和对应部件。切回运行诊断恢复原选择，健康页已换机时定位新机。无机组时显示空态。</p>
+      </div>
+    </div>
     <div class="anno anno-version-header" data-version="v3.1" data-at="top">
       <span class="anno-tag">版本信息</span>
       <div class="anno-body">
         <p><b>当前版本：</b>v3.1</p>
-        <p><b>更新日期：</b>2026-12-16</p>
+        <p><b>更新日期：</b>2026-12-23</p>
         <p><b>变更概述：</b>页面改成设备日历；诊断规则增加到 27 条，坏读数和正常调节不再报异常。</p>
         <p><b>本页说明：</b>按冷水系统看每台设备近 14 天的诊断结果，点格子看原因和处理办法。侧栏「冷站能效优化 / 智能诊断」进入。演示：3#数据中心是现场真实数据；A路冷水系统正在异常；C路冷水系统没有关联设备。演示数据只有原来 15 条规则的结果，没有做过滤，流量波动上限仍是 100 m³/h。</p>
       </div>
@@ -130,9 +152,9 @@
     <div class="anno anno-data" data-version="v3.1" data-at="grid">
       <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.1</span><span class="anno-source">需求文档</span>
       <div class="anno-body"><p><b>关联模块：</b>设备日历</p><ul>
-        <li>只按已启用的规则和它的上限判断。任意一轮超限就标红，最近一轮超限标深红。</li>
+        <li>只看已启用的规则。有问题用浅红底，最近一轮仍超限用浅珊瑚红底加细红框。</li>
         <li>每小时算一轮；热不平衡、水温对不上、停泵流量和压差不归零、加减机过于频繁，每天 0 点算前一天，标在前一天。</li>
-        <li>「正常」要至少有一项真正算出结果；一项都没算出来的是「没有结果」。</li>
+        <li>至少一项有结果且均未超限用浅绿底，无结果用白底浅框。两者均留空。</li>
         <li>波动超限，且这一小时内或之前半小时内有相关的冷机或水泵启停，格子写「波动」，白底灰框，不算问题。</li>
         <li>格子里写简称：启停、过载、换热、波动、不平衡、不准、不足、加减机、不变；有多种问题写「N 项」。投出的设备不列出。</li>
         <li>设备名去掉全站共有的前缀，例「某厂冷站_1#冷水机组」写「1#冷水机组」；鼠标移上去显示全名。</li>
@@ -189,6 +211,11 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
   const pad = n => String(n).padStart(2, '0');
   const fixed = (v, d) => { const t = v.toFixed(d); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; };
   const plainName = s => String(s || '').replace(/\s*\(0_\w+\)\s*$/, '').trim();
+  // 名称里的中文序号换成数字再排序：「三号冷水机组」→「3号冷水机组」。直接比中文会按拼音排成二三四一。只认「号」「#」前面和名称末尾的，末尾可以带测点编号
+  const CN = '零一二三四五六七八九', cnDigits = s => [...s].map(c => c === '〇' ? 0 : CN.indexOf(c)).join('');
+  const cnNum = s => { const m = s.match(/^([一二三四五六七八九]?)十([一二三四五六七八九]?)$/); return m ? String((m[1] ? CN.indexOf(m[1]) : 1) * 10 + (m[2] ? CN.indexOf(m[2]) : 0)) : s.includes('十') ? s : cnDigits(s); };
+  const arabic = s => String(s ?? '').replace(/[〇零一二三四五六七八九十]+(?=\s*(?:号|#|$|\(0_\w+\)\s*$))/g, cnNum);
+  const byName = (a, b) => arabic(a).localeCompare(arabic(b), 'zh-CN', { numeric: true });
   // 分组名已经写了是什么设备，行里只留编号：「冷冻水泵-CHWP1」→「CHWP1」
   const shortName = s => { const t = plainName(s), m = t.match(/^[一-龥]+[-_\s]*([A-Za-z].+)$/); return m ? m[1] : t; };
   // 全站设备共有的前缀，如「某厂冷站_」：只在分隔符处截断，去掉后只剩编号的不去。和三维组态设备列表的做法一致
@@ -307,7 +334,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
     for (const [title, model] of GROUPS) {
       const rows = model !== 'pipe' ? devs.filter(d => d.model === model && used.has(d.key)).map(d => ({ key: d.key, name: d.name, full: d.full }))
         : [...devs.filter(d => used.has(`${d.key}:chw`)).map(d => ({ key: `${d.key}:chw`, name: '冷冻水母管' })), ...pipes.map(d => ({ key: d.key, name: pipes.length > 1 ? d.name : '冷却水母管' })), ...devs.filter(d => used.has(`${d.key}:sys`)).map(d => ({ key: `${d.key}:sys`, name: '整个系统' }))];
-      if (rows.length) out.push({ title, rows: model === 'pipe' ? rows : rows.sort((a, b) => a.name.localeCompare(b.name, 'zh', { numeric: true })) });
+      if (rows.length) out.push({ title, rows: model === 'pipe' ? rows : rows.sort((a, b) => byName(a.name, b.name)) });
     }
     return out;
   }
@@ -331,7 +358,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
     return h.map(v => [0, 8, 16, 24].map(k => (v >>> k & 255).toString(16).padStart(2, '0')).join('')).join('');
   }
 
-  root.DiagCore = { STEP, HOUR, DAY, DAYS, BEFORE, RUN, POWER, FREQ, CHILLER, KIND, GROUPS, num, pad, fixed, plainName, shortName, sitePrefix, pipeName, parseRule, lines, grid, states, stat, plan, rangeOf, runDay, build, rowKey, md5 };
+  root.DiagCore = { STEP, HOUR, DAY, DAYS, BEFORE, RUN, POWER, FREQ, CHILLER, KIND, GROUPS, num, pad, fixed, plainName, arabic, byName, shortName, sitePrefix, pipeName, parseRule, lines, grid, states, stat, plan, rangeOf, runDay, build, rowKey, md5 };
   if (typeof module !== 'undefined') module.exports = root.DiagCore;
 })(typeof window === 'undefined' ? globalThis : window);
   </script>
@@ -408,7 +435,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
     const seen = new Map(), by = new Map();
     g.hits.forEach(h => V.m.near(h.e, h.c).forEach(x => seen.set(x.join(), x)));
     [...seen.values()].sort((a, b) => a[0] - b[0]).forEach(x => { if (!by.has(x[1])) by.set(x[1], []); by.get(x[1]).push(x[2]); });
-    return [...by].map(([k, a]) => [nameOf(V, k) || k, a.length > 1 ? `启停 ${a.length} 次` : a[0] === 1 ? '开机' : '停机']).sort((a, b) => a[0].localeCompare(b[0], 'zh', { numeric: true })).map(x => x.join(' ')).join('、');
+    return [...by].map(([k, a]) => [nameOf(V, k) || k, a.length > 1 ? `启停 ${a.length} 次` : a[0] === 1 ? '开机' : '停机']).sort((a, b) => C.byName(a[0], b[0])).map(x => x.join(' ')).join('、');
   }
   function cellOf(V) {
     const s = V.sel; if (!s || s.t !== 'cell' || !V.m) return null;
@@ -514,10 +541,81 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
   const C = DiagCore, W = DiagView, { HOUR, DAY, DAYS } = C, D0 = new Date(2026, 11, 2) / 1000, UNTIL = D0 + (DAYS - 1) * DAY + 23 * HOUR;
   const box = document.getElementById('app'), notes = [...document.querySelectorAll('#annoStore > .anno')];
   const V = { systems: DATA.systems.map(s => ({ id: s.id, title: s.title })), sys: '', rules: DATA.rules.map(C.parseRule), state: 'ok', m: null, days: Array.from({ length: DAYS }, (_, i) => D0 + i * DAY), res: [], wait: new Set(), miss: new Set(), fail: 0, names: {}, checks: [], until: UNTIL, latest: UNTIL, sel: null, ran: new Date(2026, 4, 26, 17) / 1000 };
+  const nav = window.ChillerDiagnosis;
+  const origin = new URLSearchParams(location.hash.slice(1));
+  // G1 两套系统有总览与机组场景，没有对应的日历样本。
+  for (const {id,name} of origin.get('sys') === 'demo' ? [...nav.stations,nav.find('demo')] : nav.stations) {
+    if (!DATA.systems.some(s => s.id === id)) DATA.systems.push({id, title: name});
+  }
+  V.systems = DATA.systems.map(s => ({id:s.id, title:s.title}));
   let hist = {}, timer = 0;
-  function load() {
+  const dayLabel = t => {
+    const date = new Date(t * 1000);
+    return [date.getFullYear(), C.pad(date.getMonth() + 1), C.pad(date.getDate())].join('-');
+  };
+  function restoreSelection() {
+    const row = origin.get('row'), day = origin.get('day');
+    const selected = Number(origin.get('unit'));
+    const entry = DATA.systems.find(s => s.id === V.sys).devs.filter(d => d[2] === C.CHILLER)[selected - 1];
+    if (entry && entry[0] !== row) return {t:'dev', row:entry[0]};
+    if (origin.get('panel') === 'lack' && V.m.lack.length) return { t: 'lack' };
+    if (!V.m.rows.some(g => g.rows.some(r => r.key === row))) return W.first(V);
+    const i = V.days.findIndex(t => dayLabel(t) === day);
+    const cell = V.m.cells[row + '|' + i];
+    if (!cell) return { t: 'dev', row };
+    const check = cell.find(item => item.c.id === origin.get('check'));
+    return { t: 'cell', row, i, id: (check || cell[0]).c.id };
+  }
+  function healthEntries() {
+    const station = nav.find(V.sys);
+    const units = (DATA.systems.find(s => s.id === V.sys)?.devs || []).filter(d => d[2] === C.CHILLER);
+    const s = V.state === 'ok' ? V.sel || {} : {};
+    const i = units.findIndex(d => d[0] === s.row);
+    const back = new URLSearchParams({ sys: V.sys, panel: s.t || '', row: s.row || '' });
+    const params = new URLSearchParams({sys: V.sys});
+    const prior = Number(origin.get('unit'));
+    if (i >= 0) params.set('unit', String(i + 1));
+    else if (origin.get('sys') === V.sys && prior > 0 && prior <= station.anchors.length) params.set('unit', String(prior));
+    if (s.t === 'cell') {
+      back.set('day', dayLabel(V.days[s.i]));
+      back.set('check', W.shown(V));
+      if (i >= 0) params.set('day', back.get('day'));
+    }
+    params.set('calendar', back.toString());
+    const url = () => '冷水主机性能与健康诊断.html?' + params;
+    const bar = box.querySelector('.bar');
+    bar.querySelector('select')?.remove();
+    const rules = bar.querySelector('[data-go="rules"]');
+    const tools = rules ? '<a href="冷站诊断规则.html">诊断规则</a>' : '';
+    rules?.remove();
+    box.insertAdjacentHTML('afterbegin', nav.bar(V.sys, 'run', url(), tools));
+    if (V.state === 'none' && station.anchors.length) {
+      bar.remove();
+      box.querySelector('.empty').innerHTML = '<h2>暂无运行诊断记录</h2><p>当前系统没有日历样本，可切换到健康诊断查看机组。</p>';
+    }
+    // 只在换热问题上下文中提供部件跳转，不给每个设备常驻第二个入口。
+    const point = i >= 0 && s.t === 'cell' && V.checks.find(c => c.id === W.shown(V))?.rule.kind.point;
+    if (point === '1_49_0' || point === '1_50_0') {
+      const a = document.createElement('a');
+      a.className = 'link heat-trace';
+      a.dataset.part = point === '1_49_0' ? '0' : '1';
+      a.href = url() + '&part=' + a.dataset.part;
+      a.textContent = a.dataset.part === '0' ? '查看冷凝器同工况对比 →' : '查看蒸发器同工况对比 →';
+      box.querySelector('.right .say')?.after(a);
+    }
+    for (const el of box.querySelectorAll('[data-mode="health"],.heat-trace')) {
+      el.addEventListener('click', () => {
+        back.set('scroll', String(Math.round(box.closest('main').scrollTop)));
+        params.set('calendar', back.toString());
+        if (el.dataset.part) params.set('part', el.dataset.part);
+        el.href = url();
+        history.replaceState(null, '', '#' + back);
+      });
+    }
+  }
+  function load(restore = false) {
     const s = DATA.systems.find(x => x.id === V.sys); V.sel = null; V.login = false; V.fail = 0; V.miss = new Set();
-    if (!s.devs) { V.names = {}; V.state = 'none'; return render(); }
+    if (!s.devs) { V.names = {}; V.m = null; V.checks = []; V.state = 'none'; return render(); }
     const devs = s.devs.map(([key, name, model, rated]) => ({ key, name, model, rated })), p = C.plan(V.rules, devs), id = i => p.checks[i].id, lack = new Map(s.lack.map(([i, w]) => [i, w]));
     V.names = Object.fromEntries(devs.map(d => [d.key, d.name]));
     const hits = s.hits.filter(h => D0 + h[1] * HOUR <= UNTIL), moved = new Set(s.sw.map(x => x[1])), hitSet = new Set(hits.map(h => h[0]));
@@ -531,7 +629,8 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
       hits: hits.filter(h => Math.ceil(h[1] / 24) - 1 === d).map(h => [id(h[0]), D0 + h[1] * HOUR, h[2]]),
       last: d === DAYS - 1 ? Object.fromEntries(s.last.map((v, i) => [id(i), v])) : {},
     }));
-    V.m = C.build(p, devs, V.res, UNTIL); V.state = 'ok'; V.sel = W.first(V); hist = s.hist; render();
+    V.m = C.build(p, devs, V.res, UNTIL); V.state = 'ok'; V.sel = restore ? restoreSelection() : W.first(V); hist = s.hist; render();
+    if (restore) box.closest('main').scrollTop = Number(origin.get('scroll')) || 0;
   }
   // 状态只记了变化的时刻，补成每 5 分钟一个点
   function points(spec) {
@@ -541,6 +640,7 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
   }
   function render() {
     notes.forEach(n => n.remove()); box.innerHTML = W.page(V);
+    healthEntries();
     const at = { top: box, bar: box, grid: box.querySelector('.grid'), right: box.querySelector('.right') };
     for (const n of notes.slice().reverse()) { const t = at[n.dataset.at] || box; if (n.dataset.at === 'state') box.insertBefore(n, box.children[1]); else t.prepend(n); }
     const el = document.getElementById('diagChart'); if (V.state === 'ok' && el) { const spec = W.chartOf(V); W.chart(el, spec, points(spec)); }
@@ -559,9 +659,10 @@ const DATA = {"rules":[{"name":"dtdl:asset:WaterCooledChillerUnit/Compressor/Ove
     if (d.cell) { const [row, i] = d.cell.split('|'); V.sel = { t: 'cell', row, i: Number(i), id: '' }; V.sel.id = W.shown(V); } else if (d.dev) V.sel = { t: 'dev', row: d.dev }; else if ('lack' in d) V.sel = { t: 'lack' }; else if (d.id) V.sel = { ...V.sel, id: d.id }; else return;
     render();
   });
-  box.addEventListener('change', e => { if ('sys' in e.target.dataset) { V.sys = e.target.value; loading(); } });
+  box.addEventListener('change', e => { if ('sys' in e.target.dataset) { V.sys = e.target.value; nav.remember(V.sys); loading(); } });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (V.state === 'ok') render(); }, 120); });
-  V.sys = V.systems[0].id; load(); window.Diag = { V };
+  V.sys = nav.find(origin.get('sys'))?.id || nav.byName(localStorage.getItem(nav.storageKey))?.id || V.systems[0].id;
+  load(origin.has('sys')); window.Diag = { V };
 })();
   </script>
   <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="冷站智能诊断"></script>

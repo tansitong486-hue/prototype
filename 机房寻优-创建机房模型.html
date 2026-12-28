@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机房寻优 - 新建机房配置</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --primary: #1E40AF;
@@ -601,6 +598,10 @@
     .copy-target .sub-text { margin-left: auto; }
     .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
     @media (max-width: 1280px) { .prop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  
+    /* 底部操作与浮动批注错开。 */
+    .main .foot-actions{padding-right:98px;flex-wrap:wrap}
+    .main .page-header-left{gap:14px}
   </style>
   <link rel="stylesheet" href="annotation-styles.css">
 </head>
@@ -610,6 +611,10 @@
     <div class="body-wrap">
       <div id="app-sidebar"></div>
       <main class="main">
+      <div class="anno-filter-bar" id="annoFilterBar">
+        <span class="anno-filter-label">批注版本：</span><div class="anno-filter-tags" id="annoFilterTags"></div>
+      </div>
+      <div class="anno anno-version-header" data-version="v3.3"><span class="anno-tag">版本信息</span><span class="anno-version">v3.3</span><span class="anno-source">需求文档 · 需求 03 §3.1.2</span><div class="anno-body"><p><b>关联模块：</b>机房配置 · 机房基础信息</p><p>2026-12-23　根据所选末端系统显示供水冷站，供水关系在冷站配置中维护。</p></div></div>
 
       <div class="anno anno-version-header" data-version="v1.9">
         <span class="anno-tag">版本信息</span>
@@ -648,6 +653,7 @@
       <div class="page-header">
         <div class="page-header-left">
           <a class="back-link" href="机房寻优-机房热力模型列表.html">← 新建机房配置</a>
+          <a title="旧版为独立演示。新版配置与末端寻优共用本地数据" class="btn btn-primary roomStudioLink" href="机房配置-二维布局与3D预览.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap">新版配置 · 二维 / 3D ↗</a>
         </div>
       </div>
 
@@ -689,6 +695,7 @@
           </div>
 
 
+
           <!-- 1. 机房基础信息 -->
           <section class="section-card">
             <div class="section-head">机房基础信息</div>
@@ -715,12 +722,8 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label class="field-label"><span class="required">*</span>末端系统：</label>
-                  <select class="field-select">
-                    <option value="">请选择</option>
-                    <option>末端系统 A-01</option>
-                    <option>末端系统 A-02</option>
-                  </select>
+                  <label class="field-label" for="roomEndSystem"><span class="required">*</span>末端系统：</label>
+                  <select class="field-select" id="roomEndSystem"><option value="">请选择</option></select>
                 </div>
                 <div class="field">
                   <label class="field-label"><span class="required">*</span>额定IT总负载：</label>
@@ -735,6 +738,11 @@
                     <input type="text" class="field-control" placeholder="请输入">
                     <span class="field-suffix">kW</span>
                   </div>
+                </div>
+                <div class="field full" id="roomSupplyRow" hidden style="display:none">
+                  <div class="anno anno-data" data-version="v3.3"><span class="anno-tag">数据逻辑</span><span class="anno-version">v3.3</span><span class="anno-source">需求文档 · 需求 03 §3.1.2</span><div class="anno-body"><p><b>关联模块：</b>机房基础信息 · 供水冷站</p><p>选择末端系统后，按已保存的供水关系只读显示冷站。未关联时显示「未关联冷站」，允许独立配置机房。切换末端系统或返回本页时刷新。</p></div></div>
+                  <div class="field-label">供水冷站</div>
+                  <output id="roomSupply" for="roomEndSystem" aria-live="polite" style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:13px;color:#334155"></output>
                 </div>
               </div>
             </div>
@@ -1737,7 +1745,7 @@
           title: '关联传感器',
           selectedTitle: '已选择的传感器',
           items: window.AssociationModal.getSensors(),
-          selectedItems: g.sensors.map(function (name, idx) { return { id: type + '-sensor-' + idx + '-' + name, name: name, model: '温湿度传感器', location: '1号机楼/1层/A机房' }; }),
+          selectedItems: window.AssociationModal.getSensors().filter(function (it) { return g.sensors.indexOf(it.name) >= 0; }),
           onConfirm: function (items) {
             setSensors(type, groupId, items);
           }
@@ -1751,7 +1759,7 @@
           title: '关联机柜',
           selectedTitle: '已选择的机柜',
           items: window.AssociationModal.getCabinets(),
-          selectedItems: g.cabinets.map(function (name, idx) { return { id: type + '-cab-' + idx + '-' + name, name: name, model: 'IT机柜', location: '1号机楼/1层/A机房' }; }),
+          selectedItems: window.AssociationModal.getCabinets().filter(function (it) { return g.cabinets.indexOf(it.name) >= 0; }),
           onConfirm: function (items) {
             setCabinets(type, groupId, items);
           }
@@ -1845,13 +1853,27 @@
     })();
   </script>
   <div class="toast" id="toast"></div>
+  <script src="components/cold-station-store.js"></script>
+  <script>
+    (function(){
+      const selector=document.getElementById('roomEndSystem'),store=window.ColdStationStore;
+      for(const end of store.terminals()) selector.add(new Option(end.name,end.id));
+      const params=new URLSearchParams(location.search);
+      selector.value=params.get('terminal')||(params.get('mode')==='edit'?'g11':'');
+      function syncSource(){
+        const row=document.getElementById('roomSupplyRow');
+        row.hidden=!selector.value;row.style.display=row.hidden?'none':'';
+        document.getElementById('roomSupply').textContent=selector.value?(store.supplyOwners().get(selector.value)||'未关联冷站'):'';
+      }
+      selector.addEventListener('change',syncSource);
+      for(const event of ['pageshow','focus','storage'])window.addEventListener(event,syncSource);
+      syncSource();
+    })();
+  </script>
   <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="机房配置"></script>
 
   <button class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter();">批注</button>
-  <div class="anno-filter-bar" id="annoFilterBar">
-    <span class="anno-filter-label">批注版本：</span>
-    <div class="anno-filter-tags" id="annoFilterTags"></div>
-  </div>
+
   <script>
   function initAnnoVersionFilter() {
     var bar = document.getElementById('annoFilterBar');
@@ -1902,6 +1924,18 @@
     el.parentElement.querySelectorAll('.anno-filter-tag').forEach(function(t) { t.classList.remove('active'); });
     el.classList.add('active');
   }
+  </script>
+  <script>
+  (function(){
+    const q=new URLSearchParams(location.search),num=q.get('room');
+    const next=document.querySelector('.roomStudioLink'),u=new URL(next.href);
+    if(num)u.searchParams.set('room',num);
+    if(q.get('mode')!=='edit'&&!num)u.searchParams.set('new','1');
+    if(q.has('terminal'))u.searchParams.set('terminal',q.get('terminal'));
+    u.searchParams.set('tab','devices');next.href=u.href;
+    const prev=document.getElementById('btnNext');
+    if(prev&&num){const path=new URL(prev.href);path.searchParams.set('room',num);prev.href=path.href}
+  })();
   </script>
 </body>
 </html>

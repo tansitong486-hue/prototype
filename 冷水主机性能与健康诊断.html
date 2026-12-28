@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>冷水主机性能与健康诊断 · AI 节能 v3.3</title>
+<link rel="stylesheet" href="annotation-styles.css">
+<style>
+:root{--primary:#007aff;--link:#0764d6;--ink:#001833;--ink2:#5c6b7c;--line:#e5eaf0;--line2:#d8dee8;--soft:#f3f5f8;--good:#087c62;--warn:#ae520e;--hot:#db5b20;--ice:#008b9a;--shadow:0 2px 8px #102c5207}
+*{box-sizing:border-box} body{margin:0;background:#f2f3f5;color:var(--ink);font:14px/1.55 "Microsoft YaHei","PingFang SC",Arial,sans-serif;font-variant-numeric:tabular-nums}body.annotation-mode{padding:0}
+.layout{height:100vh;display:flex;flex-direction:column}.body-wrap{flex:1;display:flex;min-height:0}.main{flex:1;min-width:0;overflow:auto}.page-shell{padding:16px 20px 60px;max-width:1740px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:20px;line-height:1.45}h2{font-size:16px;line-height:1.5}h3{font-size:14px}button,input,select{font:inherit;color:inherit}button{border:none;padding:0;background:none;cursor:pointer}button:disabled{cursor:default;opacity:.55}a,.lnk{color:var(--link);text-decoration:none}.lnk:hover,a:hover{text-decoration:underline}button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.flex,.between,.btn,.icon,.tag,.tabs,.seg{display:flex;align-items:center;gap:9px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}.muted,small,.sub{color:var(--ink2);font-size:13px}.sub{margin-top:5px}small{font-weight:400}.tag{border-radius:4px;padding:2px 7px;font-size:12px;line-height:19px;display:inline-flex;gap:5px;color:#526783;background:#edf2f7;white-space:nowrap}.warn{color:var(--warn);background:#fff2df}.good{color:var(--good);background:#e3f6ef}.blue{color:var(--link);background:#e9f3ff}.red{color:#b8322d;background:#ffefed}.orange{color:#bd520b}.green{color:var(--good)}
+.btn,select,input{border:1px solid var(--line2);min-height:34px;padding:5px 12px;border-radius:6px;background:white}.btn{justify-content:center;font-size:13px;white-space:nowrap}.btn:hover{color:var(--link);border-color:#9ec8ff}.btn-primary{background:var(--primary);color:white;border-color:var(--primary)}.btn-primary:hover{background:#0065d7;color:white}.icon{width:18px;height:18px;display:inline-flex;vertical-align:middle;flex:none}
+.card{background:white;border-radius:9px;box-shadow:var(--shadow);border:1px solid #e9edf2;min-width:0}.pad{padding:17px 20px}.mt{margin-top:14px}.stack{display:grid;gap:14px;align-content:start}.crumb{font-size:13px;margin-bottom:6px;color:#7d8a99}.crumb a{color:#516178}.crumb b{padding:0 7px;color:#aeb8c3;font-weight:400}.bar select{min-width:148px}
+.units{padding:6px;display:grid;grid-template-columns:repeat(var(--count,8),minmax(0,1fr));gap:4px}.unit{text-align:left;min-width:0;padding:9px 12px;border-radius:6px;display:grid;gap:3px;border:1px solid transparent;line-height:1.45}.unit:hover{background:#f4f8fe}.unit[aria-pressed=true]{background:#edf5ff;border-color:#89bdff;color:#005ecc}.unit strong{font-size:15px;letter-spacing:.3px}.unit span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);white-space:nowrap}.unit i{background:#8795aa;height:7px;width:7px;display:inline-block;border-radius:50%}.unit .warnDot{background:#ec8b27}.unit .goodDot{background:#0ca67b}.unit .redDot{background:#d65645}
+.tabs{gap:26px;flex-wrap:wrap}.tabs button{position:relative;color:#526174;padding:12px 0}.tabs button.on{color:var(--link);font-weight:600}.tabs button.on:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;background:#147bf0;border-radius:3px}.navline{padding:0 20px;border-bottom:1px solid var(--line)}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);padding:17px 0}.kpi>div{padding:0 22px;border-right:1px solid var(--line);min-width:0}.kpi>div:last-child{border:none}.value{font-weight:650;letter-spacing:-.6px;font-size:26px;line-height:1.4;margin:4px 0 1px}.value small{letter-spacing:0;font-size:13px;margin-left:5px}.kpi .sub{font-size:12px;margin-top:0}
+.pair{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(342px,1fr);gap:14px;align-items:stretch}.pair>.card{overflow:hidden}.subtle{font-size:12px;color:var(--ink2)}.sep{height:15px;width:1px;background:var(--line2);margin:0 4px}.cycleSvg{width:100%;max-height:289px;display:block;margin:4px auto}.cycleSvg text,.plot text{font-family:inherit}.pick{cursor:pointer}.pick:hover rect.frame,.pick:focus rect.frame{stroke:#267ff9;stroke-width:2}.under{padding:11px 0 0;border-top:1px solid var(--line);font-size:12px}
+.diagnosis{padding:17px 19px}.diagnosis h2{font-size:17px}.note{background:#f3f7fc;color:#475a72;padding:11px 13px;border-radius:6px;line-height:1.7;font-size:13px}.note.orange{color:#894816;background:#fff7ea}.diagrow{width:100%;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;text-align:left;padding:11px 1px;border-bottom:1px solid var(--line)}.diagrow:last-child{border:none}.diagrow:hover{color:var(--link)}.diagrow small{display:block;font-size:12px}.diagrow strong{font-weight:600;font-size:14px}.diagrow .num{text-align:right;font-size:17px;font-weight:600}.diagrow .num small{font-size:12px}
+.seg{display:inline-flex;gap:2px;background:#eff3f8;border-radius:6px;padding:3px;font-size:13px}.seg button{padding:4px 11px;white-space:nowrap;border-radius:4px;color:var(--ink2)}.seg button.on{color:var(--link);background:white;font-weight:600;box-shadow:0 1px 4px #28415f1f}
+.legend{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-size:12px}.legend:before{content:"";display:inline-block;width:16px;border-top:2px solid #1777e6}.legend.dash:before{border-top:2px dashed #8896ad}.plot{position:relative;margin-top:10px}.plot svg{display:block;width:100%;overflow:visible}.tip{position:absolute;pointer-events:none;border-radius:6px;color:white;background:#142c49ef;box-shadow:0 3px 12px #00143b20;padding:8px 12px;z-index:3;font-size:12px;white-space:nowrap}
+table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums;font-size:13px}td,th{padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:500;background:#f6f8fb;color:var(--ink2)}tr:last-child td{border:0}tbody tr.sel{background:#eef6ff}tbody tr.hit:hover{background:#f4f8fe;cursor:pointer}td.flow{white-space:normal;min-width:148px}.scroll{overflow:auto}.summary{font-size:14px;color:#3a4d66;line-height:1.75;margin-top:9px}.svgHead{margin-bottom:4px}.field{display:grid;gap:6px;min-width:0}.field>span{font-size:13px;color:var(--ink2)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field select,.field input{min-width:0;width:100%}.metric{display:flex;flex-direction:column;align-items:flex-start;min-width:100px;gap:2px}.metric strong{font-size:18px}.metrics{display:flex;gap:18px 24px;flex-wrap:wrap}.metric small{font-size:12px}
+dialog{padding:0;width:min(660px,94vw);max-height:88vh;color:inherit;background:white;border:0;border-radius:12px;box-shadow:0 20px 80px #132b5055}dialog::backdrop{background:#0a213e69}dialog.wide{width:min(1120px,96vw)}.dlghead{padding:16px 21px;border-bottom:1px solid var(--line);background:white;position:sticky;top:0;z-index:5}.dlghead button{color:var(--ink2);font-size:23px;line-height:1;padding:0 4px}.dlgbody{padding:19px 22px 24px}.dlgbody h3{margin:16px 0 7px}.dlgbody .anno{margin-bottom:12px}
+.gaugerow{padding:15px 0;border-bottom:1px solid var(--line)}.track{position:relative;width:100%;height:9px;background:#e5f3f2;border-radius:4px;margin:16px 0 7px}.track:before{position:absolute;content:"";inset:0;background:linear-gradient(90deg,#ffe4bf 5%,#c3ece7 14% 86%,#ffe4bf 95%);border-radius:4px}.track i{position:absolute;top:-5px;width:4px;height:19px;border-radius:3px;background:#1865d7;box-shadow:0 0 0 2px white}
+details{border-bottom:1px solid var(--line);padding:13px 0}summary{cursor:pointer;list-style:none}details[open] summary{color:var(--link)}details[open] summary svg{transform:rotate(90deg)}details p{font-size:13px;margin-top:6px;color:#53657b;line-height:1.7}
+.anno-toggle{bottom:12px;right:10px;padding:6px 12px}.anno{margin:8px 0 12px}.anno-filter-bar{position:sticky;top:0;z-index:6}body:has(dialog[open]) .anno-toggle,body:has(.pcm-mask:not([hidden])) .anno-toggle{display:none}.pcm-mask{z-index:11000!important}
+@media(min-width:1550px){.cycleSvg{max-height:315px}.diagrow{padding:14px 0}}
+@media(max-width:1270px){.page-shell{padding:12px 13px 60px}.unit{padding:8px 6px}.pad,.diagnosis{padding:14px}.kpi>div{padding:0 15px}.pair{grid-template-columns:minmax(0,1.3fr) minmax(330px,1fr)}.tabs{gap:18px}.seg button{padding:4px 8px}.header-nav{overflow-x:auto}}
+@media(max-width:1120px){.pair{grid-template-columns:1fr}.units{grid-template-columns:repeat(4,1fr)}.unit{display:flex;align-items:center;justify-content:space-between}.navline{padding:0 12px}.cycleSvg{max-height:320px}.tabs{gap:16px}.kpi>div{padding:0 10px}.value{font-size:23px}.navline .muted{display:none}}
+@media(max-width:900px){.sidebar{display:none!important}.header-tools{display:none!important}.header-nav{overflow-x:auto}.header-logo{margin-right:8px!important}.bar{gap:10px}.unit{display:grid;gap:1px}.tabs{font-size:13px;gap:12px}.kpi{grid-template-columns:1fr 1fr;gap:16px 0}.navline{flex-wrap:wrap}.kpi>div:nth-child(2){border:none}}
+@media(max-width:580px){.page-shell{padding:10px 8px 58px}h1{font-size:17px}.units{gap:2px}.unit{padding:5px}.unit span{font-size:11px;gap:4px}.unit strong{font-size:13px}.btn{padding:4px 8px;min-height:30px}.tabs{gap:11px;font-size:12px}.navline{gap:4px}.seg{overflow:auto;max-width:100%}.pad,.diagnosis,.dlgbody{padding:12px}.fields{grid-template-columns:1fr}.bar .muted{display:none}.anno-toggle{padding:7px 13px;right:12px;bottom:12px}.value{font-size:21px}.subtle{font-size:11px}.cycleSvg{min-width:490px}.header-nav{display:none!important}.headtime{display:none}.navline>select{font-size:12px;min-height:27px;padding:2px 4px}}
+@media(min-width:901px){.page-shell{padding-right:31px}.anno-toggle{right:2px;bottom:36px;padding:9px 4px;border-radius:6px 0 0 6px;writing-mode:vertical-rl;letter-spacing:2px}}
+@media(max-width:580px){.cycleSvg{min-width:0;margin:9px 0}.cycleSvg text{font-size:17px}.cycleSvg text[x="249"]{font-size:15px}.cycleSvg text[x="433"]{font-size:15px}.under{padding-right:40px}.anno-toggle{padding:5px;right:3px}.headtime{display:none}}
+.unit[aria-pressed=true] span{color:#34597e}
+@media(max-width:1120px){.units .unit{display:grid;gap:2px}}
+@media(max-width:580px){.units[style="--count:6"]{grid-template-columns:repeat(2,1fr)}.units[style="--count:5"]{grid-template-columns:repeat(3,1fr)}}
+#health.page-shell{padding:16px;max-width:none}
+#health .ch-nav{margin-bottom:14px}#health .ch-actions .btn{min-height:32px}
+#health .ch-nav+.units{margin-top:0}.health-nodata{text-align:center;padding:76px 12px}
+.ch-return{margin:8px 0 12px;font-size:13px}
+.kpi{grid-template-columns:repeat(var(--shown,4),minmax(0,1fr))}
+@media(max-width:900px){.kpi{grid-template-columns:repeat(min(2,var(--shown,4)),minmax(0,1fr))}}
+@media(max-width:580px){.kpi>div{padding:0 12px}.kpi>div:nth-child(even){border-right:none}.kpi .sub{overflow-wrap:anywhere}}
+.kpi>div:only-child{border:0}.cycleSvg g[aria-hidden="true"]{pointer-events:none}
+@media(max-width:900px){#health.page-shell{padding:12px}}
+.basis-dialog{width:min(796px,95vw)}
+.basis-top{display:grid;grid-template-columns:1.08fr 1fr;background:#f4f8fe;border:1px solid #e4edf9;border-radius:8px;padding:16px 18px;gap:16px}
+.basis-top>div+div{border-left:1px solid #dae4f2;padding-left:23px}
+.basis-top strong{font-size:21px;letter-spacing:-.2px}.basis-top .flex{margin-top:3px}
+.basis-list{border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:10px}
+.basis-row{display:grid;grid-template-columns:1.05fr 1.75fr .8fr 1fr 1fr;align-items:center;gap:10px;padding:10px 14px;min-height:51px;font-size:13px}
+.basis-row+.basis-row{border-top:1px solid var(--line)}.basis-row.head{min-height:39px;color:var(--ink2);background:#f6f8fb;font-weight:500}
+.basis-row>span:last-child{justify-self:end}.basis-row .flex{gap:7px}.basis-row .lnk{font-weight:500}
+.basis-row.active{background:#f6faff}.basis-row .btn{min-height:30px;padding:3px 10px}
+.basis-row .small-label{display:none}.basis-note{margin:11px 0 0;font-size:13px;color:#4d6381;line-height:1.7}
+.basis-foot{padding-top:15px;margin-top:18px;border-top:1px solid var(--line)}
+.demo-only{display:none}.annotation-mode .demo-only{display:inline-flex}.unit{align-content:start}.unit em{font-style:normal;font-size:12px;color:var(--ink2)}
+.basis-change{display:flex;align-items:center;gap:16px;border:1px solid #dce7f5;padding:17px;border-radius:8px;margin:14px 0;background:#f6faff}
+.basis-change>div{flex:1;min-width:0}.basis-change b{display:block;font-size:22px;line-height:1.6}.basis-change .icon{color:var(--link);flex:none}
+.basis-change .next b{color:var(--link)}.basis-banner{border-radius:7px;margin-bottom:14px;padding:11px 14px;color:#08765d;background:#ebf9f3}
+.basis-strip{padding:10px 20px;border-bottom:1px solid #e7eef9;background:#f6faff;color:#35537a;font-size:13px}
+.basis-dialog details{margin-top:13px}.basis-dialog details .scroll{margin-top:9px}
+.basis-data{font-size:13px;margin-top:12px;color:var(--ink2)}.basis-data .lnk{margin-left:8px}
+@media(max-width:520px){
+ .health-proof td,.health-proof th{font-size:12px;padding:9px 4px;white-space:normal;overflow-wrap:anywhere}
+ .health-proof table{table-layout:fixed}.health-proof th:first-child{width:31%}.health-proof th:last-child{width:36%}
+ .health-proof .proof-unit{white-space:nowrap;display:inline-block}
+}
+@media(max-width:690px){
+ .basis-dialog .dlghead{padding:12px 14px}.basis-top{padding:12px;gap:10px}.basis-top>div+div{padding-left:12px}
+ .basis-top .flex{gap:4px;flex-wrap:wrap}.basis-top .sub{font-size:12px}.basis-top strong{font-size:18px}
+ .basis-row.head{display:none}.basis-row{grid-template-columns:1fr auto;gap:5px 9px;padding:11px 12px}
+ .basis-row:nth-child(2){border-top:none}.basis-row>span:nth-child(2){grid-area:2/1}
+ .basis-row>span:last-child{grid-area:1/2/4/3}.basis-row .small-label{display:inline;color:var(--ink2);margin-right:5px}
+ .basis-foot{gap:10px}.basis-change{gap:7px;padding:12px}.basis-change .sub{font-size:12px}.basis-strip{padding:9px 12px}
+}
+@media(max-width:600px){
+ .limit-table thead{display:none}.limit-table tr{display:grid;grid-template-columns:1fr auto;gap:5px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .limit-table td{padding:0;border:0}.limit-table td:first-child{font-weight:600}.limit-table td:last-child{grid-area:1/2;text-align:right}
+ .limit-table td:nth-child(2)::before{content:'当前 '}.limit-table td:nth-child(3)::before{content:'下限 '}.limit-table td:nth-child(4){grid-column:1/-1;color:var(--ink2)}.limit-table td:nth-child(4)::before{content:'距下限 '}
+ .unit span{white-space:normal}
+}
+</style><link rel="stylesheet" href="components/chiller-diagnosis.css"><script src="components/chiller-diagnosis.js"></script></head><body>
+<div class="layout"><div id="app-header"></div><div class="body-wrap"><div id="app-sidebar"></div><main class="main">
+<div class="anno-filter-bar" id="annoFilterBar"><span class="anno-filter-label">批注版本</span><div id="annoFilterTags" class="anno-filter-tags"></div></div>
+<div class="page-shell" id="health"></div></main></div></div>
+<dialog id="panel"></dialog>
+<button class="anno-toggle" id="annotate">批注</button>
+<script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="冷站智能诊断"></script>
+<script src="components/point-curve-modal.js"></script>
+<script>
+"use strict";
+const thermo={"base":{"pe":349.659,"pc":937.237,"te":5,"tc":37,"sh":5,"sc":4,"eta":78,"p":543.86217,"out":35.07862,"ret":11.96065,"ua":902.16282,"ub":754.21134,"power":5.5161,"s1":1.74078,"hs":427.11143,"ratio":2.68043,"dc":1.92138,"de":2,"t1":10,"t2":50.82722,"t3":33,"h1":406.07069,"h2":433.04599,"h3":246.07227},"cases":[{"pe":349.659,"pc":937.237,"te":5,"tc":37,"sh":5,"sc":4,"eta":78,"p":543.86217,"out":35.07862,"ret":11.96065,"ua":902.16282,"ub":754.21134,"power":5.5161,"s1":1.74078,"hs":427.11143,"ratio":2.68043,"dc":1.92138,"de":2,"t1":10,"t2":50.82722,"t3":33,"h1":406.07069,"h2":433.04599,"h3":246.07227},{"pe":349.659,"pc":1003.029,"te":5,"tc":39.5,"sh":5,"sc":4,"eta":78,"p":595.19047,"out":35.15218,"ret":11.96065,"ua":545.41233,"ub":754.21134,"power":5.0404,"s1":1.74078,"hs":428.5708,"ratio":2.86859,"dc":4.34782,"de":2,"t1":10,"t2":53.81541,"t3":35.5,"h1":406.07069,"h2":434.91698,"h3":249.72993},{"pe":349.659,"pc":989.602,"te":5,"tc":39,"sh":5,"sc":6.5,"eta":78,"p":571.4779,"out":35.1182,"ret":11.96065,"ua":586.79736,"ub":754.21134,"power":5.24955,"s1":1.74078,"hs":428.28099,"ratio":2.83019,"dc":3.8818,"de":2,"t1":10,"t2":53.2195,"t3":32.5,"h1":406.07069,"h2":434.54543,"h3":245.34009},{"pe":331.784,"pc":937.237,"te":3.5,"tc":37,"sh":7,"sc":1.5,"eta":78,"p":589.16104,"out":35.14354,"ret":11.96065,"ua":926.14653,"ub":533.79898,"power":5.09199,"s1":1.7479,"hs":429.38588,"ratio":2.82484,"dc":1.85646,"de":3.5,"t1":10.5,"t2":53.35507,"t3":35.5,"h1":406.98455,"h2":435.70421,"h3":249.73714},{"pe":331.784,"pc":937.237,"te":3.5,"tc":37,"sh":5,"sc":4,"eta":78,"p":576.14733,"out":35.12489,"ret":11.96065,"ua":919.17155,"ub":533.79898,"power":5.207,"s1":1.7415,"hs":427.34141,"ratio":2.82484,"dc":1.87511,"de":3.5,"t1":8.5,"t2":51.34636,"t3":33,"h1":405.17625,"h2":433.59312,"h3":246.07227},{"pe":349.659,"pc":937.237,"te":5,"tc":37,"sh":5,"sc":4,"eta":71,"p":597.48239,"out":35.15546,"ret":11.96065,"ua":930.64336,"ub":754.21134,"power":5.02107,"s1":1.74078,"hs":427.11143,"ratio":2.68043,"dc":1.84454,"de":2,"t1":10,"t2":53.35633,"t3":33,"h1":406.07069,"h2":435.70553,"h3":246.07227},{"pe":349.659,"pc":937.237,"te":5,"tc":37,"sh":5,"sc":4,"eta":78,"p":543.86217,"out":35.07862,"ret":11.96065,"ua":902.16282,"ub":754.21134,"power":5.5161,"s1":1.74078,"hs":427.11143,"ratio":2.68043,"dc":1.92138,"de":2,"t1":10,"t2":50.82722,"t3":33,"h1":406.07069,"h2":433.04599,"h3":246.07227},{"pe":349.659,"pc":937.237,"te":5,"tc":37,"sh":5,"sc":4,"eta":78,"p":543.86217,"out":35.07862,"ret":11.96065,"ua":902.16282,"ub":754.21134,"power":5.5161,"s1":1.74078,"hs":427.11143,"ratio":2.68043,"dc":1.92138,"de":2,"t1":10,"t2":50.82722,"t3":33,"h1":406.07069,"h2":433.04599,"h3":246.07227}],"sat":[[184.07,185.244],[185.38,192.805],[186.7,200.603],[188.02,208.645],[189.34,216.934],[190.66,225.477],[191.99,234.278],[193.32,243.342],[194.65,252.676],[195.98,262.283],[197.32,272.17],[198.66,282.341],[200,292.803],[201.34,303.561],[202.69,314.619],[204.04,325.985],[205.4,337.663],[206.75,349.659],[208.11,361.978],[209.47,374.627],[210.84,387.611],[212.21,400.936],[213.58,414.607],[214.95,428.632],[216.33,443.015],[217.71,457.762],[219.09,472.88],[220.48,488.374],[221.87,504.251],[223.26,520.516],[224.66,537.177],[226.06,554.238],[227.47,571.707],[228.88,589.589],[230.29,607.891],[231.7,626.62],[233.12,645.781],[234.55,665.381],[235.97,685.427],[237.4,705.924],[238.84,726.881],[240.28,748.303],[241.72,770.196],[243.17,792.569],[244.62,815.427],[246.08,838.777],[247.54,862.626],[249.01,886.981],[250.48,911.849],[251.95,937.237],[253.43,963.153],[254.92,989.602],[256.41,1016.593],[257.91,1044.133],[259.41,1072.228],[260.91,1100.887],[262.43,1130.116],[263.94,1159.924],[265.47,1190.318],[267,1221.305],[268.53,1252.894],[270.07,1285.091],[271.62,1317.905],[273.18,1351.345],[274.74,1385.417],[276.31,1420.131],[277.89,1455.493],[279.47,1491.514],[281.06,1528.201],[282.66,1565.563],[284.27,1603.608],[285.88,1642.345],[287.5,1681.784],[289.14,1721.933],[290.78,1762.802],[292.43,1804.4],[294.09,1846.737],[295.76,1889.822],[297.44,1933.665],[299.14,1978.276],[300.84,2023.667],[302.55,2069.846],[304.28,2116.826],[306.02,2164.616],[307.78,2213.229],[309.55,2262.676],[311.33,2312.969],[313.13,2364.12],[314.94,2416.142],[316.78,2469.047],[318.63,2522.85],[320.5,2577.564],[322.39,2633.203],[324.3,2689.783],[326.24,2747.32],[328.21,2805.828],[330.2,2865.327],[332.22,2925.833],[334.28,2987.365],[336.38,3049.944],[338.51,3113.591],[340.69,3178.329],[342.93,3244.183],[345.22,3311.179],[347.59,3379.346],[350.03,3448.719],[352.58,3519.333],[355.25,3591.232],[358.07,3664.466],[361.12,3739.097],[364.47,3815.205],[368.34,3892.904],[373.3,3972.379],[407.68,3972.379],[412.16,3892.904],[415.14,3815.205],[417.39,3739.097],[419.18,3664.466],[420.67,3591.232],[421.92,3519.333],[422.99,3448.719],[423.92,3379.346],[424.72,3311.179],[425.42,3244.183],[426.02,3178.329],[426.55,3113.591],[427.02,3049.944],[427.42,2987.365],[427.76,2925.833],[428.05,2865.327],[428.3,2805.828],[428.51,2747.32],[428.68,2689.783],[428.81,2633.203],[428.91,2577.564],[428.98,2522.85],[429.03,2469.047],[429.04,2416.142],[429.03,2364.12],[429,2312.969],[428.94,2262.676],[428.86,2213.229],[428.77,2164.616],[428.65,2116.826],[428.52,2069.846],[428.36,2023.667],[428.2,1978.276],[428.02,1933.665],[427.82,1889.822],[427.61,1846.737],[427.38,1804.4],[427.14,1762.802],[426.89,1721.933],[426.63,1681.784],[426.36,1642.345],[426.07,1603.608],[425.77,1565.563],[425.47,1528.201],[425.15,1491.514],[424.83,1455.493],[424.49,1420.131],[424.15,1385.417],[423.8,1351.345],[423.44,1317.905],[423.07,1285.091],[422.69,1252.894],[422.31,1221.305],[421.92,1190.318],[421.52,1159.924],[421.11,1130.116],[420.7,1100.887],[420.28,1072.228],[419.86,1044.133],[419.43,1016.593],[418.99,989.602],[418.55,963.153],[418.1,937.237],[417.65,911.849],[417.19,886.981],[416.72,862.626],[416.26,838.777],[415.78,815.427],[415.3,792.569],[414.82,770.196],[414.33,748.303],[413.84,726.881],[413.34,705.924],[412.84,685.427],[412.33,665.381],[411.82,645.781],[411.31,626.62],[410.79,607.891],[410.27,589.589],[409.75,571.707],[409.22,554.238],[408.69,537.177],[408.15,520.516],[407.61,504.251],[407.07,488.374],[406.53,472.88],[405.98,457.762],[405.43,443.015],[404.88,428.632],[404.32,414.607],[403.76,400.936],[403.2,387.611],[402.63,374.627],[402.06,361.978],[401.49,349.659],[400.92,337.663],[400.34,325.985],[399.77,314.619],[399.19,303.561],[398.6,292.803],[398.02,282.341],[397.43,272.17],[396.84,262.283],[396.25,252.676],[395.66,243.342],[395.06,234.278],[394.47,225.477],[393.87,216.934],[393.27,208.645],[392.66,200.603],[392.06,192.805],[391.45,185.244]]};
+
+const $=s=>document.querySelector(s),main=$('.main'),root=$('#health'),modal=$('#panel')
+const nav=window.ChillerDiagnosis, labels=nav.labels
+const q=new URLSearchParams(location.search)
+// 以下选项仅供批注模式复测，不改变系统配置和设备记录。
+const samples={normal:'常规样例',none:'无历史数据',idle:'未运行',outside:'工况未覆盖'}
+const sample=Object.hasOwn(samples,q.get('history'))?q.get('history'):'normal'
+const noWindow=sample!=='normal'
+const fromCalendar=new URLSearchParams(q.get('calendar')||'')
+const current=nav.find(q.get('sys'))
+const requestedUnit=Number(q.get('unit'))
+const invalidTarget=(q.has('sys')&&!current)||(q.has('unit')&&(!Number.isInteger(requestedUnit)||requestedUnit<1||requestedUnit>(current?.units.length??labels.length)))
+const sys=current?.id||'demo',station=current?.name||'全部演示机组',count=current?.units.length??labels.length
+const sourcePage=current&&['overview','flex','global'].includes(q.get('from'))?q.get('from'):''
+const sourceLabel={overview:'冷站总览',flex:'柔性寻优',global:'全局寻优'}[sourcePage]
+const sourceUnit=Math.max(1,Math.min(count||1,Math.trunc(+q.get('sourceUnit')||+q.get('unit')||1)))
+const sourceURL=sourcePage==='overview'?'冷站总览.html#'+new URLSearchParams({sys,unit:String(sourceUnit),range:q.get('range')||'today',from:'health'}):
+ (sourcePage==='flex'?'冷站柔性调优.html?':'冷站全局寻优.html?')+new URLSearchParams({station,device:nav.code(sourceUnit-1)})
+const asOf=sys&&/^2026-12-(0[2-9]|1[0-5])$/.test(q.get('day'))?Number(q.get('day').slice(-2)):0
+const now=new Date(2026,11,asOf||22,14,30,0)
+const base=thermo.base
+const tabs=['健康概览','制冷循环']
+const dev=i=>nav.unitName(sys,i),fmt=(v,n=1)=>v==null||!Number.isFinite(v)?'—':v.toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n})
+const sign=(v,n=1)=>v==null?'—':(v>0?'+':'')+fmt(v,n),pct=v=>v==null?'—':sign(v)+'%',delta=(x,y)=>100*(x/y-1)
+const svgs={right:'M9 5l7 7-7 7',back:'M19 12H5m7-7-7 7 7 7',check:'M5 12l4 4L19 6',list:'M9 5h11M9 12h11M9 19h11M3 5h1M3 12h1M3 19h1',set:'M3 6h5m4 0h9M3 18h10m4 0h4M10 3v6M15 15v6M3 12h12m4 0h2M17 9v6',arr:'M5 12h14m-6-6 6 6-6 6',info:'M12 11v5m0-9v.3 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0'}
+const icon=k=>`<svg class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewBox="0 0 24 24"><path d="${svgs[k]}"/></svg>`
+const tag=(s,c='')=>`<span class="tag ${c}">${s}</span>`
+const btn=(id,s,cls='lnk')=>`<button type="button" data-go="${id}" class="${cls}">${s}</button>`
+const anno=(type,name,s)=>`<div class="anno anno-${type}" data-version="v3.3"><span class="anno-tag">${({field:'字段说明',ux:'交互说明',state:'状态说明',data:'数据逻辑',edge:'边界与异常',req:'需求说明','version-header':'版本信息'})[type]}</span><span class="anno-version">v3.3</span><span class="anno-source">需求文档</span><div class="anno-body"><p><b>关联模块：</b>${name}</p><p>${s}</p></div></div>`
+const metrics=a=>`<div class="metrics">${a.map(([k,v])=>`<div class="metric"><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>`
+const kpis=a=>`<div class="kpi" style="--shown:${a.length}">${a.map(([k,val,u,h,c])=>`<div><small>${k}</small><div class="value ${c||''}">${val}${val==='—'?'':`<small>${u}</small>`}</div><div class="sub">${h}</div></div>`).join('')}</div>`
+const table=(heads,rows)=>`<div class="scroll"><table class="data-table"><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+const header=(left,right='')=>`<div class="between wrap"><h2>${left}</h2>${right}</div>`
+const card=(body,cl='')=>`<section class="card pad ${cl}">${body}</section>`
+const seg=(items,key,cur,show=()=>true)=>`<div class="seg">${items.map((s,i)=>!show(i)?'':`<button data-go="${key}:${i}" aria-pressed="${i===cur}" class="${cur===i?'on':''}">${s}</button>`).join('')}</div>`
+let id=Math.max(0,Math.min(count-1,Math.trunc(+q.get('unit')||2)-1)),tab=Math.max(0,tabs.indexOf(q.get('view'))),days=14,metric=0,ph=0
+let cfg=Array.from({length:8},(_,i)=>({fluid:[0,4].includes(i)?'':'R134a'}))
+const d=()=>thermo.cases[id],setup=()=>cfg[id],bad=()=>id===6,empty=()=>historicalRef()===0
+// 样例中统计期最晚到 12 月 21 日。12 月 22 日采用或更换的版本只供之后采样使用。训练时段从同一数据集开始日期累计。
+// 复用已有功率机理模型的评估结果与版本时间。示例不计算额外的版本评分。
+const versionPool=[
+ {v:1,period:'2026/06/01 – 06/28',error:2.1,created:'2026-06-29',passed:true,replayable:true},
+ {v:2,period:'2026/06/01 – 07/31',error:1.8,created:'2026-08-01',passed:true,replayable:true},
+ {v:3,period:'2026/06/01 – 08/31',error:1.6,created:'2026-09-01',passed:true,replayable:true}
+]
+// 近 30 天覆盖率：当前基准取本页同口径的 30 天统计，其余版本为样例值。
+const nextCheck='2027/01/01'
+function coverage(v){
+ if(sample==='none'||sample==='idle')return null
+ if(sample==='outside')return [0,31.5,68.2][v-1]
+ const keep=days;days=30
+ const c=basisDemo.has(id)?80:sum().cov
+ days=keep
+ return c==null?null:c+(100-c)*[0,.35,.6][v-1]
+}
+const eligible=r=>r.passed&&r.replayable
+const candidateVersions=()=>id===7?[]:versionPool.filter(eligible).sort((a,b)=>a.created.localeCompare(b.created)||a.v-b.v)
+// 当前基准达到 50% 时保持，否则取达到 50% 的最早版本，都不足时取最高。
+function recommended(){
+ const list=candidateVersions().filter(r=>coverage(r.v)>0),cur=list.find(r=>r.v===activeRef())
+ if(cur&&coverage(cur.v)>=50)return cur
+ return list.find(r=>coverage(r.v)>=50)||[...list].sort((a,b)=>coverage(b.v)-coverage(a.v)||a.v-b.v)[0]
+}
+const versionOf=v=>candidateVersions().find(r=>r.v===v)
+const basisDemo=new Set()
+if(q.get('baseline')==='first'&&id!==7)basisDemo.add(id)
+const historicalRef=(k=id)=>k===7||basisDemo.has(k)?0:1
+// 日期固定在示例站点当地时间。批注可推进到下一采样边界，真实产品以服务端保存时间为准。
+const canEdit=q.get('role')!=='view'
+const profileVerified=q.get('profile')!=='unverified'
+const hasControlMapping=q.get('control')!=='missing'
+const meterCase=q.get('meter')==='changed'
+const clockKey='chiller-v33-demo-time/'+sys
+let demoClock=Date.UTC(2026,11,22,14,30)
+try{const t=Number(sessionStorage.getItem(clockKey));if(Number.isFinite(t)&&t>demoClock&&t<demoClock+9*3600000)demoClock=t}catch{}
+const effectAt=t=>(Math.floor(t/300000)+1)*300000
+const showTime=t=>new Date(t).toISOString().slice(0,16).replace('T',' ').replaceAll('-','/')
+const refKey=(k=id)=>['chiller-baseline-v33',sys,nav.code(k),basisDemo.has(k)?'first':meterCase&&k===1?'meter':'regular'].join('/')
+// 从批注重新打开场景时，清除本标签页保存的演示操作。
+if(q.get('fresh')==='1'){
+ try{Object.keys(sessionStorage).filter(k=>k===clockKey||k.startsWith('chiller-baseline-v33/'+sys+'/')).forEach(k=>sessionStorage.removeItem(k))}catch{}
+ demoClock=Date.UTC(2026,11,22,14,30)
+ const url=new URL(location.href);url.searchParams.delete('fresh');history.replaceState(null,'',url)
+}
+const trialRefs=new Map()
+function readRef(k=id){
+ const key=refKey(k)
+ if(!trialRefs.has(key)){
+  let saved=[]
+  try{saved=JSON.parse(sessionStorage.getItem(key)||'[]')}catch{}
+  if(!Array.isArray(saved)||saved.some(r=>!r||!Number.isFinite(r.at)||!versionPool.some(v=>v.v===r.v)))saved=[]
+  // 没有基准时，系统选用近 30 天覆盖率达到 50% 的最早版本。
+  if(basisDemo.has(k)&&!saved.length){const t0=Date.UTC(2026,11,22,14,30);saved=[{v:1,prev:0,confirmed:t0,at:effectAt(t0),mode:'系统选用'}]}
+  trialRefs.set(key,saved)
+ }
+ return trialRefs.get(key)
+}
+const effectiveRef=(k,time)=>readRef(k).filter(r=>r.at<=time).at(-1)?.v??historicalRef(k)
+const activeRef=(k=id)=>k===7?0:effectiveRef(k,demoClock)
+const scheduled=(k=id)=>readRef(k).find(r=>r.at>demoClock)
+const waiting=(k=id)=>!historicalRef(k)&&!!activeRef(k)
+// 计量变更后暂停对比，核对后从下一整 5 分钟恢复。
+const meterPaused=(k=id)=>meterCase&&k===1&&!readRef(k).some(r=>r.at<=demoClock)
+const watchLabel=()=>historicalRef()?'本期基准 V'+historicalRef():activeRef()?'该时段无基准':scheduled()?'待生效':'没有基准'
+let pendingRef=null
+function refStrip(){
+ const cur=activeRef(),prev=historicalRef(),plan=scheduled()
+ let text=''
+ if(meterPaused())text=plan?`V${plan.v} 将于 ${showTime(plan.at)} 恢复对比，暂停时段不补算。`:'12/22 14:10 起冷却水流量的测点绑定有变更，整机对比已暂停。请核对口径后继续使用或更换基准。'
+ else if(cur===prev&&!plan)return ''
+ else text=plan?`${cur?'当前基准 V'+cur+'，':'系统已按工况覆盖选用基准，'}V${plan.v} 将于 ${showTime(plan.at)} 生效，不补算历史。`:
+  !prev?'V'+cur+' 已生效，等待可比数据。所选时段无基准，不补算历史。':'当前基准 V'+cur+'，所选时段沿用 V'+prev+'。'
+ return `<div class="between wrap basis-strip"><span>${text}</span>${btn('config','查看基准')}</div>`
+}
+function reviewScenarios(){
+ const targets=[['首次自动选用','baseline','first'],['计量变更','meter','changed'],['只读账号','role','view'],['机型未验证','profile','unverified'],['未接限流反馈','control','missing']]
+ return targets.map(([label,key,value])=>{
+  const p=new URLSearchParams({sys,unit:String(key==='baseline'||key==='meter'?2:id+1),fresh:'1'})
+  if(key==='control'){p.set('sys','demo');p.set('unit','6')}
+  p.set(key,value)
+  return `<a style="display:inline-block;margin:4px 14px 0 0" href="?${p}">${label}</a>`
+ }).join('')
+}
+function advanceRef(){
+ const plan=scheduled()
+ if(!plan||!canEdit||!document.body.classList.contains('annotation-mode'))return
+ demoClock=plan.at
+ try{sessionStorage.setItem(clockKey,String(demoClock))}catch{}
+ render();refManager('V'+plan.v+' 已生效，历史不补算。')
+}
+const minimal=()=>id===0
+const onlyWater=()=>id===4
+const noLiquid=()=>[0,4,5].includes(id)
+// 此原型的预计算循环数据只适用于 R134a，设备属性表单由 KE 维护。
+const demoFluidReady=k=>cfg[k].fluid==='R134a'
+const fluidLabel=()=>setup().fluid||'控制器读数'
+// 单页演示按机组数据决定哪些结果可用。图、行、入口和深链接使用相同条件。
+const hasEnvelope=()=>!minimal()&&![2,6,7].includes(id)
+const hasPart=i=>{
+ if(minimal()||![0,1,2].includes(i))return false
+ const data=points(),inputs=[[5,6,7,11],[2,3,4,10],[14,15,17,18]][i]
+ return inputs.every(k=>Number.isFinite(data[k][2]))&&(i!==2||demoFluidReady(id))&&Number.isFinite(d()[['ua','ub','eta'][i]])
+}
+const hasChart=()=>hasPart(2)&&Number.isFinite(points()[16][2])&&Number.isFinite(d().h3)
+const hasTab=i=>[true,[0,1,2].some(hasPart)][i]
+const hasTrend=k=>k>=0&&k<4&&sum(k).h>0
+const hasPoint=i=>!!points()[i]&&(!minimal()||baseInputs.includes(i))&&(points()[i][2]!=null||bad()&&[11,13,18].includes(i))
+const openPart=i=>hasPart(i)?`class="pick" tabindex="0" role="button" aria-label="${['冷凝器','蒸发器','压缩机'][i]}详情" data-go="part:${i}"`:'aria-hidden="true"'
+const loadStats=()=>[['控制器负载率',fmt(points()[19][2]),'%','面板 RLA · 额定电流占比'],['铭牌冷量负荷率',fmt(3000/4500*100),'%','额定冷量 4,500 kW']]
+const pressureHistory=k=>id===6&&[1,3].includes(k)
+const noBasis=()=>empty()||noWindow||!versionOf(historicalRef())
+// 原型使用已验证机型的模拟输入。功率上限为 V1 预测误差 2.1% 的 2 倍，其余为训练时段的 P5～P95。
+const healthRules={
+ "config": {
+  "window": 7,
+  "days": 3,
+  "minMinutes": 30,
+  "minDayMinutes": 180,
+  "lower": 0.05,
+  "upper": 0.95
+ },
+ "demo": {
+  "dc": 3,
+  "de": 3,
+  "ua": [
+   840,
+   970
+  ],
+  "ub": [
+   700,
+   815
+  ],
+  "eta": [
+   75,
+   81
+  ],
+  "sc": [
+   3.2,
+   4.8
+  ],
+  "sh": [
+   4,
+   6
+  ],
+  "pc": [
+   900,
+   970
+  ],
+  "cw": [
+   570,
+   630
+  ],
+  "chw": [
+   494,
+   546
+  ],
+  "power": 4.2,
+  "ratio": [
+   2.54,
+   2.82
+  ],
+  "speed": [
+   83,
+   91
+  ],
+  "load": [
+   2850,
+   3150
+  ]
+ },
+ "rules": [
+  {
+   "key": "C",
+   "name": "冷凝器结垢",
+   "condition": "冷凝器换热异常，冷却水流量可比，冷凝器换热能力偏低",
+   "all": [
+    "dc",
+    "cw",
+    "ua"
+   ],
+   "short": "冷凝异常",
+   "title": "冷凝侧换热变差",
+   "tip": "先核对冷却水流量、压差和压力测点，再检查冷凝器管束。"
+  },
+  {
+   "key": "E",
+   "name": "蒸发器结垢",
+   "condition": "蒸发器换热异常，冷冻水流量可比，蒸发器换热能力偏低",
+   "all": [
+    "de",
+    "chw",
+    "ub"
+   ],
+   "short": "蒸发异常",
+   "title": "蒸发侧换热变差",
+   "tip": "核对冷冻侧压差、供液和水温测点，再检查管束污垢或油膜。"
+  },
+  {
+   "key": "L",
+   "name": "制冷剂不足",
+   "condition": "过冷度偏低，且吸气过热度偏高或蒸发器换热异常",
+   "all": [
+    "scLow"
+   ],
+   "any": [
+    "sh",
+    "de"
+   ],
+   "short": "供液异常",
+   "title": "蒸发侧供液异常",
+   "tip": "核对制冷剂液位、供液阀及泄漏报警。供液异常不能直接证明泄漏。"
+  },
+  {
+   "key": "O",
+   "name": "制冷剂过量或混入不凝气体",
+   "condition": "冷凝压力偏高，过冷度偏高，冷凝器换热异常",
+   "all": [
+    "pc",
+    "scHigh",
+    "dc"
+   ],
+   "short": "冷凝侧待核",
+   "title": "冷凝侧制冷剂异常",
+   "tip": "核对液位和充注记录，再检查抽气记录或独立温压。两种原因用现有测点分不开。"
+  },
+  {
+   "key": "K",
+   "name": "压缩机性能下降",
+   "condition": "压缩比、制冷量、转速和调节状态可比，等熵效率偏低，整机功率偏高",
+   "all": [
+    "ratio",
+    "load",
+    "speed",
+    "control",
+    "eta",
+    "power"
+   ],
+   "short": "效率偏低",
+   "title": "压缩机效率下降",
+   "tip": "复核吸排气温压、转速、导叶和限流状态，不能据此直接判断机械故障。"
+  }
+ ]
+}
+const {rules,config:trial,demo:demoRange}=healthRules
+const namesByKey=Object.fromEntries(rules.map(r=>[r.key,r]))
+const keys4=rules.map(r=>r.key)
+const finiteBand=b=>Array.isArray(b)&&b.length===2&&b.every(Number.isFinite)&&b[0]<b[1]
+function checkHour(x,bands=demoRange){
+ const flags={},skip=Object.fromEntries(keys4.map(k=>[k,null]))
+ if(!x||x.high!==true||x.steady!==true||x.sameMeter!==true||x.validRef!==true||x.applicable!==true||!Number.isFinite(x.minutes)||x.minutes<trial.minMinutes)return skip
+ const compare=(name,mode)=>{
+  const v=x[name],r=bands[name]
+  if(!Number.isFinite(v)||!finiteBand(r))return null
+  if(mode==='within')return v>=r[0]&&v<=r[1]?true:null
+  return mode==='low'?v<r[0]:v>r[1]
+ }
+ for(const k of ['ua','ub','eta'])flags[k]=compare(k,'low')
+ for(const k of ['pc','sh'])flags[k]=compare(k,'high')
+ for(const k of ['cw','chw','ratio','speed','load'])flags[k]=compare(k,'within')
+ flags.scLow=compare('sc','low');flags.scHigh=compare('sc','high')
+ flags.power=x.independentPower===true&&Number.isFinite(bands.power)&&Number.isFinite(x.power)?x.power>bands.power:null
+ flags.control=x.control===true?true:null
+ // 直接读取原有换热规则的三态结果。禁用、缺测、测点有冲突时取空。
+ flags.dc=x.dcEvent;flags.de=x.deEvent
+ if(!x.condOK)for(const k of ['dc','ua','pc','scLow','scHigh'])flags[k]=null
+ if(!x.evapOK)for(const k of ['de','ub','sh'])flags[k]=null
+ if(!x.compressorOK||!x.condOK||!x.evapOK||x.eta<=0||x.eta>100||x.ratio<=1)flags.eta=null
+ return Object.fromEntries(rules.map(r=>{
+  const tests=r.all.map(k=>flags[k])
+  if(r.any){
+   const any=r.any.map(k=>flags[k])
+   tests.push(any.includes(true)?true:any.every(v=>v===false)?false:null)
+  }
+  return [r.key,tests.every(v=>typeof v==='boolean')?tests.every(Boolean):null]
+ }))
+}
+// true 命中，false 明确未命中，mixed 观察，null 无有效结果。
+function oneDay(hours,name){
+ const valid=hours.filter(h=>typeof h[name]==='boolean'&&Number.isFinite(h.minutes)&&h.minutes>=trial.minMinutes&&h.minutes<=60)
+ if(valid.reduce((n,h)=>n+h.minutes,0)<trial.minDayMinutes)return null
+ const hits=valid.filter(h=>h[name]).length
+ return hits*2>valid.length?true:hits?'mixed':false
+}
+function trackDays(outcomes,prior=false){
+ let active=prior,phase='none',history=[],justClosed=false
+ for(const [i,value] of outcomes.entries()){
+  history=history.filter(v=>i-v.i<trial.window)
+  if(value===null){phase='unknown';continue}
+  history.push({i,value})
+  const last=history.slice(-trial.days).map(v=>v.value)
+  const enough=last.length===trial.days
+  const sustained=enough&&last.every(v=>v===true)
+  if(sustained){active=true;justClosed=false}
+  if(enough&&last.every(v=>v===false)){justClosed=active;active=false}
+  phase=active?(sustained?'active':'recovering'):value===false?(justClosed?'recovered':'none'):'watch'
+ }
+ return {active,phase,recent:history.slice(-trial.days)}
+}
+// 仅构造演示时段。正式接口按每条候选输入交集提供有效小时和对应基准范围。
+const hoursAvailable=(i,k)=>i===8||i===24?0:12+(i*3+k)%10
+const dailyWeight=i=>1-.79*Math.min(1,i/23)
+function sampleHour(k,i){
+ const x=thermo.cases[k],full=k!==0,liquid=full&&![4,5].includes(k),direct=full&&k!==4&&k!==6
+ const w=dailyWeight(i),sampleValue=key=>Number.isFinite(x[key])?base[key]+(x[key]-base[key])*w:null
+ const ratio=Number.isFinite(x.p)&&x.p>0?x.p/base.p-1:NaN
+ const power=100*((k===0?-.018:ratio)*w+.005*Math.cos(i+1)*Math.sin(i*1.75+k))
+ const dc=sampleValue('dc'),de=sampleValue('de')
+ const event=(v,limit)=>full&&Number.isFinite(v)&&Number.isFinite(limit)?v>limit:null
+ return {minutes:60,high:!noWindow&&!!hoursAvailable(i,k),steady:true,sameMeter:true,validRef:versionPool.some(r=>r.v===historicalRef(k)&&eligible(r)),applicable:profileVerified,
+  condOK:full&&k!==6,evapOK:full,compressorOK:direct&&demoFluidReady(k)&&[x.pe,x.pc,x.t1,x.t2].every(Number.isFinite)&&x.pe>0&&x.pc>x.pe&&x.eta>0&&x.eta<=100,independentPower:true,control:hasControlMapping,
+  dcEvent:event(dc,demoRange.dc),deEvent:event(de,demoRange.de),dc,de,
+  ua:sampleValue('ua'),ub:sampleValue('ub'),pc:sampleValue('pc'),sc:liquid&&demoFluidReady(k)&&Number.isFinite(x.t3)?sampleValue('sc'):null,
+  sh:full?sampleValue('sh'):null,eta:direct?sampleValue('eta'):null,ratio:direct?sampleValue('ratio'):null,
+  cw:600,chw:520,speed:direct?87:null,load:3000,power}
+}
+const activeOn=(states,k)=>states[k].active
+function interpret(states,x,bands=demoRange){
+ const hits=keys4.filter(k=>activeOn(states,k))
+ const powerHigh=x.independentPower===true&&Number.isFinite(x.power)&&x.power>bands.power
+ const rows=hits.map(k=>{
+  let why=''
+  if(k==='C'&&hits.includes('O'))why='过冷度和冷凝压力同时偏高，先核查制冷剂侧。'
+  else if(k==='E'&&hits.includes('L'))why='供液异常也会影响蒸发侧换热，先核对供液。'
+  else if((k==='C'||k==='E')&&!powerHigh)why='整机功率没有偏高，先复核温度读数和水量。'
+  else if((k==='C'||k==='E')&&!Number.isFinite(x.sc))why='没有过冷度数据，供液和换热面问题还分不开。'
+  else if(k==='K'&&hits.length>1)why='同时有换热或供液异常，先处理其他原因。'
+  return {...namesByKey[k],status:why?'待补证据':'优先核查',why}
+ })
+ rows.sort((a,b)=>(a.status==='优先核查'?0:1)-(b.status==='优先核查'?0:1))
+ return rows
+}
+function evaluateUnit(k){
+ const at=asOf?21-asOf:0
+ // 演示数据中同日的有效小时采用同一组稳态特征。改变统计窗口不会改变同一日判断。
+ const frames=Array.from({length:30},(_,j)=>{
+  const i=at+29-j,x=sampleHour(k,i)
+  const result={...checkHour(x),minutes:x.minutes}
+  return {x,hours:Array(hoursAvailable(i,k)).fill(result)}
+ })
+ const states=Object.fromEntries(keys4.map(key=>[key,trackDays(frames.map(day=>oneDay(day.hours,key)))]))
+ const x=frames.at(-1).x
+ const rows=interpret(states,x)
+ const parts=[activeOn(states,'C')||activeOn(states,'O'),activeOn(states,'E'),activeOn(states,'K')]
+ const output=(status,note,copy,color='')=>({status,note,copy,color,parts,rows,states,x})
+ const none=(note,copy)=>output('暂无结果',note,copy)
+ // 顺序与需求文档 3.1.1 一致。
+ if(meterPaused(k))return none('计量待核','流量测点绑定有变更，核对口径前暂停对比。')
+ if(historicalRef(k)&&!noWindow&&profileVerified&&rows.length){
+  const lack=rows.every(r=>states[r.key].phase==='unknown')
+  return output('需要核查',rows[0].title+(lack?' · 最近缺数据':''),rows[0].why||rows[0].tip,'warn')
+ }
+ if(!historicalRef(k)){
+  const plan=scheduled(k)
+  if(k===7)return none('没有合格的模型版本','只有 3 天稳态样本。保留当前读数和控制器告警。')
+  return none('等待可比数据',plan?'系统已选用 V'+plan.v+'，'+showTime(plan.at).slice(11)+' 生效。生效前的历史不补算。':'V'+activeRef(k)+' 已生效，生效前的历史不补算。')
+ }
+ if(!versionPool.some(r=>r.v===historicalRef(k)&&eligible(r)))return none('基准版本不可用','原版本无法复算，请更换基准。')
+ if(noWindow)return none(samples[sample],sample==='outside'?'可在基准管理中查看各版本近 30 天的工况覆盖。':'保留当前读数和控制器告警。')
+ if(k===0)return output('仅看趋势','只有整机数据','只比较同工况功率，不判断原因。','blue')
+ if(!profileVerified)return output('仅看趋势','机型未验证','展示已有指标和相对变化，不判断原因。','blue')
+ const usable=r=>states[r].phase!=='unknown'
+ if(!keys4.some(usable))return output('仅看趋势','缺少部件数据','只比较同工况功率，不判断原因。','blue')
+ const watch=rules.filter(r=>states[r.key].phase==='watch')
+ if(watch.length)return output('继续观察',watch[0].title,'近 7 天出现过，还没有达到连续 3 个有效日。','blue')
+ const missing=[['C','冷凝侧'],['E','蒸发侧'],['K','压缩机']].filter(([r])=>!usable(r)).map(v=>v[1])
+ return output('未见异常',missing.length?missing.join('、')+'未判断':'','近 7 天没有持续异常。只针对已有数据，不表示设备绝对健康。','good')
+}
+let assessments=[]
+const currentAssessment=()=>assessments[id]
+const unitTitle=()=>!minimal()||noWindow||!sum().h?currentAssessment().note||currentAssessment().status:sum().pdi<0?'同工况功率低于基准':sum().pdi>0?'同工况功率高于基准':'同工况功率与基准持平'
+const desc=()=>currentAssessment().copy
+const causeLink=(text='查看原因与核查建议')=>currentAssessment()?.rows.length?btn('causes',text):''
+
+const date=i=>{let t=new Date(2026,11,(asOf||21)-i);return `${String(t.getMonth()+1).padStart(2,'0')}/${String(t.getDate()).padStart(2,'0')}`}
+const initialUnit=id
+function runUrl(){
+ const b=new URLSearchParams(fromCalendar.get('sys')===sys?fromCalendar.toString():'')
+ b.set('sys',sys)
+ if(id!==initialUnit||!b.get('panel')){for(const k of ['day','check','row','scroll','panel'])b.delete(k);b.set('unit',String(id+1))}
+ return '冷站智能诊断.html#'+b
+}
+function headerBar(){
+ const info=asOf?'回看 '+date(0):showTime(demoClock).slice(5)
+ const tools=count&&!invalidTarget?`<span class="ch-time">${info}</span>${tag('演示数据','blue demo-only')}${btn('points',icon('list')+'测点核查','btn')}${btn('config',icon('set')+'基准管理','btn')}`:''
+ const back=sourcePage?`<div class="ch-return"><a href="${sourceURL}">← 返回${sourceLabel} · ${nav.code(sourceUnit-1)}</a></div>`:''
+ return nav.bar(sys,'health',runUrl(),tools)+back
+}
+const healthVersion='2026-12-26'
+function render(){
+ if(invalidTarget){
+  root.innerHTML='<section class="card health-nodata"><h2>无法定位目标冷机</h2><p class="sub">请返回来源页，核对冷水系统和机组归属。</p><p class="mt"><a href="冷站智能诊断.html">打开运行诊断</a></p></section>'
+  return
+ }
+ if(!count){root.innerHTML=headerBar()+'<section class="card health-nodata"><h2>这个系统没有可评估的冷机</h2><p class="sub">请选择其他冷水系统或在冷站配置中核对设备关联。</p></section>';return}
+ assessments=Array.from({length:count},(_,k)=>evaluateUnit(k))
+ if(!hasTab(tab))tab=0
+ if(!hasTrend(metric))metric=Math.max(0,metricNames.findIndex((_,i)=>hasTrend(i)))
+ root.innerHTML=anno('version-header','v3.3 · 需求 04 · '+healthVersion,'与本机基准比较同工况功率，查看趋势、五类原因和核查建议。基准由系统按近 30 天工况覆盖选用，每月检查一次，可更换。演示采用单级 R134a 假设工况，非现场实测。')+
+ anno('ux','诊断页签与机组','健康诊断与运行诊断共用系统和机组。按本机及所选时段的有效结果显示指标和入口。换热异常直达所选日期和部件。从总览、柔性或全局寻优设备卡进入，可返回来源页原机组。样例与日历记录独立。')+anno('state','机组列表 · 健康状态','共五种：需要核查、继续观察、未见异常、仅看趋势、暂无结果。旁边一句话写明原因。提示后，直到连续 3 个有效日正常才解除，缺数据不解除。')+anno('state','统计期数据 · 评审场景','点击切换场景，正式页面没有这些入口。CH07 演示冷凝压力类型不明，只隐藏受影响的指标。<br>'+Object.entries(samples).map(([key,label])=>{
+   const q2=key==='normal'?new URLSearchParams({sys,unit:String(id+1),fresh:'1'}):new URLSearchParams(location.search)
+   if(key!=='normal')q2.set('history',key);q2.delete('part')
+   return '<a style="display:inline-block;margin:6px 14px 0 0" href="?'+q2+'">'+label+'</a>'
+ }).join('')+'<br>'+reviewScenarios()+(sys!=='demo'?'<a href="冷水主机性能与健康诊断.html" target="_blank" rel="noopener">查看全部 8 个演示场景 ↗</a>':''))+headerBar()+
+ `
+ <nav aria-label="选择冷水主机" class="card units mt" style="--count:${count}">${assessments.map((s,i)=>`<button class="unit" data-go="unit:${i}" aria-pressed="${i===id}"><strong>${dev(i)}</strong><span><i class="${s.color}Dot"></i>${s.status}</span><em title="${s.note}">${s.note||'—'}</em></button>`).join('')}</nav>
+ <div class="card mt"><div class="between navline"><div class="tabs">${tabs.map((s,i)=>!hasTab(i)?'':`<button data-go="tab:${i}" class="${i===tab?'on':''}" aria-pressed="${i===tab}">${s}</button>`).join('')}</div><div class="flex"><span class="muted">${tab===0?date(days-1)+' – '+date(0):dev(id)+' · 单级离心机'}</span>${tab===0?`<select aria-label="统计周期" id="period">${[7,14,30].map(v=>`<option value="${v}" ${v===days?'selected':''}>近 ${v} 天</option>`).join('')}</select>`:tag(fluidLabel(),'blue')}</div></div>
+ ${refStrip()}
+ ${[overview,cycle][tab]()}`
+}
+
+const validDays=()=>Array.from({length:days},(_,i)=>days-1-i)
+const metricNames=['主机功率','冷凝器 UA','蒸发器 UA','等熵效率']
+const metricUnits=['kW','kW/K','kW/K','%']
+// 固定演示日期。同一自然日切换窗口或回看日期时，数据不变。
+function series(k){
+ const key=['p','ua','ub','eta'][k],enabled=k===0||hasPart(k-1)
+ return validDays().map(offset=>{
+  const i=offset+(asOf?21-asOf:0),label=date(offset)
+  const w=dailyWeight(i),u=Math.sin(i*2.13+id*.8),z=Math.sin(i*.9+id*2)
+  const available=hoursAvailable(i,id)
+  const missing=sample==='none'||(id===7&&i>=3)
+  const run=missing?null:sample==='idle'?0:id===7?8:Math.min(24,available+3+(i%3))
+  // 模拟固定版本返回的时段置信结果，available 为当天可比小时数。
+  const confidence=sample==='outside'?'out':!available?'low':'high'
+  const reason=missing?'无历史记录':!run?'当日未运行':empty()?'该时段无基准':
+   !versionOf(historicalRef())?'基准版本不可用':pressureHistory(k)?'压力类型不明':confidence==='out'||confidence!=='high'&&k===0?'超出训练范围':confidence!=='high'?'低置信工况':''
+  const h=reason||!enabled?0:available
+  const b=base[key]*(1+(k===0?.052:k===3?.009:.024)*z+.012*u)
+  const change=id===0&&k===0?-.018:d()[key]/base[key]-1
+  const actual=b*(1+change*w+.005*Math.cos(i+1)*Math.sin(i*1.75+id))
+  return {label,b:h?b:null,a:h?actual:null,h,run,i,reason:reason||(!h?'缺少部件输入':'')}
+ })
+}
+function sum(k=0){
+ const rows=series(k),total=f=>rows.reduce((v,r)=>v+f(r),0)
+ const unknown=total(r=>r.run===null?24:0),run=unknown===days*24?null:total(r=>r.run??0)
+ const h=total(r=>r.h),ref=total(r=>r.h?r.b*r.h:0),real=total(r=>r.h?r.a*r.h:0)
+ return {h,run,unknown,cov:run>0?100*h/run:null,ref,real,gap:h?real-ref:null,pdi:ref>0?delta(real,ref):null}
+}
+function noCompare(s,k=0){
+ if(s.run===null)return '所选时段无历史记录'
+ if(s.run===0)return '所选时段未运行'
+ if(empty())return activeRef()||scheduled()?'该时段无基准':'没有合格的模型版本'
+ if(!versionOf(historicalRef()))return '基准版本不可用'
+ if(k!==0&&!hasPart(k-1))return '缺少部件输入'
+ if(pressureHistory(k))return '压力类型不明'
+ return s.h?'':'运行工况未被基准覆盖'
+}
+function hours(s){
+ const known=s.run===null?'运行状态无记录':`已知运行 ${s.run} h`
+ return `${known} · 状态缺失 ${s.unknown} h`
+}
+function dailyDetail(){
+ const k=metric,s=sum(k),unit=metricUnits[k]
+ const line=s.h?`可比 ${s.h} h · ${k===0?'净电量差 '+sign(s.gap,2)+' kWh':k===3?'效率差 '+sign(s.gap/s.h,2)+' 个百分点':'表观 UA 偏差 '+pct(s.pdi)}`:noCompare(s,k)
+ const list=series(k).reverse().map(z=>[
+  z.label,fmt(z.run,0),z.run===null?'—':z.h,fmt(z.b,2),fmt(z.a,2),
+  !z.h?'—':sign((z.a-z.b)*(k===0?z.h:1),2),z.reason||`剔除非稳态等 ${z.run-z.h} h`])
+ return dialog('逐日明细 · '+dev(id)+' · '+metricNames[k],anno('data','逐日明细 · 性能趋势','按当前指标分别统计。功率按同刻时长积分，表观 UA 取差值，等熵效率差用百分点。无历史不填零。')+
+ `<p class="note">${date(days-1)} – ${date(0)}　·　${watchLabel()}　·　${line}<br>${hours(s)}</p><div class="mt">`+
+ table(['日期','运行 h','可比 h','基准 '+unit,'实际 '+unit,k===0?'净差 kWh':k===3?'差值 百分点':'差值 kW/K','说明'],list)+'</div>',true)
+}
+
+
+function basicView(){
+ const s=sum()
+ return `<div class="pair mt">${card(header('整机取数',btn('points','核对 7 个量 →'))+
+ `<p class="sub">使用已有水冷机组测点和功率模型。选择数值可查看该测点曲线。</p><div class="mt">${metrics(baseInputs.map(i=>{
+ const [name,,v,unit]=points()[i]
+ return [name,btn('point:'+i,i===26?'运行':fmt(v,1)+' '+unit)]
+ }))}</div>`)}
+ ${card(header('诊断依据',tag('整机对比','blue'))+`<h3 class="mt">${noCompare(s)||unitTitle()}</h3><p class="summary">${desc()}</p>`,'diagnosis')}</div>`
+}
+function limitedCycle(){
+ const x=d()
+ const stats=[]
+ if(hasPart(0))stats.push(['冷凝饱和温度',fmt(x.tc),'℃','冷凝器'])
+ if(hasPart(1))stats.push(['蒸发饱和温度',fmt(x.te),'℃','蒸发器'])
+ if(Number.isFinite(x.sh))stats.push(['吸气过热度',fmt(x.sh,2),'K','按低压侧饱和温度'])
+ if(hasPart(2))stats.push(['压缩比',fmt(x.ratio,2),'','按进出口绝压计算'])
+ return anno('data','制冷循环','每个计算项独立判断。仅在四个状态点全部有效时显示压焓图。缺少液管温度不影响独立可算的压缩机效率。')+
+ kpis(stats)+'</div>'+card(header('部件性能',btn('points','核对测点 →'))+
+ `<div class="mt">${componentTable()}</div>${bad()?'<p class="note mt">冷凝压力类型不明，没有计算冷凝侧和压缩机指标。'+btn('points','查看测点 →')+'</p>':''}`,'mt')
+}
+function summaryKpis(s,x,up){
+ const cells=[]
+ if(s.h)cells.push(['同工况功率偏差',sign(s.pdi),'%',watchLabel(),up?'orange':''],['可比时段净电量差',sign(s.gap,0),'kWh','正值多用，负值少用'])
+ if(!s.h)cells.push(['当前制冷量',fmt(points()[1][2],0),'kW','机组实时读数'],['当前有功功率',fmt(x.p),'kW','机组实时读数'])
+ if(s.run!==null)cells.push(['可比时长',fmt(s.h,0),'h',s.run>0?`覆盖 ${fmt(s.cov)}% · 运行 ${s.run} h`:'运行 0 h'])
+ cells.push(['当前 COP',fmt(x.power,2),'',s.h?`制冷量 3,000 kW · ${fmt(x.p)} kW`:'制冷量 / 有功功率'])
+ return kpis(cells)
+}
+function componentRows(x){
+ const list=[['冷凝器','ua','dc'],['蒸发器','ub','de'],['压缩机','eta','ratio']]
+ return list.map(([name,k,l],i)=>{
+  if(!hasPart(i))return ''
+  const detail=i===2?'压比 '+fmt(x.ratio,2):'小温差 '+fmt(x[l],2)+' ℃'
+  const compare=noBasis()||pressureHistory(i+1)?'':i===2?sign(x.eta-base.eta)+' 个百分点':pct(delta(x[k],base[k]))
+  const highlight=compare&&currentAssessment().parts[i]
+  return `<button class="diagrow" data-go="part:${i}"><span><strong>${name}</strong><small>${detail}</small></span><span class="num ${highlight?'orange':''}">${i===2?fmt(x.eta)+'%':fmt(x[k],0)+' <small style="display:inline">kW/K</small>'}<small>${i===2?'等熵效率':'表观 UA'} ${compare}</small></span>${icon('right')}</button>`
+ }).join('')
+}
+
+function overview(){
+ const s=sum(),trend=sum(metric),x=d(),up=s.pdi>0&&currentAssessment().rows.length>0
+ return anno('data','可比时段','仅统计同机同口径、运行稳定，且五项输入都在基准训练范围内的时段。部件对比和原因判断只用其中的高置信时段。覆盖率为可比时长除以已知运行时长。净电量差包含负值，仅统计实际可比时段；没有可比数据不显示 0。正值代表较参考期多用电，负值代表少用电。变化本身不能证明原因。')+
+ summaryKpis(s,x,up)+
+ '</div>'+(minimal()?basicView():`<div class="pair mt">
+ ${card(anno('ux','机组部件','点冷凝器、蒸发器或压缩机查看部件详情。当前小温差、表观 UA 与等熵效率使用同一时刻；旁边的偏差按相同工况的基准计算。')+header('部件运行状态',btn('tab:1',hasChart()?'查看压焓图 →':'查看循环数据 →'))+
+ `<div class="scroll">${diagram()}</div><div class="between wrap under"><span class="flex"><i style="height:3px;width:16px;background:#ef8544"></i>高压侧　<i style="height:3px;width:16px;background:#079da9"></i>低压侧</span><span class="muted">${dev(id)} · ${fluidLabel()} · 14:30</span></div>`)}
+ ${card(anno('state','诊断依据','功率偏差超过预测误差的 2 倍为偏高。换热能力等与训练时段内本机数据的 P5～P95 比较。每天有效时长至少 3 小时，最近 7 天内最近 3 个有效日都命中才提示，都正常才解除，缺数据不解除。机型通过回放验证后才判断原因，不新增告警。')+header('诊断依据',causeLink('全部原因 →'))+
+ `<div class="flex wrap mt">${tag(currentAssessment().status,currentAssessment().color)}<h2>${unitTitle()}</h2></div><p class="summary">${desc()}</p>
+ <div style="margin-top:8px">${componentRows(x)}</div>`,'diagnosis')}
+ </div>`)+
+ (trend.h?card(anno('data','性能趋势','蓝线展示当日可比时段的时间加权均值，虚线为同刻基准的加权均值。无可比数据断线。切换指标和统计周期可核对变化，悬停查看单日详情。')+`<div class="between wrap"><div class="flex wrap"><h2>性能趋势</h2>${trend.h?'<span class="legend">实际</span><span class="legend dash">健康诊断基准</span>':''}</div>${metricNames.filter((_,k)=>hasTrend(k)).length===1?'<span class="subtle">'+metricNames[metric]+' · '+metricUnits[metric]+'</span>':seg(metricNames,'metric',metric,hasTrend)}</div>
+ <div class="plot" id="plot">${plot()}</div><div class="between under wrap muted"><span>${hours(trend)}${trend.h?' · 本指标可比 '+trend.h+' h':''}</span>${btn('ledger','查看逐日明细 →')}</div>`,'mt'):'')+limits()
+}
+
+
+function diagram(){
+ const x=d()
+ function exchanger(y,h,accent,shade,label,idx,a,b,c){
+  const hot=idx===0,stress=currentAssessment().parts[idx]
+  return `<g ${openPart(idx)} transform="translate(0 ${y})">
+  <rect class="frame" x="160" y="0" width="292" height="73" rx="12" fill="${shade}" stroke="${stress?accent:'#cedfea'}" stroke-width="${stress?1.8:1}"/>
+  <g transform="translate(-11 0)" stroke="${accent}" stroke-width="2.5" fill="none" stroke-linecap="round"><rect x="184" y="13" width="60" height="46" rx="8" fill="#ffffff90" stroke-width="1.5"/><path d="M178 24h52a6 6 0 0 1 0 12h-32a6 6 0 0 0 0 12h52"/><path d="m189 20 5 4-5 4m47 16 5 4-5 4" stroke-width="2"/></g>
+  <text x="249" y="25" font-weight="600" font-size="15">${label}</text><text x="249" y="51" font-size="13.5" fill="${accent}" font-weight="600">${a} → ${b} ℃</text>
+  ${hasPart(idx)?`<text x="433" y="24" fill="#56687d" text-anchor="end" font-size="12">小温差</text><text x="433" y="51" text-anchor="end" fill="${stress?accent:'#102e47'}" font-size="17" font-weight="600">${fmt(c,2)} ℃</text>`:''}</g>`
+ }
+ return `<svg class="cycleSvg" viewBox="0 0 620 282" role="group" aria-label="冷媒从压缩机经冷凝器、节流装置、蒸发器返回压缩机" fill="#15344f">
+ <defs><pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#e4ebf5"/></pattern><linearGradient id="motor" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d7e8fc"/></linearGradient></defs>
+ <rect x="0" y="6" width="620" height="268" rx="8" fill="url(#dots)"/>
+ <g fill="none" stroke-linecap="round" stroke-width="5"><path d="M529 119V66Q529 52 515 52H92Q78 52 78 66V140" stroke="#ef8544"/><path d="M78 140V216Q78 230 92 230H516Q529 230 529 216V163" stroke="#079da9"/></g>
+ <path d="M510 45l-13 7 13 7M129 45l-13 7 13 7M71 85l7 12 7-12M522 92l7-12 7 12" fill="#ef8544"/>
+ <path d="M118 223l13 7-13 7M488 223l13 7-13 7M71 183l7 12 7-12M522 202l7-12 7 12" fill="#079da9"/>
+ ${exchanger(15,73,'#bf5716','#fff6ed','冷凝器',0,'30.0',fmt(x.out),x.dc)}
+ ${exchanger(194,73,'#007e8b','#edfbfc','蒸发器',1,fmt(x.ret),'7.0',x.de)}
+ <g transform="translate(78 141)"><rect x="-24" y="-25" width="48" height="50" rx="11" fill="#fff" stroke="#c7d7e9"/><path d="M-13 -14H13L-13 14H13Z" stroke="#49678a" fill="#cdddde" stroke-width="2"/><path d="M0 0h18m0-5v10" stroke="#49678a" stroke-width="2"/></g>
+ <text x="78" y="111" text-anchor="middle" font-size="13" paint-order="stroke" stroke="white" stroke-width="5">节流装置</text>
+ <g ${openPart(2)}><rect class="frame" x="481" y="104" height="74" width="96" rx="12" fill="url(#motor)" stroke="${currentAssessment().parts[2]?'#ed8223':'#a2bcdf'}"/>
+ <circle cx="529" cy="141" r="27" fill="#fff" stroke="#4974aa" stroke-width="2"/>
+ ${Array.from({length:8},(_,i)=>`<path transform="rotate(${i*45} 529 141)" fill="#487ebc" d="M529 138Q510 134 521 122Q520 131 533 136Z"/>`).join('')}
+ <circle cx="529" cy="141" r="6" fill="#153e74"/></g>
+ <g text-anchor="middle"><text x="529" y="25" font-size="13">排气 ${fmt(x.t2)+' ℃'}</text><text x="529" y="260" font-size="13">吸气 ${fmt(x.t1)} ℃</text>
+ ${noLiquid()?'':`<text x="78" y="25" text-anchor="middle" font-size="13">液管 ${fmt(x.t3)} ℃</text>`}
+ ${bad()?'':`<text x="221" y="129" font-size="12" fill="#617087">冷凝压力</text><text x="221" y="153" font-size="16" fill="#bd5413" font-weight="600">${fmt(x.pc)} kPa</text>`}
+  <text x="${bad()?294:369}" y="129" font-size="12" fill="#617087">蒸发压力</text><text x="${bad()?294:369}" y="153" font-size="16" fill="#007d8b" font-weight="600">${fmt(x.pe)} kPa</text>
+ <text x="529" y="99" paint-order="stroke" stroke="white" stroke-width="5" font-size="12" fill="#426491">压缩机</text></g>${bad()?'':'<path stroke="#dbe4ef" d="M294 118V161"/>'}</svg>`
+}
+function plot(){
+ const r=series(metric),v=r.filter(z=>z.h)
+ if(!v.length)return ''
+ const width=main.clientWidth||1200,W=Math.min(1400,Math.max(300,width-100)),H=W<540?184:200
+ const a=v.flatMap(z=>[z.a,z.b]),lo=Math.min(...a),hi=Math.max(...a),step=Math.max(.5,Math.ceil((hi-lo)*.3*2)/2),start=lo-(step*4-hi+lo)/2
+ const X=i=>52+(W-82)*i/(days-1),Y=u=>H-28-(H-52)*(u-start)/(4*step)
+ const xs=r.map((z,i)=>X(i)),k=metric===0?'kW':metric===3?'%':'kW/K'
+ return `<svg viewBox="0 0 ${W} ${H}" aria-label="按天比较实际与基准，悬停查看数值"><text x="8" y="10" fill="#70829b" font-size="11">${k}</text>
+ ${Array.from({length:5},(_,i)=>`<path stroke="#e9eef4" d="M52 ${Y(start+step*i)}H${W-30}"/><text x="43" y="${Y(start+step*i)+4}" text-anchor="end" fill="#667890" font-size="11">${fmt(start+step*i,1)}</text>`).join('')}
+ ${r.map((z,i)=>i%Math.ceil(days/(W<540?4:10))===0&&i<days-2||i===days-1?`<text x="${X(i)}" y="${H-5}" font-size="11" fill="#657790" text-anchor="middle">${z.label}</text>`:'').join('')}
+ ${r.map((z,i)=>!i||!z.h||!r[i-1].h?'':`<path d="M${X(i-1)} ${Y(r[i-1].a)}L${X(i)} ${Y(z.a)}V${Y(z.b)}L${X(i-1)} ${Y(r[i-1].b)}Z" fill="#ecf4ff"/>`).join('')}
+ ${['b','a'].map((key,j)=>`<path stroke="${j?'#1376f1':'#8597b0'}" stroke-width="${j?2.4:1.7}" stroke-dasharray="${j?'none':'6 5'}" fill="none" d="${r.map((z,i)=>z.h?(i&&r[i-1].h?'L':'M')+xs[i]+' '+Y(z[key]):'').join(' ')}"/>`+r.map((z,i)=>z.h?`<circle cx="${X(i)}" cy="${Y(z[key])}" r="${j?2.8:1.9}" fill="${j?'#1376f1':'#8597b0'}"/>`:'').join('')).join('')}
+ ${r.map((z,i)=>`<rect x="${X(i)-(W-82)/(days-1)/2}" y="5" width="${(W-82)/(days-1)}" height="${H-10}" fill="transparent" data-tip="${z.label} · ${z.h?z.h+' h<br>实际 '+fmt(z.a,2)+' '+k+'<br>基准 '+fmt(z.b,2)+' '+k:z.reason}"/>`).join('')}</svg><div class="tip" hidden></div>`
+}
+function cycle(){
+ if(!hasChart())return limitedCycle()
+ const x=d(),u=fmt,showRef=!noBasis()&&!pressureHistory(1)
+ const points=[['吸气',x.pe,x.t1,x.h1,'实测吸气温度与入口绝压确定比焓和比熵。'],['排气',x.pc,x.t2,x.h2,'以吸气比熵和出口绝压求等熵排气焓，再与实际焓差比较。'],['冷凝器出口',x.pc,x.t3,x.h3,'仅在确认供液温度位于节流前液管时计算过冷度。'],['节流后',x.pe,x.te,x.h3,'节流过程按等焓处理。两相区温度按低压侧饱和温度估算。']]
+ const X=h=>60+(h-175)*525/290,Y=p=>282-226*Math.log(p/225)/Math.log(1550/225)
+ const path=t=>`M${t.map(([h,p])=>[X(h),Y(p)].join(' ')).join('L')}Z`
+ const track=b=>path([[b.h1,b.pe],[b.h2,b.pc],[b.h3,b.pc],[b.h3,b.pe]])
+ const items=points.map(([n,p,t,h],i)=>`<button class="diagrow" data-go="ph:${i}"><span><strong style="color:${i===ph?'#0964dc':'inherit'}">${i+1}　${n}</strong><small>${u(p,1)} kPa · ${u(t)} ℃</small></span><span class="num">${u(h)} <small style="display:inline">kJ/kg</small></span>${icon('right')}</button>`).join('')
+ return anno('data','制冷循环','示例为单级 R134a、单回路。以绝压计算，节点连线示意过程。压力未明、两相吸气或多级补气不支持时不出效率。选择状态点查看焓值。')+
+ kpis([['吸气过热度',fmt(x.sh,2),'K','按低压侧饱和温度'],['过冷度',u(x.sc),'K','节流前液管'],['压缩比',u(x.ratio),'','排气绝压 / 吸气绝压'],['等熵效率',u(x.eta,1),'%',noBasis()||pressureHistory(3)?'按进出口状态计算':`较基准 ${sign(x.eta-base.eta)} 个百分点`]])+
+ '</div>'+
+ `<div class="pair mt">${card(header('压焓图',`<div class="flex"><span class="legend">当前</span>${showRef?'<span class="legend dash">基准</span>':''}</div>`)+`
+ <div class="scroll"><svg style="display:block;width:100%;min-width:460px" viewBox="0 0 620 333" class="mt" aria-label="R134a 压焓图，纵轴为对数绝压">
+ <text x="6" y="19" font-size="12" fill="#62728b">绝压 / kPa</text>
+ ${[250,350,500,700,1000,1400].map(p=>`<path d="M60 ${Y(p)}H586" stroke="#e7edf4"/><text x="49" y="${Y(p)+4}" text-anchor="end" font-size="12" fill="#536880">${p}</text>`).join('')}
+ ${[200,250,300,350,400,450].map(h=>`<path d="M${X(h)} 44V282" stroke="#e7edf4"/><text x="${X(h)}" y="299" text-anchor="middle" font-size="12" fill="#536880">${h}</text>`).join('')}
+ <clipPath id="limit"><rect x="60" y="44" width="526" height="238"/></clipPath><g clip-path="url(#limit)"><path d="${path(thermo.sat)}" fill="#d6f4f479" stroke="#4da9ae" stroke-width="1.5"/>
+ ${!showRef?'':`<path d="${track(base)}" fill="none" stroke="#8291a5" stroke-width="2.5" stroke-dasharray="5 4"/>`}
+ <path d="${track(x)}" fill="#1d80fa0b" stroke="#1877ea" stroke-width="2.7"/></g>
+ ${points.map(([n,p,t,h],i)=>`<g role="button" aria-label="${n}" tabindex="0" class="pick" data-go="ph:${i}" transform="translate(${X(h)} ${Y(p)})"><circle r="${ph===i?17:13}" fill="${ph===i?'#1449b9':'#157dee'}" stroke="white" stroke-width="2"/><text text-anchor="middle" y="4" font-size="13" font-weight="600" fill="white">${i+1}</text></g>`).join('')}
+ <text x="300" y="166" text-anchor="middle" font-size="13" fill="#407a82">气液两相区</text><text x="315" y="321" text-anchor="middle" fill="#536880" font-size="12">比焓 / (kJ/kg)</text></svg></div>
+ <div class="under between wrap"><span>CoolProp 7.2 · 节点来自物性计算，连线示意过程</span>${btn('points','查看测点')}</div>`)}
+ ${card(header('四个状态点',tag('绝压 kPa','blue'))+items+`<div class="note mt"><b>${points[ph][0]}</b>　${points[ph][4]}</div><p class="sub">等熵排气焓 ${u(x.hs)} kJ/kg · 排气过热度 ${u(x.t2-x.tc)} K</p>`)}</div>`+
+ card(header('部件性能',causeLink('核对可能原因 →'))+`<div class="mt">${componentTable()}</div>`,'mt')
+}
+
+
+const limitStats=(p=points())=>{
+ if(!hasEnvelope())return []
+ return [['冷冻水流量',4,320,'minColdFlow'],['冷却水流量',7,430,'minCoolFlow'],['冷却水进水温度',5,19,'minCoolWaterIntp']]
+  .map(([label,idx,min,source])=>({label,idx,min,source,v:p[idx][2],u:p[idx][3]}))
+  .filter(r=>Number.isFinite(r.min)&&Number.isFinite(r.v))
+}
+function limits(p){
+ if(minimal())return ''
+ const rows=limitStats(p).map(({label,idx,min,v,u})=>[btn('point:'+idx,label+' ↗'),fmt(v)+' '+u,fmt(min)+' '+u,sign(v-min)+' '+u,tag(v<min?'低于下限':v===min?'达到下限':'高于下限',v<min?'warn':'')])
+ return card(anno('data','健康概览 · 负载率与水侧下限','控制器负载率和铭牌冷量负荷率口径不同，分开标注。两侧流量和冷却水进水温度与已配置的下限比较，差值为零是达到下限，负值为低于下限。缺实测或下限时隐藏该行。只读，不改变安全边界。')+
+ header(rows.length?'负载率与水侧下限':'负载率',btn('points','核对测点与属性 →'))+kpis(loadStats())+
+ (rows.length?`<div class="mt limit-table">${table(['核查项','当前值','配置下限','距下限差值','状态'],rows)}</div>`:''),'mt')
+}
+
+const points=()=>[
+ ['有功功率','1_627_0',d().p,'kW'],['实时制冷量','1_1300_0',3000,'kW'],['冷冻进水','1_23_0',d().ret,'℃'],['冷冻出水','1_24_0',7,'℃'],['冷冻水流量','1_1261_0',520,'m³/h'],['冷却进水','1_46_0',30,'℃'],['冷却出水','1_45_0',d().out,'℃'],['冷却水流量','1_1268_0',600,'m³/h'],
+ ['蒸发压力','1_939_0',d().pe,'kPa'],['冷凝压力','1_918_0',d().pc,'kPa'],['蒸发饱和温度','1_58_0',d().te,'℃','压力换算'],['冷凝饱和温度','1_57_0',bad()?null:d().tc,'℃','压力换算'],['蒸发器小温差','1_50_0',d().de,'℃','控制器计算'],['冷凝器小温差','1_49_0',bad()?null:d().dc,'℃','控制器计算'],
+ ['吸气温度','1_76_0',d().t1,'℃','压缩机 01'],['排气温度','1_52_0',d().t2,'℃','压缩机 01'],['液管温度','供液温度',noLiquid()?null:d().t3,'℃','项目映射'],['吸气绝压','吸气压力',onlyWater()?null:d().pe,'kPa','独立采集示例'],['排气绝压','排气压力',bad()||onlyWater()?null:d().pc,'kPa','独立采集示例'],['负载率','1_1958_0',[71,79,74,78,76,80,72,71][id],'%','控制器 RLA'],['转速反馈','1_1052_0',87,'%','压缩机 01'],['制冷剂液位','未映射',null,'%'],['独立冷凝温度','未映射',null,'℃'],['泄漏报警','泄漏探测器',0,'','项目映射'],['导叶开度','调节反馈',id===5?74:null,'%','项目映射'],['压缩机喘振次数','1_1318_0',0,'次','压缩机 01'],
+ ['运行状态','2_167_0',1,'','机组采集'],['冷却进水温度（计算）','1_1978_0',30,'℃','计算值']
+]
+
+const baseInputs=[26,0,3,27,4,7,1]
+function inputGroup(indices){
+ const data=points()
+ return table(['对象','名称','标准 ID / 项目项','来源','最新值','时间','核查结果','影响说明'],indices.map(i=>{
+  const [name,no,val,u,src]=data[i]
+  const missing=val==null,check=bad()&&[9,11,13,18].includes(i)
+  const message=check?(i===9?'压力类型不明，请在测点映射中补充表压或绝压':i===18?'缺少冷凝绝压，没有计算':'没有数据'):[11,13].includes(i)?'与冷凝压力同源':[10,12].includes(i)?'与蒸发压力同源':i===27?'仅用于模型输入':'—'
+  return [dev(id)+(src==='压缩机 01'?' · 01':''),missing?name:btn('point:'+i,name),no,src||'机组采集',missing?'—':i===23?'未报警':i===26?'运行':fmt(val,2)+' '+u,missing?'—':'14:30',check?tag('待核查','warn'):tag('有值','good'),message]
+ }))
+}
+function pointTable(){
+ const props=[['机组归属',station,'制冷单元关联']]
+ const more=points().map((_,i)=>i).filter(i=>!baseInputs.includes(i)&&hasPoint(i))
+ for(const r of limitStats())props.push([r.label+'下限',fmt(r.min)+' '+r.u,r.source])
+ if(!minimal())props.push(['额定制冷量','4,500 kW','RatedCool'],['压缩机类型','单级离心机','compressorType'],['回路归属','单回路 · 压缩机 01','组件关联'],['冷凝绝压取得方式',bad()?'未取得':'由冷凝温度换算','测点映射'])
+ if(setup().fluid)props.push(['制冷剂类型',setup().fluid,'设备属性 · refrigerantType'])
+ return `<div class="between wrap"><b>整机功率对比 · 7 个已有量</b>${tag('当前 7 项有值','blue')}</div>
+ <p class="sub">${dev(id)} · 2026/${asOf?date(0):'12/22'} 14:30 · ${noWindow?'时段不可比':watchLabel()}。当前读数与历史覆盖分别核查。</p>
+ <div class="mt">${inputGroup(baseInputs)}</div>
+ ${more.length?`<details><summary class="between"><b>部件与制冷循环</b>${icon('right')}</summary>${inputGroup(more)}</details>`:''}
+ <details><summary class="between"><b>机组资料与关联关系</b>${icon('right')}</summary>${table(['对象','属性 / 关系','当前值','来源 / 标识','结果','问题描述'],props.map(([k,v,s])=>[dev(id),k,v,s,v==='未取得'?'待核查':'已核对',v==='未取得'?'没有冷凝温度，压力类型不明':'—']))}</details>
+ <div class="mt between wrap">${btn('config','查看健康诊断基准 →')}</div>`
+}
+
+function dialog(h,content,wide=false){
+ modal.className=wide?'wide':''
+ modal.innerHTML=`<div class="between dlghead"><h2 id="dlgtitle">${h}</h2><button aria-label="关闭" data-go="close">×</button></div><div class="dlgbody">${content}</div>`
+ modal.setAttribute('aria-labelledby','dlgtitle')
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+
+
+function reasons(){
+ const {rows,x,states}=currentAssessment()
+ const dates=k=>states[k].recent.map(t=>date(29-t.i)).join('、')
+ const txt={dc:['冷凝小温差','℃'],de:['蒸发小温差','℃'],ua:['冷凝器表观 UA','kW/K'],ub:['蒸发器表观 UA','kW/K'],pc:['冷凝压力','kPa'],sc:['过冷度','K'],sh:['吸气过热度','K'],eta:['等熵效率','%'],power:['同工况功率偏差','%'],cw:['冷却水流量','m³/h'],chw:['冷冻水流量','m³/h'],ratio:['压比',''],speed:['转速反馈','%'],load:['制冷量','kW']}
+ const keys=[...new Set(rows.flatMap(r=>[...r.all,...(r.any||[])]).map(t=>t.startsWith('sc')?'sc':t))]
+ if((keys.includes('ua')||keys.includes('ub'))&&!keys.includes('power')&&x.independentPower)keys.push('power')
+ const proof=keys.filter(k=>txt[k]&&Number.isFinite(x[k])).map(k=>{
+  const [name,unit]=txt[k],v=demoRange[k]
+  const ref=Array.isArray(v)?v.join(' ～ '):'上限 '+v
+  const suffix=unit?' <span class="proof-unit">'+unit+'</span>':''
+  return [name,x[k].toLocaleString('zh-CN',{maximumFractionDigits:2})+suffix,ref+suffix]
+ })
+ const list=rows.map((r,i)=>`<details ${!i?'open':''}><summary class="between"><b>${r.name}</b><span class="flex">${tag(r.status,r.status==='待补证据'?'':'warn')}${icon('right')}</span></summary><p>${r.condition}。</p><p class="sub">命中日期　${dates(r.key)}</p><p>${r.why}${r.tip}</p></details>`).join('')
+ return `<p class="note">最近 ${trial.window} 天内，最近 ${trial.days} 个有效日都出现相同异常</p>${list}<h3>最近可比时段 · ${date(0)}</h3><div class="health-proof">${table(['指标','时段值','正常范围'],proof)}</div><div class="mt between wrap">${btn('points','查看测点与来源')}${btn('tab:1','查看制冷循环','btn')}</div>`
+}
+function componentTable(){
+ return valueTable([['冷凝器表观 UA','ua','kW/K'],['蒸发器表观 UA','ub','kW/K'],['压缩机等熵效率','eta','%']],true)
+}
+function valueTable(rows,links=false,index=null){
+ const compare=!noBasis()&&(links?rows.some((_,i)=>hasTrend(i+1)):hasTrend(index+1))
+ const headers=compare?['指标','当前','同工况基准','变化']:['指标','当前']
+ const list=rows.map(([name,k,unit],i)=>{
+  if(links&&!hasPart(i))return null
+  const row=[links?btn('part:'+i,name):name,fmt(d()[k],2)+' '+unit]
+  if(compare&&links&&!hasTrend(i+1))return [...row,'','']
+  if(compare)row.push(fmt(base[k],2)+' '+unit,k==='eta'?sign(d()[k]-base[k],2)+' 个百分点':links?pct(delta(d()[k],base[k])):sign(d()[k]-base[k],2)+(['t1','t2','out','ret'].includes(k)?' K':' '+unit))
+  return row
+ })
+ return table(headers,list.filter(Boolean))
+}
+function part(i){
+
+ const keys=[['dc','ua','out','sc'],['de','ub','ret','sh'],['eta','ratio','t1','t2']][i]
+ const attrs={dc:['冷凝器小温差','K'],de:['蒸发器小温差','K'],ua:['冷凝器表观 UA','kW/K'],ub:['蒸发器表观 UA','kW/K'],out:['冷却水出水','℃'],ret:['冷冻水进水','℃'],sh:['吸气过热度','K'],sc:['过冷度','K'],eta:['等熵效率','%'],ratio:['压比',''],t1:['吸气温度','℃'],t2:['排气温度','℃']}
+ const note=['按水侧散热量与对数平均温差计算。流量不足、制冷剂状态及压力测量偏差均可能影响结果。','按水侧制冷量与对数平均温差计算。蒸发器表观 UA 下降，还要区分换热管污垢、油膜和供液异常。','以同一压缩机进出口压力和温度计算焓差。变化需与相近的压比、负荷及调节状态对照。'][i]
+ const pts=[[7,5,6,9,11,13],[4,2,3,8,10,12],[14,15,17,18,20]][i]
+ const rows=keys.filter(k=>k!=='sc'||hasChart()).map(k=>[attrs[k][0],k,attrs[k][1]])
+ return `<p class="note">${note}</p><div class="mt">${valueTable(rows,false,i)}</div>
+ <h3>关联测点 · 14:30</h3><div class="flex wrap">${pts.filter(hasPoint).map(n=>btn('point:'+n,points()[n][0]+' ↗','btn')).join('')}</div><div class="between mt">${causeLink()}${hasTrend(i+1)?btn('trend:'+i,'查看趋势','btn btn-primary'):''}</div>`
+}
+function refChoices(cur){
+ const rec=recommended()
+ const list=candidateVersions()
+ if(!list.length)return `<h3>暂无可选版本</h3><p class="note">12/19 – 12/21 仅有 3 天稳定运行样本。请先积累可用工况，本机有合格的功率模型版本后，系统会自动选用。</p>`
+ const rows=list.map(r=>{
+  const current=cur===r.v, best=rec?.v===r.v
+  const action=current?tag('当前基准','blue'):scheduled()?.v===r.v?tag('待生效','warn'):!canEdit||scheduled()?'':btn('ref-pick:'+r.v,'更换基准',best?'btn btn-primary':'lnk')
+  return `<div class="basis-row ${current?'active':''}" data-version-id="${r.v}">
+    <span class="flex"><b>V${r.v}</b>${best?tag('推荐','good'):''}</span><span>${r.period}</span>
+    <span><span class="small-label">预测误差</span>${r.error.toFixed(1)}%</span>
+    <span><span class="small-label">近 30 天覆盖</span>${coverage(r.v)==null?'—':fmt(coverage(r.v))+'%'}</span>
+    <span>${action}</span></div>`
+ }).join('')
+ return `<div class="between wrap"><h3>本机功率模型版本</h3><small>预测误差来自独立评估</small></div>
+ <div class="basis-list" data-mode="${!canEdit?'view':'edit'}"><div class="basis-row head"><span>版本</span><span>训练数据时段</span><span>预测误差</span><span>近 30 天覆盖</span><span>${canEdit&&!scheduled()?'操作':'状态'}</span></div>${rows}</div>
+ ${basisNote(cur,rec)}`
+}
+function basisNote(cur,rec){
+ const c=cur?coverage(cur):null
+ if(!rec||cur&&(meterPaused()||scheduled()))return ''
+ const text=cur&&c>=50?`V${cur} 覆盖了近 30 天过半的运行时间，继续使用。系统每月 1 日检查一次，不足 50% 时自动更换。`:
+  cur&&rec.v!==cur?`V${cur} 只覆盖近 30 天 ${fmt(c)}% 的运行时间，推荐 V${rec.v}。系统将于 ${nextCheck} 检查并更换，也可现在更换。`:
+  `V${rec.v} 是覆盖近 30 天过半运行时间的最早版本。系统每月 1 日检查一次，不足 50% 时自动更换。`
+ return `<p class="basis-note">${icon('info')}　${text}</p>`
+}
+function refChanges(){
+ const history=readRef()
+ if(!history.length)return ''
+ const list=history.map((r,j)=>[String(j+1),r.mode||'人工更换',r.prev?'V'+r.prev:'无','V'+r.v,showTime(r.at),r.at>demoClock?'待生效':'已生效']).reverse()
+ return `<details><summary class="between"><b>基准变更记录（${history.length}）</b>${icon('right')}</summary>${table(['序号','方式','原基准','新基准','生效时间','状态'],list)}</details>`
+}
+function config(){
+ const c=setup(),cur=activeRef(),used=versionOf(cur),plan=scheduled(),paused=meterPaused()
+ const summary=used?'训练时段 '+used.period:plan?'系统已选用 V'+plan.v:'暂无可用的本机版本'
+ const next=paused&&!plan?'12/22 14:10 起冷却水流量的测点绑定有变更，整机对比已暂停。口径没有变化时可继续使用，否则请更换基准。':
+   plan?`V${plan.v} 将于 ${showTime(plan.at)} ${paused&&plan.v===cur?'恢复对比':'生效'}。${cur&&plan.v!==cur?'在此之前仍使用 V'+cur+'。':''}不补算历史。`:
+   readRef().length?`V${cur} 于 ${showTime(readRef().at(-1).at)} 生效。${historicalRef()?'本期历史沿用 V'+historicalRef()+'。':'等待可比数据，生效前不补算。'}`:''
+ return `<div class="basis-top">
+  <div><small>健康诊断基准</small><div class="flex"><strong>${cur?'V'+cur:plan?'待生效':'暂无'}</strong>${paused?tag('已暂停','warn'):cur?tag('已生效','blue'):''}</div><p class="sub">${summary}</p></div>
+  <div><small>当前寻优模型</small><div class="flex"><strong>${id===7?'待评估':'V8'}</strong>${id===7?'':tag('运行中','good')}</div><p class="sub">${id===7?'按原有训练流程评估':'继续自学习，诊断基准不随它变化'}</p></div>
+ </div>
+ ${next?`<div class="note mt between wrap"><span>${next}</span>${paused&&!plan&&canEdit?btn('ref-keep','继续使用','btn'):''}</div>`:''}
+ ${!canEdit?'<p class="sub">当前账号仅可查看基准。</p>':''}
+ ${refChoices(cur)}${refChanges()}
+ <div class="basis-data">整机对比使用 7 个已有量${c.fluid?'　·　制冷剂 '+c.fluid:''}${btn('points','查看测点')}</div>
+ <div class="between wrap basis-foot"><span></span>${btn('close','关闭','btn')}</div>`
+}
+function refManager(message=''){
+ pendingRef=null
+ const preview=scheduled()&&canEdit?'<br>'+btn('ref-advance','模拟到达生效时间','btn'):''
+ const ann=anno('ux','基准管理 · 健康诊断页头','系统选用覆盖近 30 天过半运行时间的最早合格版本，都不足一半时取覆盖最高的。每月 1 日检查，当前基准仍过半时不换。有未解除的异常、计量待核或待生效版本时不自动更换。也可在目标行点「更换基准」，须有本机模型编辑权限。均从下一个整 5 分钟生效，不补算历史。'+preview)
+ const note=anno('field','基准管理 · 本机功率模型版本','训练时段和预测误差取自该版本已有的评估记录。近 30 天覆盖为该版本可比时长除以已知运行时长，每天更新。预测误差的 2 倍用来判断功率偏高。测点绑定、表达式或分摊关系变更后暂停对比，口径没有变化时点「继续使用」。制冷剂类型在冷机设备属性中单选，诊断只读。')
+ dialog(dev(id)+' · 基准管理',ann+note+(message?`<div class="basis-banner" role="status">${icon('check')}　${message}</div>`:'')+config())
+ modal.className='basis-dialog'
+}
+function pickRef(v){
+ const to=versionOf(v),cur=activeRef(),old=versionOf(cur)
+ if(!canEdit||scheduled()||!to||cur===v)return
+ pendingRef={key:refKey(),prev:cur,next:v,revision:readRef().length}
+ const intro=`预计 ${showTime(effectAt(demoClock))} 生效。不补算历史，此前的结果保留原基准。`
+ dialog(dev(id)+' · 确认更换基准',
+  anno('ux','确认基准 · 本机模型版本列表','核对机组、原基准、目标版本和生效范围。取消、关闭或按 Esc 均不提交。保存时再次核对权限和版本，生效时间以服务端返回为准。')+
+  `<p>请核对 <b>${dev(id)}</b> 的健康诊断基准。</p>
+  <div class="basis-change"><div><small>原基准</small><b>${old?'V'+cur:'无'}</b>${old?`<p class="sub">${old.period}</p>`:''}</div>${icon('arr')}
+  <div class="next"><small>新基准</small><b>V${v}</b><p class="sub">${to.period}</p></div></div>
+  <p>预测误差 ${to.error.toFixed(1)}%　·　近 30 天覆盖 ${coverage(v)==null?'—':fmt(coverage(v))+'%'}</p>
+  <p class="note mt">${intro}寻优仍使用 V8，不触发重训。</p>
+  <div class="flex mt" style="justify-content:flex-end">${btn('config','取消','btn')}${btn('ref-confirm','确认更换','btn btn-primary')}</div>`)
+ modal.querySelector('[data-go="config"]').focus({preventScroll:true})
+}
+function commitRef(){
+ const change=pendingRef
+ pendingRef=null
+ if(!canEdit||!change||scheduled())return
+ const target=versionOf(change.next)
+ if(change.key!==refKey()||activeRef()!==change.prev||readRef().length!==change.revision||!target){
+  refManager()
+  modal.querySelector('.dlgbody').insertAdjacentHTML('afterbegin','<p role="alert" class="note">版本状态已变化，请重新选择。</p>')
+  return
+ }
+ const at=effectAt(demoClock)
+ const updated=[...readRef(),{v:target.v,prev:change.prev,confirmed:demoClock,at,mode:change.keep?'继续使用':'人工更换'}]
+ let done=change.keep?`已确认继续使用 V${target.v}`:`已确认更换基准 V${target.v}`
+ try{sessionStorage.setItem(change.key,JSON.stringify(updated))}catch{
+  refManager()
+  modal.querySelector('.dlgbody').insertAdjacentHTML('afterbegin','<p class="note" role="alert">保存失败，原基准未改变。</p>')
+  return
+ }
+ trialRefs.set(change.key,updated)
+ render();refManager(done)
+}
+function keepRef(){
+ const cur=activeRef()
+ if(!canEdit||!meterPaused()||scheduled()||!versionOf(cur))return
+ pendingRef={key:refKey(),prev:cur,next:cur,revision:readRef().length,keep:true}
+ commitRef()
+}
+
+const dash=(s,t)=>anno('ux',s,t)
+function go(action){
+ const [cmd,num]=action.split(':'),i=Number(num)
+ if(cmd==='close')return modal.close()
+ if((cmd==='part'&&!hasPart(i))||(cmd==='tab'&&!hasTab(i))||(cmd==='point'&&!hasPoint(i))||(cmd==='causes'&&!causeLink())||(cmd==='trend'&&!hasTrend(i+1))||(cmd==='metric'&&!hasTrend(i)))return
+ if(cmd==='points')return dialog('测点核查',anno('state','测点核查 · 页头或诊断依据','只列已配置的测点和设备属性。已接入测点异常时保留核查状态。点有值的名称查看曲线；项目映射名称不代表标准 ID。同源压力和饱和温度不互相证明。')+pointTable(),true)
+ if(cmd==='point'){
+  modal.close()
+  const [n,no,v,u]=points()[i]
+  PointCurveModal.open({title:dev(id)+' · '+n,id:no,unit:u,digits:2,end:now,range:'24h',interval:5,enumLabels:i===23?{0:'未报警',1:'报警'}:i===26?{0:'停机',1:'运行'}:undefined,sample:t=>v==null||sample==='none'||(id===6&&[11,13,18].includes(i))||(id===7&&t<now-3*864e5)?null:i===23?0:i===26?1:v*(1+.012*Math.sin((now-t)/2777000)+.007*Math.sin((now-t)/440000))})
+  return
+ }
+ if(cmd==='part')return dialog(dev(id)+' · '+['冷凝器','蒸发器','压缩机'][i],dash('部件详情 · 机组图或诊断依据','可查看同工况对照和原始测点，点查看趋势回到健康诊断对应指标。')+part(i))
+ if(cmd==='causes')return dialog(dev(id)+' · 可能原因与核查建议',anno('edge','可能原因 · 诊断依据','分别判断五类原因。功率上限为基准预测误差的 2 倍，小温差上限取原有换热规则，其余为训练时段内本机数据的 P5～P95。优先核查的排在前面，待补证据的写明理由。不得据此直接补充或回收制冷剂。')+reasons())
+ if(cmd==='config')return refManager()
+ if(cmd==='ref-advance')return advanceRef()
+ if(cmd==='ref-pick')return pickRef(i)
+ if(cmd==='ref-confirm')return commitRef()
+ if(cmd==='ref-keep')return keepRef()
+ if(cmd==='ledger')return dailyDetail()
+ if(modal.open)modal.close()
+ const scroll=main.scrollTop
+ if(cmd==='unit'){
+  id=i;metric=0;ph=0
+  const url=new URL(location.href)
+  url.searchParams.set('unit',String(id+1))
+  if(basisDemo.has(id))url.searchParams.set('baseline','first')
+  else url.searchParams.delete('baseline')
+  url.searchParams.delete('manage')
+  if(sourcePage)url.searchParams.set('sourceUnit',String(sourceUnit))
+  if(id!==initialUnit)url.searchParams.delete('calendar')
+  url.searchParams.delete('part')
+  if(!hasTab(tab))tab=0
+  if(url.searchParams.has('view'))url.searchParams.set('view',tabs[tab])
+  history.replaceState(null,'',url)
+ }
+ if(cmd==='tab'){tab=i;ph=0}
+ if(cmd==='metric')metric=i
+ if(cmd==='ph')ph=i
+ if(cmd==='trend'){metric=i+1;tab=0}
+
+ render()
+ if(cmd==='trend')$('#plot')?.scrollIntoView({block:'center'})
+ else main.scrollTop=['unit','tab'].includes(cmd)?0:scroll
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]'); if(t)go(t.dataset.go)})
+document.addEventListener('keydown',e=>{if(e.target.matches('g.pick')&&['Enter',' '].includes(e.key)){e.preventDefault();go(e.target.dataset.go)}})
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-sys]')){
+  const key=e.target.value
+  nav.remember(key)
+  location.assign('冷水主机性能与健康诊断.html?'+new URLSearchParams({sys:key,view:tabs[tab],role:canEdit?'edit':'view',profile:profileVerified?'demo':'unverified'}))
+  return
+ }
+ if(e.target.id==='period'){days=+e.target.value;render()}})
+root.addEventListener('pointermove',e=>{const r=e.target.closest('[data-tip]'),t=$('.tip')
+ if(!t)return
+ if(!r){t.hidden=true;return}
+ const rect=$('#plot').getBoundingClientRect()
+ t.innerHTML=r.dataset.tip;t.hidden=false;t.style.left=Math.max(0,Math.min(rect.width-t.offsetWidth,e.clientX-rect.left+8))+'px';t.style.top='8px'
+})
+root.addEventListener('pointerleave',()=>{if($('.tip'))$('.tip').hidden=true})
+PointCurveModal.init({anno:dash('测点历史 · 测点核查或部件详情','选择时间范围、采集周期并悬停查看读数。曲线为示例，正式数据缺失处断线。')})
+$('#annotate').onclick=()=>{
+ document.body.classList.toggle('annotation-mode')
+ $('#annoFilterTags').innerHTML=['全部','v3.3'].map((s,i)=>`<button class="anno-filter-tag ${i?'':'active'}">${s}</button>`).join('')
+ main.scrollTop=0
+}
+$('#annoFilterTags').onclick=e=>{if(e.target.tagName==='BUTTON')document.querySelectorAll('.anno-filter-tag').forEach(t=>t.classList.toggle('active',t===e.target))}
+let debounce;window.addEventListener('resize',()=>{clearTimeout(debounce);debounce=setTimeout(()=>{if($('#plot'))$('#plot').innerHTML=plot()},100)})
+render()
+if(!invalidTarget&&count&&q.get('manage')==='1')refManager()
+else if(!invalidTarget&&count&&['0','1'].includes(q.get('part')))go('part:'+q.get('part'))
+
+</script></body></html>

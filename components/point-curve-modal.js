@@ -139,6 +139,12 @@
       prev = { x: xx, y: yy };
     });
     ctx.stroke();
+    // 窗口内只有一条有效记录时没有可连的线段，保留这条记录的标记。
+    if (vals.length === 1) {
+      var only = data.find(function (d) { return d.v != null; });
+      ctx.save(); ctx.beginPath(); ctx.arc(x(only.t), y(only.v), 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#2563EB'; ctx.fill(); ctx.restore();
+    }
     // 悬停：竖线 + 圆点 + 提示
     if (hoverX == null || hoverX < L || hoverX > R) { tip.hidden = true; return; }
     var idx = Math.round((hoverX - L) / (R - L) * (data.length - 1)); idx = Math.max(0, Math.min(data.length - 1, idx));

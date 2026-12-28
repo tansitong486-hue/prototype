@@ -119,8 +119,8 @@
     '设备预测模型': '机理模型训练.html',
     '系统仿真建模': '系统仿真建模.html',
     '机房总览': '机房总览.html',
-    '机房柔性寻优': '机房寻优-柔性寻优.html',
-    '机房全局寻优': '机房寻优-加减机寻优.html',
+    '机房柔性寻优': '机房寻优-内置3D交互预览.html#flex',
+    '机房全局寻优': '机房寻优-内置3D交互预览.html#global',
     '机房智能诊断': '机房智能诊断.html',
     '冷站配置': '冷站配置-列表.html',
     '机房配置': '机房寻优-机房热力模型列表.html',
@@ -152,22 +152,22 @@
     '能效视图': 'v3.0',
     '能源计费配置': 'v2.5',
     '能源拓扑配置': 'v2.5',
-    '设备预测模型': 'v3.1',
-    '系统仿真建模': 'v2.9',
+    '设备预测模型': 'v3.2',
+    '系统仿真建模': 'v3.2',
     '机房总览': 'v1.9',
-    '机房柔性寻优': 'v3.1',
-    '机房全局寻优': 'v3.1',
+    '机房柔性寻优': 'v3.3',
+    '机房全局寻优': 'v3.3',
     '机房智能诊断': 'v1.9',
-    '冷站配置': 'v3.0',
-    '机房配置': 'v2.9',
-    '冷站总览': 'v3.1',
+    '冷站配置': 'v3.2',
+    '机房配置': 'v3.3',
+    '冷站总览': 'v3.3',
     '冷站仿真对比': 'v3.1',
-    '冷站柔性寻优': 'v3.1',
-    '冷站全局寻优': 'v3.1',
-    '冷站长周期寻优': 'v3.1',
+    '冷站柔性寻优': 'v3.3',
+    '冷站全局寻优': 'v3.3',
+    '冷站长周期寻优': 'v3.2',
     '多工况探索': 'v3.1',
-    '冷站智能诊断': 'v3.1',
-    '安全边界': 'v3.1',
+    '冷站智能诊断': 'v3.3',
+    '安全边界': 'v3.2',
     '智控下发策略': 'v1.0',
     '安全回退策略': 'v1.6',
     '冷站诊断规则': 'v3.1',
@@ -202,6 +202,65 @@
       activeNav: script?.getAttribute('data-active-nav') || '',
       activeSidebar: script?.getAttribute('data-active-sidebar') || ''
     };
+  }
+
+  // 旧书签和本地文件双击按原模式进入 3D。旧版对照、只读工况及指定的失败样例保留原入口。
+  const roomEntry = {
+    '机房寻优-柔性寻优.html': '机房柔性寻优',
+    '机房寻优-加减机寻优.html': '机房全局寻优'
+  };
+  function currentFile() {
+    const filename = location.pathname.split('/').pop();
+    try { return decodeURIComponent(filename); } catch { return filename; }
+  }
+  const pageFile = currentFile();
+  const legacyRoom = Object.prototype.hasOwnProperty.call(roomEntry, pageFile) && roomEntry[pageFile];
+  if (legacyRoom) {
+    const here = new URL(location.href);
+    if (here.searchParams.get('legacy') !== '1' && !here.searchParams.has('view05') && !/^#failure05-\d+$/.test(here.hash)) {
+      const target = new URL(SIDEBAR_LINKS[legacyRoom], here);
+      target.search = here.search;
+      location.replace(target.href);
+      return;
+    }
+  }
+
+  // 总览的“1号机房”等是演示序号，只绑定当前系统已有的示例房号，不能拿序号当布局索引。
+  function mountRoomLinks() {
+    const routes = {'G11-3': ['101','102','103','104'], 'G12-3': ['201','202']};
+    const links = [...document.querySelectorAll('a.room-link[href="机房寻优-柔性寻优.html"]')];
+    const selected = new URLSearchParams(location.search).get('room')?.replace(/^\d+F-/, '');
+    const tabs = [...document.querySelectorAll('.sys-tab')];
+    const original = tabs.find(tab => routes[tab.dataset.tab]?.includes(selected));
+    if (original) tabs.forEach(tab => tab.classList.toggle('active', tab === original));
+    function refreshRoomLinks() {
+      const rooms = routes[document.querySelector('.sys-tab.active')?.dataset.tab] || [];
+      for (const label of ['机房柔性寻优', '机房全局寻优']) {
+        const item = document.querySelector('.sidebar a[aria-label="' + label + '"]');
+        if (!item || !rooms.length) continue;
+        const destination = new URL(SIDEBAR_LINKS[label], location.href);
+        destination.searchParams.set('room', rooms.includes(selected) ? selected : rooms[0]);
+        item.href = destination.href;
+      }
+      links.forEach(function (a) {
+        if (!a.dataset.roomName) a.dataset.roomName = a.textContent.trim();
+        const number = /^(\d+)号机房$/.exec(a.dataset.roomName);
+        const id = number && rooms[+number[1] - 1];
+        if (!id) {
+          a.href = SIDEBAR_LINKS['机房配置'];
+          a.title = '当前系统暂无对应机房，前往机房配置';
+          a.textContent = a.dataset.roomName + '（去配置）';
+          return;
+        }
+        const url = new URL(SIDEBAR_LINKS['机房柔性寻优'], location.href);
+        url.searchParams.set('room', id);
+        a.href = url.href;
+        a.title = '打开 ' + id + ' 机房的柔性寻优';
+        a.textContent = a.dataset.roomName;
+      });
+    }
+    refreshRoomLinks();
+    tabs.forEach(tab => tab.addEventListener('click', refreshRoomLinks));
   }
 
   const config = getConfig();
@@ -1129,6 +1188,7 @@
         sidebarSlot.replaceWith(buildSidebar());
       }
     }
+    if (pageFile === '机房总览.html') mountRoomLinks();
     loadSharedIntegrityAlert();
   }
 

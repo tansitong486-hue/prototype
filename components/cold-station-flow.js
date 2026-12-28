@@ -31,6 +31,7 @@
     var s = STEPS[Math.max(1, Math.min(STEPS.length, Number(step) || 1)) - 1], q = new URLSearchParams();
     if (opts.id) q.set('id', opts.id);
     if (opts.mode) q.set('mode', opts.mode);
+    if(global.LiquidWizardData?.arch) q.set('liquid',global.LiquidWizardData.arch);
     if (opts.back) q.set('back', opts.back);
     Object.keys(opts.extra || {}).forEach(function (k) { var v = opts.extra[k]; if (v != null && v !== '') q.set(k, v); });
     var qs = q.toString();
@@ -42,6 +43,7 @@
     var q = new URLSearchParams();
     if (id) q.set('id', id);
     if (opts.tab) q.set('tab', opts.tab);
+    if(global.LiquidWizardData?.arch) q.set('liquid',global.LiquidWizardData.arch);
     if (opts.back) q.set('back', opts.back);
     var qs = q.toString();
     return VERIFY + (qs ? '?' + qs : '');
