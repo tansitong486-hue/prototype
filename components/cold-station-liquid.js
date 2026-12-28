@@ -48,7 +48,7 @@ function activeSystem(s){
   (p.id!=='cool_pressure_diff'||s.systemType!=='air')&&p.id!=='maxEndAcSupplyTemp')
 }
 const terminalModel='冷却液分配单元CDU',lineModel='并联CDU管路'
-const api={arch,isDirect,terminalModel,lineModel,annotate,activeSystem,showProps,mediumName,solution,renderFirst,drawRows,groupEdit,descriptor,pointDefs,fluidNote}
+const api={arch,isDirect,terminalModel,lineModel,annotate,activeSystem,showProps,mediumName,solution,renderFirst,drawRows,cduNumbers:cn.map((_,i)=>i+1),descriptor,pointDefs,closedPoints,fluidNote}
 if(!forList)w.ColdStationLiquid=api
 const linkArch=a=>{
  const u=new URL(location.href)
@@ -62,6 +62,7 @@ const linkArch=a=>{
  }
  return u.href
 }
+let lastHx=null
 function renderFirst(d,onEdit,refresh,guard){
  let block=document.querySelector('#liquidForm')
  if(!block){
@@ -71,10 +72,7 @@ function renderFirst(d,onEdit,refresh,guard){
  }
  const row=(id,title,choices,active,note)=>'<div class="field full">'+annotate('系统信息 · '+title,note)+'<span class="field-label">'+title+'</span><div class="pills" role="group" aria-label="'+title+'">'+choices.map(([v,t])=>'<label class="pill '+(v===active?'selected':'')+'"><input type="radio" name="'+id+'" value="'+v+'" '+(v===active?'checked':'')+(view?' disabled':'')+'>'+esc(t)+'</label>').join('')+'</div></div>'
  block.innerHTML=row('terminalType','末端类型',[['0','常规空调'],['1','液冷 CDU']],arch?'1':'0','常规空调使用原冷站配置。液冷按实际供冷路径显示系统包含项与设备。')+
-  (arch?row('supplyPath','供冷路径',Object.entries(data.architectures).map(([id,label])=>[id,id+'　'+label]),arch,'A 闭式塔直供，B 使用站房板换，C 包含冷机。三种路径的示例分别保留本地配置。')+
-   (arch==='C'?row('cduConnect','冷机接管方式',modes.map(x=>[x,x]),d.attributes.cduConnect,'区分冷机独供、串联预冷后补冷、并联分流和风冷独供。串联时，冷却水串流指先经板换再进冷凝器，分开指板换和冷凝器各自接冷却水。按接管方式带出系统类型及站房板换。'):'')+
-   row('cduWall','末端供冷范围',[['0','仅 CDU'],['2','风墙冷源独立'],['1','CDU 与风墙共用冷源'],['3','待核实']],d.attributes.cduWall,'根据供水关系及调试记录选择。风墙与液冷的冷源、输配及控制均独立时可单独优化液冷。共用可调设备或范围未核实时允许保存和诊断，暂停冷源寻优。')+
-   (['1','3'].includes(d.attributes.cduWall)?'<div class="field full" role="status">'+(d.attributes.cduWall==='1'?'共用冷源暂不支持寻优，可保存配置并查看诊断。':'请核实供水关系。确认范围前仅可查看诊断。')+'</div>':''):'')
+  (arch?row('supplyPath','供冷路径',Object.entries(data.architectures).map(([id,label])=>[id,id+'　'+label]),arch,'A 闭式塔直供，B 使用站房板换，C 包含冷机。C 有板换时在「系统包含」勾选。三种路径的示例分别保留本地配置。'):'')
  block.onchange=e=>{
   const el=e.target
   if(view||el.type!=='radio')return
@@ -82,16 +80,19 @@ function renderFirst(d,onEdit,refresh,guard){
    const target=el.name==='supplyPath'?el.value:el.value==='1'?'A':''
    guard(linkArch(target));renderFirst(d,onEdit,refresh,guard);return
   }
-  d.attributes[el.name]=el.value
-  if(el.name==='cduConnect')applyMode(d)
-  onEdit();refresh()
  }
  if(!arch)return
  const include=document.querySelector('#includes')
- document.querySelectorAll('#systemTypes input').forEach(el=>el.disabled=true)
- document.querySelector('#systemTypes').title='由供冷路径与冷机接管方式确定'
+ if(arch!=='C'){
+  document.querySelectorAll('#systemTypes input').forEach(el=>el.disabled=true)
+  document.querySelector('#systemTypes').title='由供冷路径确定'
+ }else{
+  // 勾选或取消板换后，制冷模式范围随之变化。
+  const hx=d.includes.includes('板换'),was=lastHx;lastHx=hx
+  if(was!=null&&was!==hx){d.attributes.coolmode=hx?['0','2']:['0'];onEdit();refresh();return}
+ }
  for(const el of include.querySelectorAll('input')){
-  if(el.value==='板换')el.disabled=true
+  if(el.value==='板换'&&arch!=='C')el.disabled=true
   if(el.value==='二次泵'&&isDirect)el.closest('label').hidden=true
   el.nextSibling.textContent=el.value==='板换'?'站房板换':el.value==='二次泵'?'站房二次泵':el.value
  }
@@ -102,7 +103,13 @@ function renderFirst(d,onEdit,refresh,guard){
 if(!forList)document.addEventListener('DOMContentLoaded',()=>{
  const selector=document.getElementById('annoVersion')
  const bar=document.getElementById('annoFilterBar')
- if(!bar||(!arch&&page!==0))return
+ if(!bar)return
+ if(!arch&&page===3){
+  document.getElementById('annoFilterTags')?.insertAdjacentHTML('beforeend','<button class="anno-filter-tag" data-action="anno-v32">v3.2</button>')
+  document.getElementById('objectFilter').closest('.form-row')?.insertAdjacentHTML('beforebegin',annotate('测点表达式 · 闭式塔','冷却塔类型为闭式时，模板增加冷却水流量、频率反馈、风机开机数、喷淋泵开关设定、喷淋泵运行状态和喷淋水泵故障。喷淋泵运行状态固定显示，没有喷淋泵的塔表达式填 0。喷淋泵开关设定为可写测点，0 关机、1 开机，选填，没有绑定时喷淋泵不参与寻优。有功功率为整塔功率，含风机和喷淋泵，电表不含喷淋泵时，表达式加上喷淋泵运行状态 × 喷淋泵额定功率。','data'))
+  return
+ }
+ if(!arch&&page!==0)return
  if(selector){
   if(!selector.querySelector('option[value="v3.2"]'))selector.add(new Option('v3.2','v3.2'))
   const note=bar.querySelector('span')
@@ -113,62 +120,69 @@ if(!forList)document.addEventListener('DOMContentLoaded',()=>{
  if(page!==1)bar.insertAdjacentHTML('afterend',annotate('冷站配置 · '+['系统信息','系统拓扑','属性配置','测点表达式'][page],intro,'ux').replace('anno-ux','anno-version-header').replace('交互说明','版本信息').replace(intro,'2026-12-23　'+intro))
  if(!arch)return
  if(page===1){
-   document.getElementById('groupsAnno').innerHTML=annotate('分组配置',isDirect?'按实际数量配置并联冷却塔和并联冷却水泵管路。直供没有制冷单元和冷冻水泵。':'制冷单元按实际接管关联板换或冷机。独立站房二次泵仅用一条共用管路。','ux')
-   document.getElementById('terminalSupply').querySelector('.anno').outerHTML=annotate('末端供水关系','选择同一暖通系统下的末端水冷系统，供水来源自动带出。按二次共回液回路核对并联 CDU 管路及成员。解除只清除系统间供水关系。')
+   document.getElementById('groupsAnno').innerHTML=annotate('分组配置',isDirect?'按实际数量配置并联冷却塔和并联冷却水泵管路。直供没有制冷单元和冷冻水泵。':'同一制冷单元有冷机和板换时按串联计算，冷却水先经板换再进冷凝器。板换与冷机并联时，板换单独建一个制冷单元。独立站房二次泵仅用一条共用管路。','ux')
+   document.getElementById('terminalSupply').querySelector('.anno').outerHTML=annotate('末端配置','从上往下配置：关联末端系统，在末端系统下新增并联 CDU 管路，再给管路关联 CDU。供水来源自动带出。末端下没有管路时可以保存，配置校验报缺项。')+
+   annotate('末端配置 · 并联 CDU 管路','二次侧回液互通的 CDU 建为一条管路，单台独立回液也单独建一条。改名和删除的规则与其他分组相同，每台 CDU 只属于一条管路。关联两个及以上末端时，可把管路移到其他末端，成员和属性随管路保留。解除末端后，其管路列在「未归属管路」，重新关联该末端后恢复归属，也可移到其他末端。一键生成不生成也不改动 CDU 管路。')
  }
- if(page===3)document.getElementById('objectFilter').closest('.form-row')?.insertAdjacentHTML('beforebegin',annotate('测点表达式 · 模板对象','单台 CDU 的低流量和过滤器压差高告警各区分两侧。管路汇总点不能替代单机点。'+(isDirect?'闭式塔固定显示喷淋泵运行状态，没有喷淋泵时表达式填 0。':''),'data'))
+ if(page===3)document.getElementById('objectFilter').closest('.form-row')?.insertAdjacentHTML('beforebegin',annotate('测点表达式 · 模板对象','单台 CDU 的低流量和过滤器压差高告警各区分两侧。管路汇总点不能替代单机点。'+(isDirect?'闭式塔的室外干湿球温度自动取本系统的值。闭式塔固定显示喷淋泵运行状态，没有喷淋泵时表达式填 0。喷淋泵开关设定可写，选填，没有绑定时喷淋泵不参与寻优。闭式塔有功功率为整塔功率，含风机和喷淋泵，电表不含喷淋泵时，表达式加上喷淋泵运行状态 × 喷淋泵额定功率。':''),'data'))
 }, {once:true})
-const modes=data.modes
-function applyMode(s){
- const mode=s.attributes.cduConnect
+function applyMode(s,mode){
  const withHx=arch==='B'||arch==='C'&&/^(串联|并联)/.test(mode)
  s.systemType=arch==='C'&&mode==='风冷冷机独供'?'air':'water';s.type=s.systemType
  s.includes=[...(withHx?['板换']:[]),...s.includes.filter(x=>x!=='板换'&&!isDirect)]
  s.systemIncludes=cp(s.includes)
  s.attributes.coolmode=arch==='C'?(withHx?['0','2']:['0']):['1']
 }
+// 闭式塔固定显示喷淋泵运行状态，没有喷淋泵时填 0。
+const towerPoints=[['1_627_0','有功功率','kW','A',10.5],['2_167_0','运行状态','','A',1],['1_61_0','冷却塔进水温度','℃','A',41.5],['1_59_0','冷却塔出水温度','℃','A',34],['1_1268_0','冷却水流量','m³/h','A',72],['1_62_0','室外干球温度','℃','A',32],['1_63_0','室外湿球温度','℃','A',28],['1_1159_0','频率反馈','Hz','A',40],['1_1982_0','风机开机数','台','A',4],['3_19990_0','喷淋泵开关设定','','B',1],['2_873_2','喷淋泵运行状态','','A',1,'2','喷淋水泵'],['5_2562_2','喷淋水泵故障','','B',0,'2','喷淋水泵']]
+const towerDefs=towerPoints.map(([id,name,unit,level,current,component='',componentName=''])=>({id,name,unit,level,component,componentName,current}))
+// 常规冷站的闭式塔在原有测点后补充其余测点。
+function closedPoints(o){return !arch&&base.closedTower(o)?towerDefs.filter(p=>['1_1268_0','1_1159_0','1_1982_0','3_19990_0','2_873_2','5_2562_2'].includes(p.id)):[]}
 if(!arch)return
 const DEFS=cp(base.DEFS)
 DEFS['水冷冷水系统'].push(...fluidProps('primary','一次侧'))
 DEFS['水泵'].push(field('shutoffHead','关断扬程','m',false,{min:0}))
-DEFS['冷却塔'].unshift(field('towerType','冷却塔类型','',true,{options:options(['开式','闭式'])}))
 if(isDirect){
  const names={end_diff:'CDU 一次侧设计压差',min_adcerse_diff:'最不利点最小压差',max_cold_pressure_diff:'一次侧主管最大压差',max_cold_return_temp:'最高一次侧回水温度',max_cold_supply_temp:'最高一次侧供水温度',cool_pressure_diff:'一次侧主管设计压差',MaxColdWaterTpDiff:'最大一次侧供回水温差'}
  for(const p of DEFS['水冷冷水系统'])p.name=names[p.id]||p.name
 }
 DEFS[lineModel]=[...fluidProps('secondary','二次侧'),field('minRunningCount','最少运行台数','台',true,{integer:true,min:1}),field('minStandbyCount','最少备用台数','台',true,{integer:true,min:0})]
 const notes={
- secondaryPumpMode:'按厂家控制器设置选择，会自动切换控制方式的选「其他」。没有绑定模式反馈时，本轮按此项判断。有反馈时以反馈为准，不一致时在配置校验提示核对。',
- secondaryTempMode:'选「固定设定」且现场没有供液温度设定值测点时，在第 4 步该测点的来源里填固定值。「动态设定」须绑定测点。'
+ ratedPower:'整机额定功率，正值。CDU 功率预测使用。没有填写时，所在管路的 CDU 设定值不参与寻优，冷源照常寻优。'
 }
-DEFS[terminalModel]=attr.map(([id,name,unit],i)=>field(id,name,unit,i<9||i===14||i===15||i>=17,{...(deviceChoices[id]?{options:options(deviceChoices[id])}:i<3?{min:0.001}:[9,10,11,16].includes(i)?{min:0}:{}),...(notes[id]?{note:notes[id]}:{})}))
+DEFS[terminalModel]=attr.map(([id,name,unit],i)=>field(id,name,unit,i<9||i===14||i===15,{...(deviceChoices[id]?{options:options(deviceChoices[id])}:i<3?{min:0.001}:[9,10,11,16].includes(i)?{min:0}:{}),...(notes[id]?{note:notes[id]}:{}),...(id==='ratedPower'?{tag:'设定值寻优必填'}:{})}))
 const modelKeys={key:'CDU',kind:'cdu',name:terminalModel,model:terminalModel,points:32}
 const ids=i=>'CDU'+(i+1)
-const activeEnd=(d,i)=>data.catalog().find(t=>t.groups.includes(i)&&d.terminalSupply.some(r=>r.end===t.id))
-const cduName=i=>'并联 CDU 管路 '+String(i+1).padStart(2,'0')
+const lineEnd=(d,g)=>g&&terminals(d).find(t=>t.id===g.end&&d.terminalSupply.some(r=>r.end===t.id))
+const cduSpace=s=>(base.projectOf(s)||'未选择项目')+' / 液冷机房'
 function deviceGroups(d){
  const types=base.deviceGroups(d).filter(g=>!(arch!=='C'&&g.key==='CH')&&!(isDirect&&g.key==='CHWP'))
- if(page>=2)types.push(modelKeys)
+ if(page>=1)types.push(modelKeys)
  return types
 }
 function makeDevice(s,t,i){
+ if(t.key==='CDU')return cduDevice(data.config,i-1,cduSpace(s))
  const d=base.makeDevice(s,t,i)
  d.position=base.positionOf({id:"liquid",hvac:s.hvac},t.key)
  if(t.key==='CT')d.attrs.towerType=isDirect?'1':'0'
- Object.assign(d.attrs,data.plant?.[t.key])
+ Object.assign(d.attrs,data.plant?.[t.key],t.key==='CT'&&isDirect?data.closedPlant:null)
  if(t.key==='HX')Object.assign(d.attrs,{ratedColdSideInTemp:'27',ratedColdSideOutTemp:'32',ratedHotSideInTemp:'39',ratedHotSideOutTemp:'33'})
  d.initial=cp(d.attrs)
  return d
 }
 
-const shape=s=>[arch,s.attributes.cduConnect,...s.includes.slice().sort()].join('|')
+function cduDevice(c,i,position){
+ const dev=c.devices[i],attrs=Object.fromEntries(attr.map(([k])=>[k,deviceChoices[k]?code(deviceChoices[k],dev[k]):dev[k]]))
+ return {id:ids(i),name:cn[i],number:i+1,kind:'cdu',group:'CDU',model:terminalModel,attrs,position,initial:cp(attrs)}
+}
+const shape=s=>[arch,s.systemType,...s.includes.slice().sort()].join('|')
 function seed(c){
  const s={id:routeId,name:c.label,arch,hvac:'液冷示例 / 暖通空调系统',includes:c.secondary?['二次泵']:[],
- attributes:{...base.valuesFor('水冷冷水系统'),...packFluid('primary',c),cduConnect:c.mode,cduWall:c.scope??(c.wall?'1':'0'),...data.plant?.system},devices:[]}
- applyMode(s)
- return build(s)
+ attributes:{...base.valuesFor('水冷冷水系统'),...packFluid('primary',c),...data.plant?.system},devices:[]}
+ applyMode(s,c.mode)
+ return build(s,arch==='C'&&c.mode==='并联分流')
 }
-function build(s){
+function build(s,parallel=false){
  const old=s.devices||[],devices=[],groups=[],relations=[]
  const types=base.deviceGroups(s),defs=base.groupDefs()
  function addDevice(k,n=1){
@@ -191,7 +205,7 @@ function build(s){
   relations.push({key:'tower',from:'cool-1',to:['tower-1']})
  }
  if(!isDirect){
-  const units=[],parallel=arch==='C'&&s.attributes.cduConnect==='并联分流'
+  const units=[]
   const first=arch==='C'?[addDevice('CH')]:[]
   if(s.includes.includes('板换')&&!parallel)first.push(addDevice('HX'))
   units.push(add('unit',1,first))
@@ -208,20 +222,19 @@ function build(s){
 function toDraft(c){
  const d=c.station?cp(c.station):seed(c)
  d.id=routeId;d.rev=c.rev;d.name=c.label;d.arch=arch
- d.attributes.cduWall=c.scope??d.attributes.cduWall??(c.wall?'1':'0')
+ delete d.attributes.cduWall;delete d.attributes.cduConnect
  d.terminalSupply=cp(c.terminalSupply??data.supplies())
- d.cduMembers=cp(c.members)
- if(forList||page>=2){
+ // 第 2 步列出全部管路。其他步骤只列所属末端已关联的管路和成员。
+ if(forList||page>=1){
   c.groups.forEach((g,i)=>{
-   const t=activeEnd(d,i);if(!t)return
+   const t=lineEnd(d,g);if(!t&&page!==1)return
    const attrs={...packFluid('secondary',g),minRunningCount:String(g.run),minStandbyCount:String(g.spare)}
-   d.topology.groups.push({type:'cdu',name:cduName(i),id:'cdu-'+(i+1),slot:String(i+1),terminal:t.name,
+   d.topology.groups.push({type:'cdu',name:g.name,id:g.id,slot:g.id.slice(4),end:g.end,terminal:t?.name||'',
     members:cn.map((_,j)=>j).filter(j=>c.members[j]===i).map(ids),attrs,originalAttrs:cp(attrs)})
   })
   c.devices.forEach((dev,i)=>{
-   const t=activeEnd(d,c.members[i]);if(!t)return
-   const attrs=Object.fromEntries(attr.map(([k])=>[k,deviceChoices[k]?code(deviceChoices[k],dev[k]):dev[k]]))
-   d.devices.push({id:ids(i),name:cn[i],number:i+1,kind:'cdu',group:'CDU',model:terminalModel,attrs,position:t.name,initial:cp(attrs)})
+   const g=c.groups[c.members[i]],t=lineEnd(d,g);if(!g||!t&&page!==1)return
+   d.devices.push(cduDevice(c,i,page===1?cduSpace(d):t.name))
   })
  }
  for(const dvc of d.devices)dvc.initial=cp(dvc.attrs)
@@ -240,8 +253,10 @@ function createDraft(){
 }
 function diff(b,d){
  const rows=base.diff(b,d)
- if(JSON.stringify(b?.cduMembers)!==JSON.stringify(d.cduMembers))
-  rows.push({kind:'分组成员',path:['cduMembers'],object:'并联 CDU 管路',before:b?.cduMembers,value:cp(d.cduMembers)})
+ for(const g of d.topology?.groups||[]){
+  const old=b?.topology?.groups.find(x=>x.id===g.id)
+  if(g.type==='cdu'&&old&&(old.end||'')!==(g.end||''))rows.push({kind:'所属末端系统',path:['topology','groups',g.id,'end'],object:g.name,before:old.end||'',value:g.end||'',groupId:g.id})
+ }
  return rows
 }
 function saveStep(draft,step){
@@ -250,10 +265,15 @@ function saveStep(draft,step){
  const s=cp(draft),changes=diff(draft.baseSnapshot,draft)
  delete s.baseSnapshot;delete s.baseRev;delete s.groupAttributes
  if(step===1&&shape(s)!==shape(draft.baseSnapshot)){
-  // 仅变更二次泵或蓄冷罐时保留其他手工配置。接法切换后按示例重建站内路径。
+  // 变更系统包含项时保留其他手工配置。系统类型切换后按示例重建站内路径。
   const next=build(cp(s))
-  if(s.attributes.cduConnect!==draft.baseSnapshot.attributes.cduConnect)Object.assign(s,next)
+  if(s.systemType!==draft.baseSnapshot.systemType)Object.assign(s,next)
   else{
+   const hx=s.includes.includes('板换')
+   if(hx!==draft.baseSnapshot.includes.includes('板换')){
+    s.devices=s.devices.filter(d=>d.group!=='HX').concat(hx?next.devices.filter(d=>d.group==='HX'):[])
+    if(hx)s.topology.groups.find(g=>g.type==='unit')?.members.push('HX1')
+   }
    for(const [label,type,key] of [['二次泵','second','SWP'],['蓄冷罐','tank','TK']]){
     if(s.includes.includes(label)===draft.baseSnapshot.includes.includes(label))continue
     s.devices=s.devices.filter(d=>d.group!==key).concat(next.devices.filter(d=>d.group===key))
@@ -261,9 +281,10 @@ function saveStep(draft,step){
    }
   }
  }
+ if(step===2)saveLines(c,s)
  if(step===3){
   for(const g of s.topology.groups.filter(g=>g.type==='cdu')){
-   const t=c.groups[+g.slot-1],a=g.attrs
+   const t=c.groups.find(x=>x.id===g.id),a=g.attrs
    Object.assign(t,unpackFluid('secondary',a),{run:a.minRunningCount,spare:a.minStandbyCount})
   }
   for(const d of s.devices.filter(d=>d.kind==='cdu'))for(const [k] of attr){
@@ -274,19 +295,32 @@ function saveStep(draft,step){
  s.devices=s.devices.filter(d=>d.kind!=='cdu')
  s.topology.groups=s.topology.groups.filter(g=>g.type!=='cdu')
  s.units=s.topology.groups.filter(g=>g.type==='unit').length
- if(changes.some(x=>!['末端供水关系','系统名称','投入 / 投出'].includes(x.kind)&&!['cduWall','secondaryPumpMode'].includes(x.path?.at(-1))))c.sync=false
- Object.assign(c,unpackFluid('primary',s.attributes),{station:s,savedAt:new Date().toISOString(),label:s.name,scope:s.attributes.cduWall,wall:s.attributes.cduWall==='1',
-  mode:s.attributes.cduConnect,secondary:s.includes.includes('二次泵'),terminalSupply:cp(s.terminalSupply),
-  members:cp(s.cduMembers),rev:c.rev+1})
+ if(changes.some(x=>!['新增末端系统','所属末端系统','末端供水关系','系统名称','分组名称','投入 / 投出'].includes(x.kind)))c.sync=false
+ Object.assign(c,unpackFluid('primary',s.attributes),{station:s,savedAt:new Date().toISOString(),label:s.name,
+  mode:arch==='C'?data.connectOf(s):c.mode,secondary:s.includes.includes('二次泵'),terminalSupply:cp(s.terminalSupply),rev:c.rev+1})
  localStorage.setItem(data.key,JSON.stringify(c))
+ Object.assign(data.config,cp(c))
  return toDraft(c)
 }
-function terminals(){
- return data.catalog().map(t=>({...t,rooms:t.groups.map(cduName)}))
+// 保存第 2 步的管路。管路按编号对应原有介质、主备和寻优规则，改名时软边界随名称迁移。
+function saveLines(c,s){
+ const old=c.groups,lines=s.topology.groups.filter(g=>g.type==='cdu')
+ const renamed=new Map(lines.map(g=>[old.find(x=>x.id===g.id)?.name,g.name]))
+ c.soft=Object.fromEntries(Object.entries(c.soft||{}).map(([k,v])=>{const [n,...rest]=k.split('|');return [[renamed.get(n)||n,...rest].join('|'),v]}))
+ for(const k of Object.keys(c.cduRules||{}))c.cduRules[k]=Object.fromEntries(lines.map((g,i)=>[i,c.cduRules[k][old.findIndex(x=>x.id===g.id)]]).filter(x=>x[1]))
+ c.groups=lines.map(g=>({medium:'',concentration:'',basis:'',run:'',spare:'',...old.find(x=>x.id===g.id),id:g.id,name:g.name,end:g.end||''}))
+ c.members=cn.map((_,i)=>lines.findIndex(g=>g.members.includes(ids(i))))
+ const used=new Set([...s.terminalSupply.map(r=>r.end),...lines.map(g=>g.end)])
+ c.ends=[...c.ends,...(s.newTerminals||[]).filter(t=>used.has(t.id)&&!c.ends.some(e=>e.id===t.id)).map(t=>({id:t.id,name:t.name}))]
+ delete s.newTerminals
+}
+function terminals(s){
+ const c=data.config,lines=page===1&&s?.topology?s.topology.groups.filter(g=>g.type==='cdu'):c.groups
+ return [...c.ends,...(s?.newTerminals||[]).filter(t=>!c.ends.some(e=>e.id===t.id))].map(t=>({id:t.id,name:t.name,rooms:lines.filter(g=>g.end===t.id).map(g=>g.name)}))
 }
 function supplyRows(s){
  return s.terminalSupply.map(r=>{
-  const t=terminals().find(x=>x.id===r.end)
+  const t=terminals(s).find(x=>x.id===r.end)
   return {end:r.end,name:t?.name||'末端已失效',rooms:t?.rooms||[],source:s.name,issue:t?'':'请核对末端'}
  })
 }
@@ -303,44 +337,31 @@ function descriptor(o,d){
  return '一次侧 '+fluid('primary',d.attributes)+'　／　二次侧 '+(g?fluid('secondary',g.attrs):'未关联')
 }
 
-function drawRows(s){
- const rows=supplyRows(s),feed=base.terminalFeed(s)
- const fields=rows.flatMap((r,i)=>{
-  const t=data.catalog().find(x=>x.id===r.end)
-  return (t?.groups||[]).map((g,k)=>{
-   const list=cn.filter((v,j)=>s.cduMembers[j]===g)
-   return '<tr><td>'+esc(r.name)+'</td><td>'+cduName(g)+'</td><td>'+esc(list.join('、')||'未关联设备')+'</td>'+
-     (view?'':'<td><button class="action-link" data-action="cdu-edit" data-group="'+g+'">关联设备</button>　'+
-     (k?'':'<button class="action-link delete" data-action="ts-remove" data-row="'+i+'">解除</button>')+'</td>')+'</tr>'
-  })
- })
+// 末端配置：末端系统下维护并联 CDU 管路，管路下关联 CDU。末端被解除关联后，管路列在未归属管路，重新关联后恢复。
+function drawRows(s,ui){
+ const rows=supplyRows(s),feed=base.terminalFeed(s),lines=s.topology.groups.filter(g=>g.type==='cdu')
+ const linked=new Set(rows.map(r=>r.end)),loose=lines.filter(g=>!linked.has(g.end)),all=terminals(s)
+ const table=list=>'<table class="data-table group-table"><thead><tr><th class="name-cell">并联 CDU 管路</th><th>成员</th>'+(view?'':'<th class="line-ops">操作</th>')+'</tr></thead><tbody>'+list.map(g=>{
+  const own=linked.has(g.end),was=all.find(t=>t.id===g.end),others=rows.filter(r=>r.end!==g.end).length
+  return '<tr id="group-'+esc(g.id)+'"><td><input class="group-name-input" aria-label="'+esc(g.name)+' 分组名" data-name="'+esc(g.id)+'" value="'+esc(g.name)+'">'+
+   (own?'':'<div class="ts-warn">'+(was?'原属 '+esc(was.name)+'，本站已解除关联':'未选择末端系统')+'</div>')+'</td><td class="member-cell">'+ui.memberCell(g)+'</td>'+
+   (view?'':'<td class="line-ops">'+(others?'<button class="action-link" data-action="line-move" data-id="'+esc(g.id)+'">'+(own?'移到其他末端':'移到末端')+'</button>':'')+'<button class="action-link delete" data-action="delete-group" data-id="'+esc(g.id)+'">删除</button></td>')+'</tr>'
+ }).join('')+'</tbody></table>'
  return '<div class="ts-summary"><span>'+esc(s.name)+'</span><span>供水来源　<strong>'+esc(feed.label)+'</strong></span><span>已关联 '+rows.length+' 个末端系统</span>'+
- (feed.issue?'<span class="ts-warn">'+esc(feed.issue)+'</span>':'')+'</div>'+
- (fields.length?'<div class="ts-table"><table class="data-table"><thead><tr><th>末端系统</th><th>并联 CDU 管路</th><th>成员</th>'+(view?'':'<th style="width:172px">操作</th>')+'</tr></thead><tbody>'+fields.join('')+'</tbody></table></div>':
- '<div class="ts-empty"><b>尚未关联末端系统</b>请先关联末端水冷系统</div>')
+ (feed.issue?'<span class="ts-warn">'+esc(feed.issue)+'</span>':'')+'</div>'+ui.looseNote+
+ (rows.length?rows.map((r,i)=>{
+  const mine=lines.filter(g=>g.end===r.end),key='end-'+r.end,closed=ui.closed(key)
+  return '<section class="section-block end-block'+(closed?' is-collapsed':'')+'" id="'+esc(key)+'"><div class="section-head"><button class="section-toggle" data-action="toggle-section" data-key="'+esc(key)+'" aria-expanded="'+!closed+'"><span class="chev">▾</span>'+esc(r.name)+' <span class="badge badge-blue">'+mine.length+'</span></button>'+
+   (view?'':'<span class="end-ops"><button class="action-link" data-action="add-group" data-type="cdu" data-end="'+esc(r.end)+'">+ 新增 CDU 管路</button><button class="action-link delete" data-action="ts-remove" data-row="'+i+'">解除</button></span>')+'</div>'+
+   (closed?'':(r.issue?'<div class="ts-warn">'+esc(r.issue)+'</div>':'')+(mine.length?table(mine):'<div class="empty-state">暂无并联 CDU 管路'+(view?'':'，请新增')+'</div>'))+'</section>'
+ }).join(''):'<div class="ts-empty"><b>尚未关联末端系统</b>'+(view?'':'关联后，在末端系统下新增并联 CDU 管路')+'</div>')+
+ (loose.length?'<section class="section-block end-block is-loose" id="end-loose"><div class="section-head"><span>未归属管路 <span class="badge badge-orange">'+loose.length+'</span></span></div>'+table(loose)+'</section>':'')
 }
-function groupEdit(d,g,open,close,done){
- const items=cn.map((n,i)=>{
-  const j=d.cduMembers[i],disabled=j>=0&&!activeEnd(d,j)
-  return '<label class="ts-opt"><input type="checkbox" value="'+i+'" '+(j===g?'checked':'')+(disabled?' disabled':'')+'><span><b>'+n+'</b><small>'+(j<0?'未分组':cduName(j)+(j!==g&&!disabled?' · 勾选后移入当前组':''))+'</small></span></label>'
- }).join('')
- open('关联设备',annotate('关联设备弹窗 · '+cduName(g),'每台 CDU 只能属于一个有效分组。勾选其他组的设备后移入当前组，取消勾选仅解除成员归属。保存后复核主备及回液范围。')+'<div class="ts-summary">'+cduName(g)+'</div><div id="cduCandidates" class="ts-options">'+items+'</div>',
- '<button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" id="cduAssign">确认关联</button>')
- document.getElementById('cduAssign').onclick=()=>{
-  for(const el of document.querySelectorAll('#cduCandidates input:enabled')){
-   if(el.checked)d.cduMembers[+el.value]=g
-   else if(d.cduMembers[+el.value]===g)d.cduMembers[+el.value]=-1
-  }
-  close();done()
- }
-}
-// 闭式塔固定显示喷淋泵运行状态，没有喷淋泵时填 0。
-const towerPoints=[['1_627_0','有功功率','kW','A',9],['2_167_0','运行状态','','A',1],['1_61_0','冷却塔进水温度','℃','A',41.5],['1_59_0','冷却塔出水温度','℃','A',34],['1_1268_0','冷却水流量','m³/h','A',72],['1_1159_0','频率反馈','Hz','A',40],['1_1982_0','风机开机数','台','A',4],['2_873_2','喷淋泵运行状态','','A',1,'2','喷淋水泵'],['5_2562_2','喷淋水泵故障','','B',0,'2','喷淋水泵']]
 function pointDefs(o){
- if(isDirect&&o.kind==='ct')return towerPoints.map(([id,name,unit,level,current,component='',componentName=''])=>({id,name,unit,level,component,componentName,current}))
+ if(arch&&base.closedTower(o))return towerDefs
  const rows=o.kind==='cdu'?data.pts:o.type==='cdu'?[
   ['2_167_0','管路运行',''],['1_1649_0','二次供液温度','℃'],['1_1646_0','二次回液温度','℃'],['1_1664_0','二次总供液流量','m³/h'],
-  ['1_1652_0','二次压差','kPa'],['1_1300_0','管路换热量','kW'],['1_3272_0','最高供液温度','℃'],['1_3273_0','最低供液温度','℃'],['1_3280_0','最小压差','kPa']]:null
+  ['1_1652_0','二次压差','bar'],['1_1300_0','管路换热量','kW'],['1_3272_0','最高供液温度','℃'],['1_3273_0','最低供液温度','℃'],['1_3280_0','最小压差','bar']]:null
  if(!rows)return null
  return rows.map(([id,name,unit,level],j)=>({id,name,unit,level,component:'',componentName:'',current:o.kind==='cdu'?data.value(o.number-1,j):null}))
 }
@@ -362,21 +383,22 @@ function bindTemplate(station,rows,invalidate,busy){
    if(j===2)choices.flow='1_3018_0 · L/min 换算'
    if(j===5)choices.pair='进水压力减出水压力'
    if(j===11)choices.fixed='填固定值 40 ℃'
+   const set=data.isSet(j)
    if(j===14)choices.pair='供液压力减回液压力'
-   if(j===23&&data.noFeedback(i))choices.default='现场无反馈点'
+   if(j===23)data.pumpModes.forEach((name,k)=>choices['fixed'+k]='填固定值 '+k+' '+name)
    const source=model.points[i][key]||'default'
    const menu=Object.entries(choices).map(([id,text])=>'<option value="'+id+'" '+(id===source?'selected':'')+'>'+text+'</option>').join('')
-   const result=j===23?data.modeLabel(i):v==null?(grade==='A'?'需补齐':j===6?'阀位可缺':'待核对'):j===5?(v*100).toFixed(1)+' kPa':source==='flow'?'300 × 0.06':source==='fixed'?(model.devices[i].secondaryTempMode==='动态设定'?'动态设定不能填固定值':'固定值'):'已读取'
+   const result=j===23?data.modeLabel(i):set&&source==='none'&&grade!=='A'?'没有绑定，设定值不下发':v==null?(grade==='A'?'需补齐':j===6?'阀位可缺':'待核对'):source==='flow'?'300 × 0.06':source==='fixed'?'固定值，不下发':set?'已读取，可写':'已读取'
    const val=v==null?'—':unit?'<button type="button" class="action-link" data-curve-index="'+j+'">'+v+' '+unit+'</button>':String(v)
-   return '<tr><td>'+esc(title)+'</td><td>'+grade+'</td><td><select aria-label="'+esc(title)+' 来源" data-liquid-source="'+j+'" class="'+filter.className+'" '+(view?'disabled':'')+'>'+menu+'</select></td><td>'+val+'</td><td>'+(v==null||source==='fixed'?'—':'14:30:00')+'</td><td>'+result+'</td></tr>'
+   return '<tr><td>'+esc(title)+'</td><td>'+grade+'</td><td><select aria-label="'+esc(title)+' 来源" data-liquid-source="'+j+'" class="'+filter.className+'" '+(view?'disabled':'')+'>'+menu+'</select></td><td>'+val+'</td><td>'+(v==null||source.startsWith('fixed')?'—':'14:30:00')+'</td><td>'+result+'</td></tr>'
   }).join('')
   details.innerHTML='<summary>查看 '+esc(d.name)+' 测点取数</summary>'+
-   annotate('测点表达式 · CDU 测点取数','取数方式随所选对象展示，低流量和过滤器告警各按两侧展开。示例仅保存到本机，不写入设备。一次侧差压可由同口径进水压力减出水压力计算，二次侧压差为供液压力减回液压力。二次泵模式优先取有效反馈。没有绑定时使用第 3 步的二次侧水泵控制方式，保留空读数和空时间。绑定后断线或过期，不改用配置值。二次侧供液温度为固定设定且现场没有设定值测点时，填固定值。','data')+
+   annotate('测点表达式 · CDU 测点取数','取数方式随所选对象展示，低流量和过滤器告警各按两侧展开。示例仅保存到本机，不写入设备。一次侧差压可由同口径进水压力减出水压力计算，二次侧压差为供液压力减回液压力。二次侧控制模式反馈必需，现场有反馈时绑定，没有时填固定值 0～3，会自动切换控制方式的填 2。绑定后断线、过期或非法，不改用其他值。现场没有供液温度设定点时，填固定值。','data')+
+   annotate('测点表达式 · CDU 设定值','二次侧供回液压差设定、二次侧流量设定、二次侧供液温度设定为可写的设定点，当前值是本机生效的设定，下发后回读同一个点。本机控制模式对应的设定点没有绑定时，所在管路的 CDU 设定值不参与寻优。供液温度设定填固定值时不能下发，定出液温度模式按没有绑定处理。','data')+
    '<div class="table-wrap"><table class="data-table"><thead><tr><th>测点名称</th><th>等级</th><th>测点来源</th><th>最新值</th><th>采集时间</th><th>核对结果</th></tr></thead><tbody>'+list+'</tbody></table></div>'
  }
  filter.addEventListener('change',()=>{details.open=false;draw()
-  const note=details.querySelector('.anno')
-  if(note)note.hidden=!!document.querySelector('[data-action="anno-v3"].active')
+  for(const note of details.querySelectorAll('.anno'))note.hidden=!!document.querySelector('[data-action="anno-v3"].active')
  })
  details.addEventListener('click',e=>{
   const button=e.target.closest('[data-curve-index]')
@@ -392,11 +414,11 @@ function bindTemplate(station,rows,invalidate,busy){
   const next=cp(saved) // 取数核对仅更新当前架构的本地示例。
   next.points[i][data.pts[j][0]]=el.value
   next.rev++
-  if(j!==23)next.sync=false
+  if(j!==23&&data.pts[j][0]!=='4_346_0')next.sync=false
   try{localStorage.setItem(data.key,JSON.stringify(next))}catch{draw();window.alert('本地保存失败，请检查存储权限。');return}
   Object.assign(model,next)
   for(const r of rows.filter(x=>x.object===d.id)){
-   const n=data.pts.findIndex(x=>x[0]===r.attrId)
+   const n=data.pts.findIndex(x=>x[1]===r.pointName)
    if(n>=0)r.current=data.value(i,n)??''
   }
   invalidate();draw()
@@ -406,8 +428,8 @@ function bindTemplate(station,rows,invalidate,busy){
 api.bindTemplate=bindTemplate
 api.copyKeys=new Set(attr.slice(0,7).map(r=>r[0]))
 api.systemProps=activeSystem
-w.ColdStationStore=Object.freeze({...base,DEFS,deviceGroups,makeDevice,createDraft,getEffective,getSaved:getEffective,
- listConfigs:()=>[getEffective()],saveStep,diff,terminals,supplyRows,supplyError,supplyOwners:()=>new Map(),nextId:()=>routeId,isOptimizing:()=>false,
+w.ColdStationStore=Object.freeze({...base,DEFS,attrDefs:d=>base.attrDefs(d,DEFS),deviceGroups,makeDevice,createDraft,getEffective,getSaved:getEffective,
+ positionOf:(s,k)=>k==='CDU'?cduSpace(s):base.positionOf(s,k),listConfigs:()=>[getEffective()],saveStep,diff,terminals,supplyRows,supplyError,supplyOwners:()=>new Map(),nextId:()=>routeId,isOptimizing:()=>false,
  valuesFor:model=>({...base.valuesFor(model),...(model==='冷却塔'?{towerType:isDirect?'1':'0'}:{})})})
 }
 })(window)

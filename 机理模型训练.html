@@ -1260,8 +1260,8 @@ input.k-jump::-webkit-inner-spin-button{-webkit-appearance:none}
   <span class="anno-tag">版本信息</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 · 需求 02</span>
   <div class="anno-body">
     <p><b>关联模块：</b>设备预测模型 · 液冷系统</p>
-    <p><b>更新日期：</b>2026-12-24</p>
-    <p><b>变更概述：</b>新增闭式冷却塔出液温度、CDU 内部板换换热温差两类模型，在原分类和训练列表中管理，每行注明所属系统。液冷系统和闭式塔情形在批注栏「原型演示」切换。</p>
+    <p><b>更新日期：</b>2026-12-28</p>
+    <p><b>变更概述：</b>新增闭式冷却塔逼近度、闭式冷却塔功率、CDU 内部板换换热温差、CDU 功率四类模型，在原分类和训练列表中管理，每行注明所属系统。液冷系统和闭式塔情形在批注栏「原型演示」切换。</p>
   </div>
 </div>
 <div class="anno anno-version-header" data-version="v3.1">
@@ -1362,14 +1362,32 @@ input.k-jump::-webkit-inner-spin-button{-webkit-appearance:none}
   <span class="anno-tag">状态说明</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 · 需求 02</span>
   <div class="anno-body">
     <p><b>关联模块：</b>模型列表 · CDU 内部板换</p>
-    <p>每台 CDU 单独训练、评估和开启自学习，参数不共用。至少 100 条有效稳态样本，不足时退回基础模型。一次侧流量、阀位、供液温度和二次泵功率不单独建模型。通流能力由历史实测统计得出，不在本页训练。</p>
+    <p>每台 CDU 单独训练、评估和开启自学习，参数不共用。至少 100 条有效稳态样本，不足时退回基础模型。一次侧流量、阀位和供液温度不单独建模型。通流能力由历史实测统计得出，不在本页训练。</p>
+  </div>
+</div>
+<div class="anno anno-data" data-version="v3.2">
+  <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 · 需求 02 §02.5</span>
+  <div class="anno-body">
+    <p><b>关联模块：</b>模型列表 · CDU 功率</p>
+    <p>每台 CDU 一个模型，输入二次侧循环泵频率和二次侧板换流量，输出整机有功功率。至少 100 条有效稳态样本，不足时退回基础模型。额定功率、频率反馈或有功功率缺失时不建模，该管路的 CDU 设定值不参与寻优，冷源照常寻优。</p>
   </div>
 </div>
 <div class="anno anno-data" data-version="v3.2">
   <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 · 需求 02</span>
   <div class="anno-body">
-    <p><b>关联模块：</b>模型列表 · 闭式冷却塔出液温度</p>
-    <p>每台塔一个模型，按喷淋泵运行状态分干式和湿式，分别训练和判断是否可用。每种模式至少 200 条有效稳态样本，且风量有明显变化，不足时退回基础模型。使用基础模型的塔照常参与寻优推荐。喷淋泵反馈缺失或故障时显示模式不明，寻优本轮跳过。点「核对输入」查看环境温度和实测来源。</p>
+    <p><b>关联模块：</b>模型列表 · 闭式冷却塔逼近度</p>
+    <p>按冷却塔类型出现，适用于全部水冷冷水系统。每台闭式塔一个模型，预测逼近度，等于出塔温度减室外湿球温度，干式、湿式相同。按喷淋泵运行状态分干式和湿式，分别训练和判断是否可用。每种模式至少 200 条有效稳态样本，且风量有明显变化，不足时退回基础模型。湿式基础模型用铭牌设计点反算换热能力，停着的塔也能算。干式基础模型用当前实测反算。使用基础模型的塔照常参与寻优推荐。喷淋泵反馈缺失或故障时显示模式不明，寻优本轮跳过。点「核对输入」查看实测和铭牌。</p>
+  </div>
+</div>
+<div class="anno anno-data" data-version="v3.2">
+  <span class="anno-tag">数据逻辑</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 · 需求 02</span>
+  <div class="anno-body">
+    <p><b>关联模块：</b>模型列表 · 闭式冷却塔功率</p>
+    <p>按冷却塔类型出现，适用于全部水冷冷水系统，每台闭式塔一个模型。闭式塔不再列冷却塔功率模型，参数和样本不共用。</p>
+    <p><b>输入：</b>平均频率反馈、风机开机数量、喷淋泵运行状态。</p>
+    <p><b>输出：</b>整塔有功功率，等于风机功率加喷淋泵运行状态 × 喷淋泵功率。风机全停时等于喷淋泵功率。</p>
+    <p><b>属性：</b>额定功率（只含风机）、喷淋泵额定功率、风机数量、最小频率、额定频率。</p>
+    <p>干式、湿式样本一起训练，不分两套参数。样本不足时使用基础模型，喷淋泵功率取额定值。</p>
   </div>
 </div>
 <div class="k-twrap" id="modelTableWrap"><table class="k-table"><colgroup><col style="width:var(--model-width,212px)"><col><col style="width:var(--state-width,164px)"><col style="width:var(--ops-width)"></colgroup><thead><tr><th><button type="button" class="k-sort" id="sortName" onclick="sortModels('name')">模型<svg viewBox="0 0 8 12" aria-hidden="true"><path class="up" d="M4 1 7 5H1z"/><path class="down" d="M4 11 1 7h6z"/></svg></button></th><th><div class="k-heat k-heat-head" id="metricHeader"></div></th><th><button type="button" class="k-sort" id="sortTime" onclick="sortModels('time')">训练状态<svg viewBox="0 0 8 12" aria-hidden="true"><path class="up" d="M4 1 7 5H1z"/><path class="down" d="M4 11 1 7h6z"/></svg></button></th><th>操作</th></tr></thead><tbody id="modelTableBody"></tbody></table></div></section></div></div></main></div></div><div id="metricTooltip" class="tooltip"></div><div class="more-menu" id="moreMenu" role="menu"></div><div class="k-dd" id="kDropdown" role="listbox"></div><div class="modal-backdrop" id="modalEval" role="dialog" aria-modal="true" aria-label="评估"><div class="k-eval-box"><button type="button" class="modal-close k-eval-x" aria-label="关闭评估" onclick="closeModal('modalEval')">×</button><iframe id="evalFrame" title="评估" src="about:blank"></iframe></div></div><div class="modal-backdrop" id="modalHistory" role="dialog" aria-modal="true" aria-label="历史版本"><div class="modal k-dialog k-hist"><div class="k-dlg-head"><h2>历史版本</h2><button type="button" class="modal-close k-x" aria-label="关闭" onclick="closeModal('modalHistory')">×</button></div><div class="modal-body k-dlg-body"><div class="anno anno-ux" data-version="v2.9"><span class="anno-tag">交互说明</span><span class="anno-version">v2.9</span><span class="anno-source">需求文档</span><div class="anno-body"><p><b>关联模块：</b>历史版本弹窗；入口：更多 → 历史</p><p>按训练时间倒序；每行「评估结果」打开该版本报告；底部「共 n 条」，每页 20 条可切换、可跳页。</p></div></div><div class="anno anno-field" data-version="v2.9"><span class="anno-tag">字段说明</span><span class="anno-version">v2.9</span><span class="anno-source">需求文档</span><div class="anno-body"><p><b>关联模块：</b>历史版本列表</p><p>列：版本（10 位时间戳）｜训练状态｜训练方式（手动触发 / 自学习触发/ 自动训练（末端模型数据达标））｜模型效果（MAPE / RMSE / R2 / MAX_BIN_RMSE）｜训练时间｜数据集时间范围｜操作。失败行模型效果为空。</p></div></div>
@@ -1490,7 +1508,7 @@ const metricDesc=['传感器自身抖动有多大','在没参与训练的日子�
 const ALGOS=['单调性神经网络','梯度提升','K近邻回归','混合增强','混合增强 + 单调残差(测试)','多项式回归','随机森林','随机配置网络','支持向量回归','极致梯度提升'];
 let categories=[['板式换热器','换热温差',5],['并联冷却塔管路','进出塔压差',1],['风冷冷水机组','负载率',2],['冷冻水泵','功率',5],['冷冻水泵','流量',5],['冷却水泵','功率',5],['冷却水泵','流量',5],['冷却塔','逼近度',5],['冷却塔','功率',5],['水冷冷水机组','负载率',5],['水冷冷水机组','功率',5],['水冷冷水系统','制冷单元冷冻侧压差',1],['制冷单元','冷冻侧压差',5],['制冷单元','冷却侧压差',5],
  ['风冷型精密空调','送风温度',11],['风冷型精密空调','功率',11],['冷冻水型精密空调','送风温度',2],['冷冻水型精密空调','功率',2],['温湿度传感器','冷通道温度',6],['温湿度传感器','热通道温度',6],
- ['闭式冷却塔','出液温度',1],['CDU 内部板换','换热温差',6]];
+ ['闭式冷却塔','逼近度',1],['闭式冷却塔','功率',1],['CDU 内部板换','换热温差',6],['CDU','功率',6]];
 // 完整 v 保留 10 项，供两种视图与报告共用。
 const rawModels=[
  ['HX01','板换-HX01','换热温差','板式换热器','2026-10',null,'训练失败','2026-10-30 15:58:43',false,'℃','CV',null],
@@ -1591,12 +1609,48 @@ function buildCduModels(prefix,sysLabel){
  out.push({id:prefix+'CDU06',name:'CDU-06',target:'换热温差',type:'CDU 内部板换',window:sysLabel,v:null,status:'训练失败',time:'2026-12-23 10:16:15',learning:false,unit:'℃',relKind:'CV',yMean:null,algo:'混合增强',legacy:false,transfer:0,noTransfer:true,useBaseModel:true,failTitle:'训练数据不足',failMin:100,failMsg:'训练数据不足：有效稳态样本 86 条 < 100 条。已退回基础模型。',failFallback:'基础模型'});
  return out;
 }
-function buildClosedTowerModel(id,sysLabel,state='trained'){
- const base={id,name:'闭式塔 CT01',target:'出液温度',type:'闭式冷却塔',unit:'℃',relKind:'CV',algo:'混合增强',legacy:false,transfer:0,noTransfer:true,towerInputs:true};
- if(state==='base')return {...base,window:sysLabel,v:null,status:'训练失败',time:'2026-12-23 10:11:56',learning:false,yMean:null,useBaseModel:true,towerStatus:'湿式 · 基础模型',failTitle:'训练数据不足',failMin:200,failMsg:'训练数据不足：湿式有效稳态样本 86 条 < 200 条。已退回基础模型。',failFallback:'基础模型'};
- return {...base,window:sysLabel+' · 5260样本',v:[0.062,0.31,1.0,0,0,0.9,2,0.034,97,1.2],status:'完成训练',time:'2026-12-23 10:11:56',learning:true,yMean:32.4,towerStatus:state==='modeUnknown'?'模式不明，寻优本轮跳过':'本轮湿式 · 使用标准模型',towerTone:state==='modeUnknown'?'warn':'normal'};
+// CDU 功率：输入二次侧循环泵频率和二次侧板换流量，输出整机有功功率。
+function buildCduPowerModels(prefix,sysLabel){
+ const specs=[
+  ['01',4320,[0.021,0.06,2.0,0,0,0.5,1,0.012,98,0.7],3.1,'2026-12-23 10:16:28',true],
+  ['02',4680,[0.024,0.07,2.3,0,0,0.6,2,0.014,98,0.8],3.1,'2026-12-23 10:16:40',true],
+  ['03',3890,[0.027,0.09,3.1,0,0,0.9,3,0.018,96,0.7],2.9,'2026-12-23 10:16:52',false],
+  ['04',4150,[0.019,0.05,1.9,0,0,0.4,1,0.011,99,0.7],2.6,'2026-12-23 10:17:04',true],
+  ['05',4510,[0.026,0.08,3.0,1,0,1.1,3,0.017,96,0.8],2.6,'2026-12-23 10:17:16',true]
+ ];
+ const out=specs.map(([no,samples,v,yMean,time,learning])=>({id:prefix+'CDU'+no+'_PWR',name:'CDU-'+no,target:'功率',type:'CDU',window:sysLabel+' · '+samples+'样本',v,status:'完成训练',time,learning,unit:'kW',relKind:'MAPE',yMean,algo:'混合增强',legacy:false,transfer:0,noTransfer:true}));
+ out.push({id:prefix+'CDU06_PWR',name:'CDU-06',target:'功率',type:'CDU',window:sysLabel,v:null,status:'训练失败',time:'2026-12-23 10:17:29',learning:false,unit:'kW',relKind:'MAPE',yMean:null,algo:'混合增强',legacy:false,transfer:0,noTransfer:true,useBaseModel:true,failTitle:'训练数据不足',failMin:100,failMsg:'训练数据不足：有效稳态样本 86 条 < 100 条。已退回基础模型。',failFallback:'基础模型'});
+ return out;
 }
-models=models.concat([buildClosedTowerModel('LQ_A_CT01_OUT','液冷 A · 闭式塔直供'),...buildCduModels('LQ_A_','液冷 A · 闭式塔直供')]);
+function buildClosedTowerModel(id,sysLabel,state='trained',name='闭式塔 CT01'){
+ const base={id,name,target:'逼近度',type:'闭式冷却塔',unit:'℃',relKind:'CV',algo:'混合增强',legacy:false,transfer:0,noTransfer:true,towerInputs:true};
+ if(state==='new')return {...base,window:sysLabel,v:null,status:'未训练',time:'—',learning:false,yMean:null,useBaseModel:true,towerStatus:'湿式 · 基础模型'};
+ if(state==='base')return {...base,window:sysLabel,v:null,status:'训练失败',time:'2026-12-23 10:11:56',learning:false,yMean:null,useBaseModel:true,towerStatus:'湿式 · 基础模型',failTitle:'训练数据不足',failMin:200,failMsg:'训练数据不足：湿式有效稳态样本 86 条 < 200 条。已退回基础模型。',failFallback:'基础模型'};
+ const dry=state==='dry',wetOnly=state==='wetOnly';
+ return {...base,window:sysLabel+' · 5260样本',v:[0.062,0.31,5.3,0,0,0.9,2,0.034,97,1.2],status:'完成训练',time:'2026-12-23 10:11:56',learning:true,yMean:5.8,towerStatus:state==='modeUnknown'?'模式不明，寻优本轮跳过':dry?'本轮干式 · 使用标准模型':wetOnly?'本轮湿式 · 使用标准模型，干式样本不足':'本轮湿式 · 使用标准模型',towerTone:state==='modeUnknown'?'warn':'normal'};
+}
+// 闭式塔功率：输入平均频率反馈、风机开机数量和喷淋泵运行状态，输出整塔有功功率，干式、湿式样本一起训练。
+function buildClosedTowerPowerModel(id,sysLabel,state='trained',name='闭式塔 CT01'){
+ const base={id,name,target:'功率',type:'闭式冷却塔',unit:'kW',relKind:'MAPE',algo:'混合增强',legacy:false,transfer:0,learning:false};
+ if(state==='new')return {...base,window:sysLabel,v:null,status:'未训练',time:'—',yMean:null,useBaseModel:true};
+ return {...base,window:sysLabel+' · 6180样本',v:[0.11,0.42,3.8,0,0,0.6,0,0.065,98,1.5],status:'完成训练',time:'2026-12-23 10:12:08',yMean:11};
+}
+models=models.concat([buildClosedTowerModel('LQ_A_CT01_APP','液冷 A · 闭式塔直供'),buildClosedTowerPowerModel('LQ_A_CT01_PWR','液冷 A · 闭式塔直供'),...buildCduModels('LQ_A_','液冷 A · 闭式塔直供'),...buildCduPowerModels('LQ_A_','液冷 A · 闭式塔直供')]);
+// 常规冷站中塔型为闭式的冷却塔改列闭式塔逼近度和功率模型，原模型不再列出。没有训练时使用基础模型。
+const towerModelIds={'A.CT2':'CT02','A.CT4':'CT04','A.CT5':'CT03'},towerPowerIds={'A.CT1':'CT01','A.CT5':'CT05'};
+function addClosedTowerModels(){
+ const store=window.ColdStationStore;
+ if(!store||new URLSearchParams(location.search).get('liquid'))return;
+ const count=(type,target,n)=>{const c=categories.find(c=>c[0]===type&&c[1]===target);if(c)c[2]=Math.max(0,c[2]+n);};
+ const drop=(id,target)=>{const i=models.findIndex(m=>m.id===id);if(i>=0){models.splice(i,1);count('冷却塔',target,-1);}};
+ for(const s of store.listConfigs().filter(s=>s.systemType!=='air'))for(const d of store.getEffective(s.id)?.devices||[]){
+  if(!store.closedTower(d))continue;
+  drop(towerModelIds[s.id+'.'+d.id],'逼近度');drop(towerPowerIds[s.id+'.'+d.id],'功率');
+  models.push({...buildClosedTowerModel('CLOSED_'+s.id+'_'+d.id,s.name,'new',d.name),towerSample:{wet:4.2,in:22.6,out:17.8,flow:650,hz:45,medium:'水',attrs:d.attrs}},buildClosedTowerPowerModel('CLOSED_'+s.id+'_'+d.id+'_PWR',s.name,'new',d.name));
+  count('闭式冷却塔','逼近度',1);count('闭式冷却塔','功率',1);
+ }
+}
+addClosedTowerModels();
 let liquidTrainingMode=null;
 function isLiquidChanged(m){return !!(liquidTrainingMode&&liquidTrainingMode.isUnsynced());}
 function rebuildCategoriesFromModels(){
@@ -1717,7 +1771,7 @@ function cellGrades(m,cfg=settings){const r=ratings(m,cfg);return [-1,-1,r.parts
 function legacyCell(){const values=[null,5.647,2.148,null,null,null,null,null];return '<div class="k-heat">'+values.map((v,i)=>`<span class="k-val ${v==null?'is-na':''}">${fmt(v,listMetricIndices[i])}</span>`).join('')+'</div>';}
 function metricCell(m,cfg=settings){if(evalView==='eng')return engineeringCell(m);if(m.legacy)return legacyCell();if(!m.v)return '<div class="k-heat">'+listMetricIndices.map(()=>'<span class="k-val is-na">-</span>').join('')+'</div>';const gs=cellGrades(m,cfg);const cells=listMetricIndices.map((i,j)=>{const v=m.v[i],g=v==null?-1:gs[j];return `<span class="k-val ${v==null?'is-na':''} ${g>=0?'lv-'+ratingClasses[g]:''}">${fmt(v,i)}</span>`;}).join('');return `<div class="k-heat">${cells}</div>`;}
 function statusClass(s){return s==='完成训练'?'s-done':s==='训练失败'?'s-fail':s==='训练中'?'s-run':'s-none';}
-function modelRow(m){const done=m.status==='完成训练',liqChanged=isLiquidChanged(m),coldChanged=coldStationChangedModels.has(m.id)||liqChanged;return `<tr data-id="${m.id}"><td title="${esc(fullName(m)+'\n对象：'+m.name+'\n训练窗口：'+m.window.split(' · ')[0])}"><div class="k-model"><div class="k-model-l1"><span class="k-model-dev">${esc(m.name)}</span><span class="k-model-target">${esc(coldStationModelNames[m.id]?"· "+m.target+"预测":m.target)}</span>${m.transfer?`<span class="k-model-transfer">迁移 ${m.transfer} 台</span>`:''}</div><div class="k-model-l2">${esc(m.type)} · ${esc(m.algo)}</div><div class="k-model-l3">${esc(m.window)}</div>${m.towerStatus?`<div class="k-model-l2"><span class="${m.towerTone==='warn'?'k-model-transfer':'k-model-target'}">${esc(m.towerStatus)}</span></div>`:''}${coldChanged?'<div class="k-model-l2" data-version="v3.0"><span class="k-model-transfer">冷站配置已变更</span></div>':''}${retrainPendingModels.has(m.id)?'<div class="k-model-l2" data-version="v3.0"><span class="k-model-transfer">待重训</span></div>':''}${baseModelModels.has(m.id)||m.useBaseModel?'<div class="k-model-l2" data-version="v3.0"><span class="k-model-transfer">用基础模型</span></div>':''}${roomConfigChangedModels.has(m.id)?'<div class="k-model-l2" data-version="v2.9"><span class="k-model-transfer">机房配置已变更</span></div>':''}</div></td><td><div class="k-eval" data-eval="${m.id}" tabindex="${done?0:-1}">${metricCell(m)}</div></td><td><div class="k-state"><div class="k-state-l1"><span class="k-status ${statusClass(m.status)}">${m.status}</span>${m.status==='训练失败'?`<button type="button" class="k-check" onclick="failReason('${m.id}')">查看原因</button>`:''}</div><div class="k-time">${m.time}</div><div class="k-auto">自学习<button type="button" class="k-switch ${m.learning?'on':''}" role="switch" aria-label="${esc(m.name)}自学习" aria-checked="${m.learning}" title="${m.learning?'关闭':'开启'}自学习" onclick="toggleLearning('${m.id}')"></button></div></div></td><td>${coldChanged?`<div class="k-ops" data-version="v3.0"><button type="button" class="k-link" onclick="${liqChanged?'resyncLiquidModels()':`resyncColdStationModels('${m.id}')`}">重新同步</button></div>`:''}${roomConfigChangedModels.has(m.id)?`<div class="k-ops" data-version="v2.9"><button type="button" class="k-link" onclick="resyncRoomConfigModels('${m.id}')">重新同步</button></div>`:''}${m.towerInputs?'<div class="k-ops"><button type="button" class="k-link" onclick="openTowerInputs()">核对输入</button></div>':''}<div class="k-ops">${done?`<button type="button" class="k-link" onclick="openEval('${m.id}')">评估</button>`:''}${m.status==='训练中'?`<button type="button" class="k-link" onclick="confirmModelAction('stop','${m.id}')">停止训练</button>`:`${trainLink(m)}`}<button type="button" class="k-link k-more" aria-haspopup="menu" onclick="openMore(this,'${m.id}')">更多<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button></div></td></tr>`;}
+function modelRow(m){const done=m.status==='完成训练',liqChanged=isLiquidChanged(m),coldChanged=coldStationChangedModels.has(m.id)||liqChanged;return `<tr data-id="${m.id}"><td title="${esc(fullName(m)+'\n对象：'+m.name+'\n训练窗口：'+m.window.split(' · ')[0])}"><div class="k-model"><div class="k-model-l1"><span class="k-model-dev">${esc(m.name)}</span><span class="k-model-target">${esc(coldStationModelNames[m.id]?"· "+m.target+"预测":m.target)}</span>${m.transfer?`<span class="k-model-transfer">迁移 ${m.transfer} 台</span>`:''}</div><div class="k-model-l2">${esc(m.type)} · ${esc(m.algo)}</div><div class="k-model-l3">${esc(m.window)}</div>${m.towerStatus?`<div class="k-model-l2"><span class="${m.towerTone==='warn'?'k-model-transfer':'k-model-target'}">${esc(m.towerStatus)}</span></div>`:''}${coldChanged?'<div class="k-model-l2" data-version="v3.0"><span class="k-model-transfer">冷站配置已变更</span></div>':''}${retrainPendingModels.has(m.id)?'<div class="k-model-l2" data-version="v3.0"><span class="k-model-transfer">待重训</span></div>':''}${baseModelModels.has(m.id)||m.useBaseModel?'<div class="k-model-l2" data-version="v3.0"><span class="k-model-transfer">用基础模型</span></div>':''}${roomConfigChangedModels.has(m.id)?'<div class="k-model-l2" data-version="v2.9"><span class="k-model-transfer">机房配置已变更</span></div>':''}</div></td><td><div class="k-eval" data-eval="${m.id}" tabindex="${done?0:-1}">${metricCell(m)}</div></td><td><div class="k-state"><div class="k-state-l1"><span class="k-status ${statusClass(m.status)}">${m.status}</span>${m.status==='训练失败'?`<button type="button" class="k-check" onclick="failReason('${m.id}')">查看原因</button>`:''}</div><div class="k-time">${m.time}</div><div class="k-auto">自学习<button type="button" class="k-switch ${m.learning?'on':''}" role="switch" aria-label="${esc(m.name)}自学习" aria-checked="${m.learning}" title="${m.learning?'关闭':'开启'}自学习" onclick="toggleLearning('${m.id}')"></button></div></div></td><td>${coldChanged?`<div class="k-ops" data-version="v3.0"><button type="button" class="k-link" onclick="${liqChanged?'resyncLiquidModels()':`resyncColdStationModels('${m.id}')`}">重新同步</button></div>`:''}${roomConfigChangedModels.has(m.id)?`<div class="k-ops" data-version="v2.9"><button type="button" class="k-link" onclick="resyncRoomConfigModels('${m.id}')">重新同步</button></div>`:''}${m.towerInputs?'<div class="k-ops"><button type="button" class="k-link" onclick="openTowerInputs(\''+m.id+'\')">核对输入</button></div>':''}<div class="k-ops">${done?`<button type="button" class="k-link" onclick="openEval('${m.id}')">评估</button>`:''}${m.status==='训练中'?`<button type="button" class="k-link" onclick="confirmModelAction('stop','${m.id}')">停止训练</button>`:`${trainLink(m)}`}<button type="button" class="k-link k-more" aria-haspopup="menu" onclick="openMore(this,'${m.id}')">更多<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button></div></td></tr>`;}
 function renderModels(){const resyncButton=$('btnColdStationResync');const changedCount=liquidTrainingMode?(liquidTrainingMode.isUnsynced()?models.length:0):models.filter(m=>coldStationChangedModels.has(m.id)||roomConfigChangedModels.has(m.id)).length;resyncButton.textContent='一键重新同步（'+changedCount+'）';resyncButton.disabled=!changedCount;let shown=models.filter(m=>(category<0||(m.type===categories[category][0]&&m.target===categories[category][1]))&&(!filterState.object||m.name===filterState.object)&&(!filterState.algo||m.algo===filterState.algo)&&(!filterState.status||m.status===filterState.status));if(sortKey)shown.sort((a,b)=>a[sortKey].localeCompare(b[sortKey],'zh-CN')*sortDirection);
  const viewport=$('modelTableWrap');const h=viewport.clientHeight;const start=h?Math.min(Math.max(0,shown.length-1),Math.max(0,Math.floor(Math.max(0,viewport.scrollTop-34)/ROW_H)-3)):0;const end=h?Math.min(shown.length,Math.ceil((viewport.scrollTop+h)/ROW_H)+3):shown.length;const spacer=height=>`<tr class="virtual-spacer" aria-hidden="true"><td colspan="4" style="height:${height}px"></td></tr>`;
  $('modelTableBody').innerHTML=shown.length?(start?spacer(start*ROW_H):'')+shown.slice(start,end).map(modelRow).join('')+(end<shown.length?spacer((shown.length-end)*ROW_H):''):'<tr><td colspan="4" style="text-align:center;color:#8d98a4;padding:60px 0">暂无数据</td></tr>';

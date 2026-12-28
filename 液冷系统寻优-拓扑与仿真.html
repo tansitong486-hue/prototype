@@ -18,6 +18,15 @@ html.nav-app-shell body{overflow-y:auto;height:auto;min-height:100%}
 #returnConfig{border:1px solid #bfd4ec;color:#164d95;text-decoration:none;border-radius:6px;padding:6px 12px;white-space:nowrap;font-size:14px}
 #returnConfig:hover{background:#eff6ff}
 @media(max-width:1120px){.head{flex-wrap:wrap;gap:9px;padding-block:10px}}
+.setrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 0;font-size:14px}
+.setrow input{width:96px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:#fff}
+.setrow .hold{padding:8px 12px;border-radius:6px;background:#FFFBEB;color:#92400E}
+#sets h3{margin:18px 0 0;font-size:15px}
+.anno-toggle{position:fixed;right:18px;bottom:18px;z-index:50;padding:8px 14px;border:1px solid #FDE68A;border-radius:18px;background:#FFFBEB;color:#92400E;font-size:13px}
+#demoBar,.anno-note{display:none}
+body.annotation-mode #demoBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1446px;margin:14px auto 0;padding:9px 14px;border:1px solid #FDE68A;border-radius:8px;background:#FFFBEB;color:#92400E;font-size:13px}
+body.annotation-mode .anno-note{display:block;margin:0 0 12px;padding:10px 14px;border:1px solid #FDE68A;border-radius:8px;background:#FFFBEB;color:#5B3A0B;font-size:13px}
+#demoBar select{height:30px;padding:0 8px;border:1px solid #FDE68A;border-radius:5px;background:#fff}
 </style>
 </head><body>
 <div id="app-header"></div>
@@ -27,6 +36,7 @@ html.nav-app-shell body{overflow-y:auto;height:auto;min-height:100%}
 <strong>液冷系统寻优</strong><small>v3.2　需求 02</small><span class="badge">模拟数据</span>
 <nav><button id="tabTopo" aria-selected="true">拓扑场景</button><button id="tabSim" aria-selected="false">仿真与校验</button></nav><a id="returnConfig">进入冷站配置 →</a>
 </div></header>
+<div id="demoBar" role="group" aria-label="原型演示"><b>原型演示</b><label>情形 <select id="scene" aria-label="选择模拟场景"><option value="normal">正常供液</option><option value="cdu">可用压差低于下限</option><option value="high">可用压差高于上限</option><option value="missing">二次流量反馈缺失</option><option value="noK">K99 样本不足</option><option value="frozen">采集冻结</option><option value="mode">模式反馈中断</option><optgroup label="CDU 设定值寻优"><option value="flow">定流量</option><option value="pressure">定压差</option><option value="temp">定出液温度</option><option value="flowLimit">定流量 · 压差下限 0.7 bar</option><option value="mixed">同管路控制模式不一致</option><option value="noWrite">压差设定没有绑定</option><option value="noBound">压差上下限未填</option><option value="noRated">额定功率未填</option><option value="freqBad">内泵频率反馈无效</option><option value="setOff">启用开关关闭</option></optgroup></select></label></div>
 <div class="lc-layout">
 <aside><h2>冷源架构</h2><div id="archs"></div>
 <div class="modes" id="modes" hidden><label for="ctype" class="cap">制冷方式</label><select id="ctype"><option value="serial">串联预冷后补冷</option><option value="parallel">并联分流</option><option value="solo">水冷机组独供</option><option value="air">风冷机组独供</option></select></div>
@@ -40,15 +50,13 @@ html.nav-app-shell body{overflow-y:auto;height:auto;min-height:100%}
 <section id="overview">
 <div class="page-toolbar"><h2 id="archHeader">液冷拓扑</h2><button class="btn" id="save">下载 PNG</button></div>
 <div class="box"><canvas id="topo" width="3200" height="2000" role="img" aria-label="供水关系与物理换热路径"></canvas></div>
-<div class="linkbar"><div><h3 id="brief"></h3><p class="sub">切换供冷场景，核对设备频率、逐台通流余量及冷源功率变化。</p></div><button id="go" class="btn btn-primary">查看仿真与校验 →</button></div>
+<div class="linkbar"><div><h3 id="brief"></h3><p class="sub">切换供冷场景，核对设备频率、逐台通流余量及总功率变化。</p></div><button id="go" class="btn btn-primary">查看仿真与校验 →</button></div>
 </section>
 <section id="sim" hidden>
 <div class="page-card">
-<div class="page-head"><h1 id="title"></h1><div class="row"><select id="scene" aria-label="选择模拟场景">
-<option value="normal">正常供液</option><option value="cdu">可用压差低于下限</option><option value="high">可用压差高于上限</option><option value="missing">二次流量反馈缺失</option><option value="wall">与风墙共用冷源</option><option value="feedback">供冷范围待核实</option><option value="independent">风墙冷源独立</option><option value="noK">K99 样本不足</option><option value="frozen">采集冻结</option><option value="mode">模式反馈中断</option>
-</select><button class="btn" id="again">重置</button></div></div><div class="stat" id="stats"></div>
+<div class="page-head"><h1 id="title"></h1><div class="row"><button class="btn" id="again">重置</button></div></div><div class="stat" id="stats"></div>
 <div id="result" role="status" aria-live="polite" class="banner"></div>
-<p class="more">预计冷源节电功率按同一工况的仿真值比较，未计风墙及 CDU 内部用电。示例不连接现场，不生成控制指令。</p>
+<p class="more">预计节电功率按同一工况的仿真值比较，计冷源、外部输配设备和在供 CDU。示例不连接现场，不生成控制指令。</p>
 </div>
 <div class="page-card">
 <div class="pnl"><h2>冷源设备</h2><span class="sub">拖动频率可重新试算</span></div>
@@ -58,13 +66,18 @@ html.nav-app-shell body{overflow-y:auto;height:auto;min-height:100%}
 <div class="page-card">
 <div class="pnl"><h2>并联 CDU 管路</h2><div class="row" id="groups"></div></div>
 <p id="pipe" class="more"></p>
+<div class="anno-note"><b>v3.2　CDU 设定值候选量</b><br>每条管路按控制模式调一个量，同管路在供 CDU 取同一个值。定压差填二次侧供回液压差，定流量填二次侧板换流量，定出液温度填二次侧供液温度目标。改动后换算二次侧流量、压差、内泵频率、CDU 功率和下发的设定值，内泵频率高于 50 Hz 或超出安全边界时候选不合规。不参与寻优的管路显示原因，各值取本轮实测。</div>
+<div class="anno-note"><b>v3.2　一次侧可用压差算例</b><br>两台在供 CDU 的总流量由 40 m³/h 变为 38.5 m³/h，管路压降分别为 0.8338、0.9264 bar，只改变泵频率。允许压差 CDU1 为 0.6 ～ 1.5 bar，CDU2 为 0.7 ～ 1.2 bar。<div id="example" class="scroller"></div></div>
+<div id="setpoint" class="setrow"></div>
 <div class="scroller" id="units"></div>
-<div id="math" class="detail"></div><div id="wall" class="detail" hidden></div>
-<details class="more"><summary>试算方法与适用范围</summary><p>采用模拟场景表及局部响应曲线。变频设备按频率比的三次方估算功率，机组与喷淋泵按示例表计，实际设备应使用对应的预测模型。供温、流量、压差为演示值，不代表真实管网的耦合求解结果。二次侧实测流量在本轮保持不变。默认通流能力使用率上限 95%。按最大、最小支路流量比例分别核算可用压差下界和上界。闭式塔样例使用基础模型。此页使用独立样例，不读取已保存的项目设置。</p></details>
+<div id="sets"></div>
+<div id="math" class="detail"></div><div id="frozen" class="detail" hidden></div>
+<details class="more"><summary>试算方法与适用范围</summary><p>采用模拟场景表及局部响应曲线。变频设备按频率比的三次方估算功率，机组与喷淋泵按示例表计，实际设备应使用对应的预测模型。供温、流量、压差为演示值，不代表真实管网的耦合求解结果。参与设定值寻优的管路按候选量换算二次侧流量、压差和内泵频率，不参与的取本轮实测。CDU 功率按频率比的三次方估算。默认通流能力使用率上限 95%。一次侧可用压差等于候选泵组压差减管路压降，管路压降按本轮实测和总流量变化换算。闭式塔样例使用基础模型。此页使用独立样例，不读取已保存的项目设置。</p></details>
 </div>
 </section>
-<footer>本地评审用　·　只优化冷源　·　CDU 与风墙保留厂家自控</footer>
-</main></div><script src="components/liquid-station.js"></script><script>
+<footer>本地评审用　·　优化冷源和 CDU 设定值　·　CDU 的阀和内泵保留厂家自控</footer>
+</main></div>
+<button type="button" class="anno-toggle" id="annoToggle" aria-pressed="false">批注</button><script src="components/liquid-station.js"></script><script>
 const $=id=>document.getElementById(id), sheet=new Image(),cells=[[28,32,282,280],[329,78,286,210],[639,62,303,228],[985,13,250,302],[13,339,320,278],[381,321,208,301],[673,330,220,288],[966,326,266,296],[70,634,200,293],[362,662,213,236],[664,648,227,257],[942,692,303,178],[7,996,317,212],[333,956,282,258],[635,965,304,237],[984,939,241,293]],overflow=[]
 const plans={
 A:{title:'闭式冷却塔直供 CDU',short:'闭式塔直供',type:'闭式塔和外部循环泵',desc:'闭式塔的盘管水直接送往 CDU。喷淋水在盘管外循环，不进入机房供水管网。',hint:'外部循环泵和塔风机参与调频，喷淋按实际开启状态计入。',brief:'一组外部泵，站内无独立板换或冷机。'},
@@ -145,11 +158,11 @@ box(58,900,5,21,teal,'',2);text('冷源调节',76,911,21,700,teal)
 box(824,900,5,21,blue,'',2);text('末端校验',842,911,21,700,blue)
 seg(792,899,792,969)
 text(air?'风冷机组和冷冻泵供冷，不配置水冷塔泵。':C?({serial:'板换先预冷，冷机只补足剩余冷量。',solo:'冷机独立供水，按制冷量与负载率核算。',parallel:'板换与冷机分支计算，出水混合后再核对供温。'})[mode]:model.hint,58,953,19,510,ink,'left',712)
-text('二次流量固定取本机实测。一次压差与通流能力逐台计算，与安全边界统一比较。',824,953,19,510,ink,'left',708)
+text('二次流量取本机实测，或按 CDU 设定值候选量换算。一次压差与通流能力逐台计算。',824,953,19,510,ink,'left',708)
 }
 const query=new URLSearchParams(location.search)
 let active=['A','B','C'].includes(query.get('arch'))?query.get('arch'):'A',mode=['serial','parallel','solo','air'].includes(query.get('mode'))?query.get('mode'):'serial'
-let panel=query.get('view')==='sim'||query.has('scene')?'sim':'topo',group=0,sel=0,devs=[]
+let panel=query.get('view')==='sim'||query.has('scene')?'sim':'topo',group=0,sel=0,devs=[],cand=null
 const num=(v,n=2)=>v==null?'—':Number(v).toFixed(n),scene=()=>$('scene').value
 function table(h,b){return '<table class="data-table"><thead><tr>'+h.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+b+'</tbody></table>'}
 function setup(){
@@ -158,17 +171,17 @@ function setup(){
  if(a==='A')devs.push(['喷淋泵',null,null,1.5])
  if(a!=='A')devs.push(['冷冻泵',43,42,6.8])
  if(a==='C')devs.push([air?'风冷冷水机组':'水冷冷水机组',null,null,({air:106,solo:88,serial:32,parallel:44})[mode]])
- group=sel=0
+ group=sel=0;cand=null
  $('power').innerHTML=table(['设备','当前频率','试算频率','当前功率 kW','预计功率 kW'],devs.map(([nm,f,n,p],i)=>'<tr><td>'+nm+'</td><td>'+(f==null?'—':f+' Hz')+'</td><td>'+(n==null?'保持工况':'<input aria-label="'+nm+'试算频率" type="range" min="32" max="48" value="'+n+'" data-i="'+i+'"><span id="hz'+i+'" class="freq">'+n+' Hz</span>')+'</td><td>'+num(p,1)+'</td><td id="w'+i+'"></td></tr>').join(''))
  $('power').querySelectorAll('input').forEach(input=>input.oninput=()=>{devs[+input.dataset.i][2]=+input.value;update()})
- $('powerNote').textContent=a==='A'?'喷淋按独立电表计入一次。已用整塔表时不再叠加。':a==='B'?'中间板换只换热。塔侧泵和机房输配泵分别计入。':'示例保持冷机组合与设定，按所选接法区分冷机负荷。'
+ $('powerNote').textContent=a==='A'?'闭式塔功率为塔风机与喷淋泵之和，喷淋泵只计一次。在供 CDU 的功率见「CDU 设定值换算」。':a==='B'?'中间板换只换热。塔侧泵和机房输配泵分别计入。':'示例保持冷机组合与设定，按所选接法区分冷机负荷。'
  $('groups').innerHTML=[1,2].map(i=>'<button class="chip" data-g="'+(i-1)+'">管路 0'+i+'</button>').join('')
  $('groups').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{group=+btn.dataset.g;sel=0;update()})
 }
 function update(){
- const v=scene(),result=window.liquidTopologyPreview(active,mode,v,devs)
+ const v=scene(),result=window.liquidTopologyPreview(active,mode,v,devs,cand)
+ if(!cand&&!result.blocked)cand=Object.fromEntries(result.lines.filter(x=>x.join).map(x=>[x.g,x.pick.val]))
  const {blocked,ok,base,total,delta,errors,frozen}=result
- const restricted=['1','3'].includes(result.scope)
  const groups=[result.units.slice(0,3),result.units.slice(3)]
  const activeDevices=result.units.filter(x=>x.on)
  $('power').closest('.page-card').hidden=blocked
@@ -176,7 +189,7 @@ function update(){
   $('w'+i).textContent=blocked?'—':num(result.devs[i].power,1)
   if(f)$('hz'+i).textContent=hz+' Hz'
  })
- const report=[['当前冷源功率',result.phase==='skip'?'—':num(base,1)+' kW'],['候选冷源功率',ok?num(total,1)+' kW':'—'],['预计冷源节电功率',ok?num(delta,1)+' kW':'—'],['未越界的在供 CDU',blocked?'—':activeDevices.filter(r=>!r.reason).length+' / '+activeDevices.length+' 台']]
+ const report=[['当前总功率',result.phase==='skip'?'—':num(base,1)+' kW'],['候选总功率',ok?num(total,1)+' kW':'—'],['预计节电功率',ok?num(delta,1)+' kW':'—'],['未越界的在供 CDU',blocked?'—':activeDevices.filter(r=>!r.reason).length+' / '+activeDevices.length+' 台']]
  $('stats').innerHTML=report.map(([l,x])=>'<div><small>'+l+'</small><strong>'+x+'</strong></div>').join('')
  $('result').className='banner'+(!ok?' bad':'')
  $('result').textContent=!ok?(result.phase==='skip'?'本轮跳过':'候选不合规')+'　'+errors.slice(0,3).join('，'):'本组候选没有越界，可参与选优。'
@@ -191,18 +204,29 @@ function update(){
   el.textContent='管路 0'+(j+1)+(groups[j].some(z=>z.reason&&z.reason!=='备用')?' · '+(blocked?'待核对':'越界'):'')
  })
  $('pipe').textContent='两用一备　|　一次介质取水冷冷水系统（'+(active==='A'?'乙二醇 50%，体积':'水')+'）　|　二次介质取本组（'+(group===0?'乙二醇 25%，体积':'去离子水')+'）'
- const band=r=>r.lower==null?'—':num(r.lower)+' ～ '+num(r.upper)
- $('units').innerHTML=table(['设备','二次实测 m³/h','一次需求 m³/h','可用压差 kPa','K99','通流能力使用率','结果'],groups[group].map((r,i)=>{
+ $('units').innerHTML=table(['设备','二次实测 m³/h','一次需求 m³/h','一次侧可用压差 bar','K99','通流能力使用率','结果'],groups[group].map((r,i)=>{
   const fail=r.reason&&r.reason!=='备用'
-  return `<tr class="${fail?'limit':i===sel?'chosen':''}"><td><button class="flat" data-s="${i}">${r.name}</button></td><td>${num(r.f2)}</td><td>${num(r.req,3)}</td><td>${band(r)}</td><td>${num(r.k,3)}</td><td>${r.pct==null?'—':num(r.pct,3)+'%'}</td><td class="${fail?'warn':!r.on||blocked?'':'ok'}">${r.reason||(blocked?'未试算':'未越界')}</td></tr>`
+  return `<tr class="${fail?'limit':i===sel?'chosen':''}"><td><button class="flat" data-s="${i}">${r.name}</button></td><td>${num(r.f2)}</td><td>${num(r.req,3)}</td><td>${num(r.dp,3)}</td><td>${num(r.k,3)}</td><td>${r.pct==null?'—':num(r.pct,3)+'%'}</td><td class="${fail?'warn':!r.on||blocked?'':'ok'}">${r.reason||(blocked?'未试算':'未越界')}</td></tr>`
  }).join(''))
  $('units').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=+b.dataset.s;update()})
+ drawSet(result,groups[group])
  const r=groups[group][sel]
- $('math').textContent=r.name+'　'+(!r.on?r.reason:blocked?r.reason||'本轮不生成试算目标。':`允许压差 85 ～ 125 kPa。下界按 ${result.max.name} 最大流量比例 ${num(result.max.ratio,4)} 核算，上界按 ${result.min.name} 最小流量比例 ${num(result.min.ratio,4)} 核算。`+(r.pct==null?'通流能力待核实。':`通流能力 ${num(r.k,3)} × √${num(r.lower,3)} = ${num(r.cap,3)} m³/h。使用率上限 ${r.limit}%，余量 ${num(r.limit-r.pct,3)} 个百分点。`))
- $('wall').hidden=!frozen.length&&!restricted&&result.scope!=='2'
- $('wall').textContent=restricted?errors[0]+'。仅可查看诊断，风墙是否有功率点不改变判断。':frozen.length?frozen.map(u=>u.name).join('、')+'　采集冻结，仅提示。':'风墙冷源独立，本轮仅核对液冷系统。'
+ $('math').textContent=r.name+'　'+(!r.on?r.reason:blocked?r.reason||'本轮不生成试算目标。':`允许压差 0.85 ～ 1.25 bar。一次侧可用压差 = 候选泵组压差 ${num(result.pumpNext,3)} − 管路压降 ${num(r.loss,3)} = ${num(r.dp,3)} bar。`+(r.pct==null?'通流能力待核实。':`通流能力 ${num(r.k,3)} × √${num(r.dp,3)} = ${num(r.cap,3)} m³/h。使用率上限 ${r.limit}%，余量 ${num(r.limit-r.pct,3)} 个百分点。`))
+ $('frozen').hidden=!frozen.length
+ $('frozen').textContent=frozen.length?frozen.map(u=>u.name).join('、')+'　采集冻结，仅提示。':''
 }
 
+// 候选量输入和换算结果。不参与寻优的管路只列本轮实测。
+function drawSet(result,units){
+ const line=result.lines.find(x=>x.g===group),k=line&&result.kinds[line.kind],box=$('setpoint')
+ $('sets').innerHTML='';box.innerHTML=''
+ if(result.blocked||!line)return
+ box.innerHTML=line.join?'<label>CDU 设定值候选量　'+k.name+' <input id="candidate" type="number" step="'+line.rule.grid+'" value="'+(cand?.[group]??'')+'"> '+k.unit+'</label><span class="sub">步长 '+line.rule.step+' '+k.unit+'，粒度 '+line.rule.grid+' '+k.unit+'</span>':'<span class="hold" role="status"></span>'
+ if(!line.join)box.firstElementChild.textContent=result.holdText(line)
+ else $('candidate').onchange=e=>{const x=e.target.value===''?null:Number(e.target.value);cand={...cand,[group]:x>0?x:null};update()}
+ const show=(a,b,n)=>num(a,n)+(b!=null&&Math.abs(a-b)>1e-9?' → '+num(b,n):'')
+ $('sets').innerHTML='<h3>CDU 设定值换算</h3><div class="scroller">'+table(['设备','二次侧流量 m³/h','二次侧压差 bar','内泵频率 Hz','CDU 功率 kW','当前设定','下发设定'],units.filter(u=>u.on).map(u=>'<tr><td>'+u.name+'</td><td>'+show(u.now.f2,u.next.f2,3)+'</td><td>'+show(u.now.dp2,u.next.dp2,3)+'</td><td>'+show(u.now.hz,u.next.hz,2)+'</td><td>'+show(u.now.power,u.next.power,2)+'</td><td>'+(u.next.set==null?'—':num(u.next.cur,k.d)+' '+k.unit)+'</td><td>'+(u.next.set==null?'不下发':num(u.next.set,k.d)+' '+k.unit)+'</td></tr>').join(''))+'</div>'
+}
 function choose(s,reset=true){
  active=s;if(reset)setup()
  $('returnConfig').href='冷站配置-创建.html?id=LQ-'+s+'&mode=edit&liquid='+s
@@ -221,9 +245,10 @@ function choose(s,reset=true){
 }
 $('archs').innerHTML=Object.entries(plans).map(([k,v])=>'<button class="arch" data-a="'+k+'"><i>'+k+'</i><div><b>'+v.short+'</b><small>'+v.type+'</small></div></button>').join('')
 $('archs').querySelectorAll('button').forEach(b=>b.onclick=()=>choose(b.dataset.a))
-if(query.get('scene')==='noPower')$('scene').value='wall'
-else if([...$('scene').options].some(o=>o.value===query.get('scene')))$('scene').value=query.get('scene')
-$('scene').onchange=()=>{choose(active);sel=1;update()}
+if([...$('scene').options].some(o=>o.value===query.get('scene')))$('scene').value=query.get('scene')
+$('scene').onchange=()=>{panel='sim';choose(active);sel=1;update()}
+$('example').innerHTML=table(['泵频率','CDU1 可用压差 bar','CDU1 使用率','CDU2 可用压差 bar','CDU2 使用率','结果'],window.liquidPressureExample().map(([a,b])=>'<tr><td>'+a.hz+' Hz</td><td>'+num(a.dp,4)+'</td><td>'+num(a.pct)+'%</td><td>'+num(b.dp,4)+'</td><td>'+num(b.pct)+'%</td><td>'+(a.ok&&b.ok?'未越界':'淘汰，'+(b.ok?'CDU1':'CDU2')+' 可用压差高于上限')+'</td></tr>').join(''))
+$('annoToggle').onclick=()=>$('annoToggle').setAttribute('aria-pressed',String(document.body.classList.toggle('annotation-mode')))
 $('ctype').onchange=()=>{mode=$('ctype').value;choose(active)}
 $('tabSim').onclick=$('go').onclick=()=>{panel='sim';choose(active,false);window.scrollTo(0,0)}
 $('tabTopo').onclick=()=>{panel='topo';choose(active,false)}

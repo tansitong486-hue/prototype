@@ -526,7 +526,7 @@
             <span class="anno-tag">版本信息</span>
             <span class="anno-version">v3.2</span>
             <span class="anno-source">需求文档 · 需求 02 §02.6</span>
-            <div class="anno-body"><p><b>当前版本：</b>v3.2（需求 02 液冷系统寻优）</p><p><b>更新日期：</b>2026-12-24</p><p><b>变更概述：</b>液冷系统按当前运行状态仿真一次，与其他冷站用同一张对比表。</p><p><b>本页说明：</b>筛选 v3.2。系统和情形在批注栏「原型演示」切换。</p></div>
+            <div class="anno-body"><p><b>当前版本：</b>v3.2（需求 02 液冷系统寻优）</p><p><b>更新日期：</b>2026-12-28</p><p><b>变更概述：</b>液冷系统按当前运行状态仿真一次，与其他冷站用同一张对比表，含每台在供 CDU 的功率。</p><p><b>本页说明：</b>筛选 v3.2。系统和情形在批注栏「原型演示」切换。</p></div>
           </div>
 
           <div class="anno anno-version-header" data-version="v2.3">
@@ -559,7 +559,7 @@
             <span class="anno-tag">状态说明</span>
             <span class="anno-version">v3.2</span>
             <span class="anno-source">需求文档 · 需求 02 §02.6</span>
-            <div class="anno-body"><p><b>关联模块：</b>液冷系统 — 页面状态</p><ul><li><b>校验完成：</b>横幅显示对比项数和未达标项数，下方列出明细。「重新校验」按当前运行状态再仿真一次，并重置筛选。</li><li><b>校验未完成：</b>横幅写明设备和原因，不出明细。包括模型待同步、实时数据缺失、冻结或不稳定、供冷范围不适用、旁通流量不明、求解未收敛。</li><li>本页只核对当前状态。冷源调频候选、逐台压差和预计节电在柔性寻优、全局寻优查看。</li></ul></div>
+            <div class="anno-body"><p><b>关联模块：</b>液冷系统 — 页面状态</p><ul><li><b>校验完成：</b>横幅显示对比项数和未达标项数，下方列出明细。「重新校验」按当前运行状态再仿真一次，并重置筛选。</li><li><b>校验未完成：</b>横幅写明设备和原因，不出明细。包括模型待同步、实时数据缺失、没算出来、输入无效、供冷能力不足。</li><li>本页只核对当前状态。冷源调频候选、逐台压差和预计节电在柔性寻优、全局寻优查看。</li></ul></div>
           </div>
 
           <div class="anno anno-state" data-version="v2.9">
@@ -601,7 +601,7 @@
             <span class="anno-tag">数据逻辑</span>
             <span class="anno-version">v3.2</span>
             <span class="anno-source">需求文档 · 需求 02 §02.6</span>
-            <div class="anno-body"><p><b>关联模块：</b>校验数据表 — 液冷系统对象与指标</p><ul><li><b>冷水系统：</b>能效、总供冷量、冷源总功率，一次侧供水、回水温度和温差。</li><li><b>冷源设备：</b>在运塔、泵、站房板换、冷机的输出。</li><li><b>并联 CDU 管路：</b>二次侧供液、回液温度。</li><li><b>CDU：</b>在供的逐台列一次侧流量、一次侧出水温度、二次侧供液温度，备用的不列。</li><li><b>预测结果：</b>按创建仿真模型填写的硬边界和预测偏差判定，留空的不判。闭式塔使用基础模型且没有可用的上一整点时显示「不评价」。</li></ul></div>
+            <div class="anno-body"><p><b>关联模块：</b>校验数据表 — 液冷系统对象与指标</p><ul><li><b>冷水系统：</b>能效、总供冷量、总功率，一次侧供水、回水温度和温差。</li><li><b>冷源设备：</b>在运塔、泵、站房板换、冷机的输出。</li><li><b>并联 CDU 管路：</b>二次侧供液温度、共同回液温度。</li><li><b>CDU：</b>在供的逐台列一次侧流量、一次侧出水温度、二次侧供液温度、二次侧板换流量、二次侧供回液压差和有功功率，备用不列。二次侧流量和压差取本轮实测。</li><li><b>总功率：</b>冷源、外部输配设备和在供 CDU 合计。</li><li><b>预测结果：</b>按创建仿真模型填写的硬边界和预测偏差判定，留空的不判。闭式塔功率含喷淋泵，干式运行时不比较逼近度上限。干式使用基础模型且没有可用的上一整点时，逼近度和出塔温度显示「不评价」，不计入达标统计。</li></ul></div>
           </div>
 
           <div class="anno anno-data" data-version="v2.9">
@@ -1235,7 +1235,8 @@
         const own = hard[key] || {}
         const number = function (v) { return v === undefined || v === null || String(v).trim() === '' ? null : Number(v) }
         const lo = number(own.lo !== undefined ? own.lo : r.lo)
-        const hi = number(own.hi !== undefined ? own.hi : r.hi)
+        // 闭式塔干式运行时，逼近度不比较上限
+        const hi = r.noLimit ? null : number(own.hi !== undefined ? own.hi : r.hi)
         const limit = number(bias[key])
         const next = r.actual + r.drift
         if (r.skip) return '不评价'
