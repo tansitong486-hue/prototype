@@ -6,37 +6,42 @@
   <title>机房总览 - 机房详情 - 自动诊断</title>
   <link rel="stylesheet" href="annotation-styles.css">
   <style>
+    /* 与机房柔性、全局寻优页同一套颜色、圆角和阴影 */
     :root {
-      --primary: #1E40AF;
-      --primary-light: #EEF4FF;
-      --primary-dark: #17358A;
-      --success: #16A34A;
-      --success-light: #F0FDF4;
-      --warning: #D97706;
-      --warning-light: #FFFBEB;
-      --danger: #DC2626;
-      --danger-light: #FEF2F2;
-      --orange: #EA580C;
-      --orange-light: #FFF7ED;
-      --text-primary: #0F172A;
-      --text-secondary: #475569;
-      --text-hint: #94A3B8;
-      --border: #CBD5E1;
-      --border-light: #E8EFF6;
-      --bg-body: #F1F5F9;
+      --primary: #007AFF;
+      --primary-light: #EAF3FF;
+      --primary-dark: #0068DB;
+      --link: #0062D6;
+      --success: #0B7A41;
+      --success-light: #E7F6EE;
+      --warning: #E06C00;
+      --warning-text: #B85500;
+      --warning-light: #FFF1E3;
+      --danger: #B42323;
+      --danger-light: #FDECEC;
+      --orange: #C2410C;
+      --orange-light: #FFF1E8;
+      --text-primary: #001833;
+      --text-secondary: #5C6B7C;
+      --text-hint: #6F7E8E;
+      --border: #D9DDE1;
+      --border-light: #EBEFF4;
+      --bg-body: #F2F3F5;
+      --bg-page: #FFFFFF;
       --bg-card: #FFFFFF;
       --sidebar-bg: #071B2E;
       --header-bg: #071B2E;
-      --radius: 8px;
-      --radius-lg: 12px;
-      --shadow-sm: 0 1px 3px rgba(15,23,42,.07), 0 1px 2px rgba(15,23,42,.04);
-      --shadow-card: 0 2px 6px rgba(15,23,42,.06), 0 8px 28px rgba(15,23,42,.05);
-      --shadow-hover: 0 4px 14px rgba(30,64,175,.10), 0 2px 6px rgba(15,23,42,.06);
-      --transition: .18s cubic-bezier(.4,0,.2,1);
+      --radius: 6px;
+      --radius-lg: 8px;
+      --shadow-sm: 0 1px 2px rgba(31,37,77,.06);
+      --shadow-card: 0 2px 8px rgba(31,37,77,.08);
+      --shadow-hover: 0 2px 8px rgba(31,37,77,.12);
+      --transition: .15s ease;
+      --num: "DIN Alternate","Bahnschrift","Helvetica Neue",Arial,sans-serif;
     }
     * { margin:0; padding:0; box-sizing:border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", Arial, sans-serif;
       font-size:14px; line-height:1.55; color:var(--text-primary); background:var(--bg-body);
       -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
     }
@@ -51,44 +56,42 @@
     .main { flex:1; display:flex; flex-direction:column; overflow-y:auto; background:var(--bg-body); }
 
     /* ===== Page Header ===== */
-    .page-header {
-      background:var(--bg-card); padding:0 20px;
-      border-bottom:1px solid var(--border-light);
-      display:flex; align-items:stretch; flex-shrink:0;
-    }
-    .page-header-left { display:flex; align-items:center; gap:10px; padding:10px 0; }
-    .page-header-right { display:flex; align-items:center; margin-left:auto; gap:12px; padding:10px 0; }
-    .selector {
-      display:inline-flex; align-items:center; gap:6px;
-      padding:5px 12px; border:1px solid var(--border);
-      border-radius:var(--radius); cursor:pointer; font-size:12px;
-      background:#fff; transition:all var(--transition); font-weight:500;
-    }
-    .selector:hover { border-color:var(--primary); color:var(--primary); background:var(--primary-light); }
+    .page-header { background:var(--bg-card); height:48px; margin:16px 16px 0; padding:0 16px; border-radius:var(--radius-lg); box-shadow:var(--shadow-card); position:sticky; top:16px; z-index:40; display:flex; align-items:center; gap:12px; flex-shrink:0; }
+    .page-header::before { content:""; position:absolute; left:-16px; right:-16px; top:-16px; height:16px; background:var(--bg-body); }
+    .page-header-left { display:flex; align-items:center; gap:8px; min-width:0; }
+    .page-header-nav { display:flex; align-items:stretch; align-self:stretch; flex-shrink:0; margin-left:auto; }
+    .selector { display:inline-flex; align-items:center; justify-content:space-between; gap:8px; height:32px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius); cursor:pointer; font-size:14px; background:#fff; transition:border-color var(--transition); }
+    .selector:hover { border-color:var(--primary); }
     .selector .arrow-down { font-size:10px; color:var(--text-hint); }
 
     /* ===== Content Area ===== */
-    .content-area { padding:20px 24px 40px; display:flex; flex-direction:column; gap:16px; }
+    .content-area { padding:8px 16px 32px; display:flex; flex-direction:column; gap:8px; }
 
     /* ===== Action Bar (simplified) ===== */
-    .action-bar {
-      background:var(--bg-card); border-radius:var(--radius-lg);
-      box-shadow:var(--shadow-card); border:1px solid var(--border-light);
-      padding:12px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;
-    }
-    .action-bar-status { display:flex; align-items:center; gap:8px; font-size:13px; }
+    .action-bar-status { display:flex; align-items:center; gap:8px; margin-right:8px; line-height:18px; white-space:nowrap; }
     .action-bar-status .dot { width:8px; height:8px; border-radius:50%; }
     .action-bar-status .dot.on { background:var(--success); }
     .action-bar-status .dot.off { background:var(--text-hint); }
+    .action-bar-state { display:block; font-size:14px; font-weight:600; }
+    .report-label { font-size:13px; color:var(--text-secondary); white-space:nowrap; }
+    .page-nav-item { display:flex; align-items:center; padding:0 12px; font-size:14px; font-weight:500; color:#475569; text-decoration:none; white-space:nowrap; border-bottom:2px solid transparent; transition:color var(--transition); }
+    .page-nav-item:hover { color:#1E40AF; }
+    .page-nav-item.active { color:#1E40AF; font-weight:600; border-bottom-color:#1E40AF; }
+    .room-select { position:relative; padding:0; width:218px; min-width:120px; }
+    .room-select.sys { width:134px; min-width:100px; }
+    .room-select select { width:100%; height:100%; border:0; outline:0; appearance:none; -webkit-appearance:none; background:transparent; padding:0 28px 0 12px; font:inherit; font-size:13px; font-weight:500; color:inherit; cursor:pointer; text-overflow:ellipsis; }
+    .room-select .arrow-down { position:absolute; right:12px; pointer-events:none; }
+    .diag-strip { display:flex; align-items:center; gap:16px; min-height:52px; padding:6px 16px; background:var(--bg-card); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); position:relative; z-index:30; }
+    .diag-report { display:flex; align-items:center; gap:10px; padding-left:16px; border-left:1px solid var(--border-light); }
+    .diag-acts { display:flex; gap:8px; margin-left:auto; }
+    .diag-empty { padding:88px 24px; text-align:center; font-size:13px; line-height:1.7; color:var(--text-secondary); }
+    .diag-empty-title { font-size:16px; font-weight:600; color:var(--text-primary); margin-bottom:8px; }
+    @media (max-width:1060px) { .room-select { width:160px; } .room-select.sys { width:116px; } .page-nav-item { padding:0 9px; font-size:13px; } }
+    @media (max-width:860px) { .page-header { height:auto; padding:8px 12px 0; flex-wrap:wrap; } .page-header-nav { height:40px; } .diag-strip { flex-wrap:wrap; } }
     .action-bar-freq { font-size:12px; color:var(--text-secondary); }
 
-    .btn {
-      display:inline-flex; align-items:center; gap:6px;
-      padding:6px 14px; border:1px solid var(--border); border-radius:var(--radius);
-      font-size:12px; font-weight:500; cursor:pointer;
-      background:var(--bg-card); color:var(--text-secondary); transition:all var(--transition);
-    }
-    .btn:hover { border-color:var(--primary); color:var(--primary); background:var(--primary-light); }
+    .btn { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 15px; border:1px solid var(--border); border-radius:var(--radius); font:inherit; font-size:14px; cursor:pointer; background:#fff; color:var(--text-primary); white-space:nowrap; transition:all var(--transition); }
+    .btn:hover { border-color:var(--primary); color:var(--primary); }
     .btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
     .btn svg { width:14px; height:14px; }
     .btn-primary {
@@ -96,130 +99,94 @@
     }
     .btn-primary:hover { background:var(--primary-dark); border-color:var(--primary-dark); color:#fff; }
     .btn-primary svg { stroke:#fff; }
-    .action-bar-time { font-size:12px; color:var(--text-hint); margin-left:auto; white-space:nowrap; }
+    .action-bar-time { display:block; font-size:12px; color:var(--text-secondary); }
 
     /* ===== Summary Section ===== */
-    .summary-section {
-      background:var(--bg-card); border-radius:var(--radius-lg);
-      box-shadow:var(--shadow-card); border:1px solid var(--border-light);
-      padding:24px 28px; display:flex; gap:32px; align-items:stretch; overflow:visible;
-    }
-    .score-panel { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:160px; }
-    .score-ring { position:relative; width:130px; height:130px; }
-    .score-ring svg { width:100%; height:100%; transform:rotate(-90deg); }
-    .score-ring circle { fill:none; stroke-width:10; }
-    .score-ring .ring-bg { stroke:#E2E8F0; }
-    .score-ring .ring-fg { stroke-linecap:round; transition:stroke-dashoffset .8s ease; }
-    .score-center {
-      position:absolute; inset:0; display:flex; flex-direction:column;
-      align-items:center; justify-content:center;
-    }
-    .score-number { font-size:36px; font-weight:700; line-height:1; }
-    .score-label { font-size:12px; font-weight:600; margin-top:4px; padding:1px 10px; border-radius:10px; }
+    .summary-section { background:var(--bg-card); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:10px 8px 10px 20px; display:flex; gap:16px; align-items:center; }
+    .score-panel { display:flex; align-items:center; gap:10px; padding-right:20px; border-right:1px solid var(--border-light); white-space:nowrap; }
+    .score-number { font-family:var(--num); font-size:44px; font-weight:700; line-height:1; }
+    .score-label { display:block; width:max-content; font-size:12px; font-weight:600; line-height:18px; padding:0 8px; border-radius:4px; }
 
-    .radar-panel { flex:1; display:flex; gap:20px; align-items:center; min-width:0; overflow:visible; }
-    .radar-chart { width:240px; height:240px; flex-shrink:0; overflow:visible; }
-    .dim-cards { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:10px; min-width:0; }
-    .dim-card {
-      padding:12px 14px; border-radius:var(--radius); border:1px solid var(--border-light);
-      cursor:pointer; transition:all var(--transition); background:#FAFCFF;
-    }
-    .dim-card:hover { border-color:var(--primary); background:var(--primary-light); box-shadow:var(--shadow-sm); }
-    .dim-card-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
-    .dim-card-title { font-size:12px; color:var(--text-secondary); font-weight:500; }
-    .dim-card-weight { font-size:10px; color:var(--text-hint); }
-    .dim-card-score { font-size:22px; font-weight:700; line-height:1; }
-    .dim-card-bar { height:4px; border-radius:2px; background:#E2E8F0; margin-top:8px; overflow:hidden; }
-    .dim-card-bar-inner { height:100%; border-radius:2px; transition:width .6s ease; }
+    .score-name { display:block; font-size:12px; line-height:18px; color:var(--text-secondary); margin-top:3px; }
+    .dim-cards { flex:1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; min-width:0; }
+    .dim-card { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px 10px; padding:6px 12px; border-radius:var(--radius); cursor:pointer; transition:background var(--transition); }
+    .dim-card:hover { background:#F5F9FF; }
+    .dim-card-head { grid-column:1 / -1; display:flex; align-items:baseline; justify-content:space-between; gap:8px; white-space:nowrap; }
+    .dim-card-title { font-size:14px; color:var(--text-primary); }
+    .dim-card-weight { font-size:12px; color:var(--text-secondary); }
+    .dim-card-score { font-family:var(--num); font-size:24px; font-weight:700; line-height:1; }
+    .dim-card-bar { height:6px; border-radius:3px; background:var(--border-light); overflow:hidden; }
+    .dim-card-bar-inner { height:100%; border-radius:3px; }
 
     /* ===== Module Section ===== */
-    .module-section {
-      display:flex; flex-direction:column; gap:0;
-      background:var(--bg-card); border-radius:var(--radius-lg);
-      box-shadow:var(--shadow-card); border:1px solid var(--border-light);
-      overflow:hidden;
-    }
-    .module-section-header {
-      background:var(--bg-card); border-bottom:1px solid var(--border-light);
-      padding:14px 20px; display:flex; align-items:center; gap:12px;
-    }
-    .module-section-icon {
-      width:28px; height:28px; border-radius:8px; display:flex;
-      align-items:center; justify-content:center; flex-shrink:0;
-    }
+    .module-section { background:var(--bg-card); }
+    .module-section-header { position:sticky; top:0; z-index:2; height:44px; padding:0 14px; background:#F5F7FA; display:flex; align-items:center; gap:8px; }
+    .module-section-icon { width:20px; height:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:none !important; color:var(--text-secondary) !important; }
     .module-section-icon svg { width:16px; height:16px; }
-    .module-section-title { font-size:14px; font-weight:600; letter-spacing:.01em; }
-    .module-section-score {
-      font-size:11px; font-weight:600; padding:2px 8px;
-      border-radius:10px; margin-left:4px;
-    }
-    .module-section-count { font-size:12px; color:var(--text-secondary); margin-left:auto; }
+    .module-section-title { font-size:15px; font-weight:600; }
+    .module-section-score { font-size:12px; font-weight:600; padding:1px 7px; border-radius:4px; }
+    .module-section-count { font-size:12px; color:var(--text-secondary); margin-left:auto; white-space:nowrap; }
     .module-section-count .red { color:var(--danger); font-weight:600; }
-    .module-section-count .yellow { color:var(--warning); font-weight:600; }
+    .module-section-count .yellow { color:var(--warning-text); font-weight:600; }
 
-    .module-section-body {
-      padding:14px 16px 16px;
-    }
+    .module-section-body { padding:4px 14px 6px; }
     .card-grid {
       display:grid;
       grid-template-columns:repeat(auto-fill, minmax(340px, 1fr));
-      gap:10px;
+      gap:0;
     }
     .no-problems-count { color:var(--success) !important; font-weight:600; }
-    .empty-state {
-      padding:36px 24px; text-align:center; color:var(--text-hint); font-size:13px;
-      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
-      background:linear-gradient(180deg,#F8FFF9 0%,transparent 100%); border-radius:var(--radius);
-    }
-    .empty-state-icon { width:44px; height:44px; color:var(--success); opacity:.7; }
-    .empty-state-text { font-weight:600; color:var(--success); font-size:13px; }
-    .empty-state-sub { font-size:11px; color:var(--text-hint); line-height:1.6; }
+    /* 有效数据不足：中性灰，不算预警 */
+    .no-data { color:#5C6B7C !important; }
+    .score-number.no-data { font-family:inherit; font-size:22px; }
+    .score-note { display:block; font-size:12px; line-height:18px; color:var(--text-secondary); margin-top:3px; max-width:150px; white-space:normal; }
+    .dim-cards { align-items:start; }
+    .dim-card.lack { grid-template-columns:1fr; }
+    .dim-card.lack { gap:2px; }
+    .dim-card.lack .dim-card-score { font-family:inherit; font-size:15px; font-weight:600; line-height:24px; color:#5C6B7C !important; }
+    .dim-card.lack .dim-card-bar { display:none; }
+    .dim-card-lack { display:none; grid-column:1 / -1; font-size:12px; line-height:16px; color:var(--text-secondary); }
+    .dim-card.lack .dim-card-lack { display:block; }
+    .module-section-score.lack { background:#EBEFF4 !important; color:#5C6B7C !important; }
+    .lack-note { display:none; padding:24px 16px; text-align:center; font-size:13px; color:var(--text-secondary); }
+    .trend-bar.gap { background:repeating-linear-gradient(135deg,#F5F7FA 0 4px,#E3E8EE 4px 6px); cursor:default; }
+    .data-blank .dx-card, .data-blank .empty-state, .data-blank .diag-badge, .data-blank .diag-region, .data-blank .diag-badge + text { display:none; }
+    .data-blank .lack-note { display:block; }
+    .data-blank .aisle-hit { fill:#D9EEF7; }
+    .empty-state { padding:20px 16px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .anno-demo button { margin-right:8px; padding:2px 10px; border:1px solid var(--border); border-radius:4px; background:#fff; font:inherit; cursor:pointer; }
+    .anno-demo button[aria-pressed="true"] { border-color:var(--primary); color:var(--link); }
+    .empty-state-icon { width:32px; height:32px; color:var(--success); }
+    .empty-state-text { font-weight:600; color:var(--success); font-size:14px; }
+    .empty-state-sub { font-size:12px; color:var(--text-secondary); line-height:1.6; }
 
     /* ===== Diagnosis Card ===== */
-    .dx-card {
-      border:1px solid var(--border-light); border-radius:var(--radius);
-      overflow:hidden; transition:all var(--transition); cursor:pointer; background:#fff;
-    }
-    .dx-card:hover { border-color:#A5B4FC; box-shadow:var(--shadow-hover); background:#FAFCFF; }
-    .dx-card-head {
-      padding:11px 14px; display:flex; align-items:flex-start; gap:10px;
-      border-left:3px solid transparent;
-    }
-    .dx-card-head.severity-red { border-left-color:var(--danger); }
-    .dx-card-head.severity-yellow { border-left-color:var(--warning); }
+    .dx-card { overflow:hidden; cursor:pointer; background:#fff; border-radius:var(--radius); margin:0 -8px; }
+    .dx-card:hover { background:#F5F9FF; }
+    .dx-card-head { padding:10px 8px; display:flex; align-items:flex-start; gap:10px; }
     .dx-card-badges { display:flex; gap:4px; flex-shrink:0; flex-wrap:wrap; }
-    .badge {
-      font-size:10px; font-weight:600; padding:1px 6px;
-      border-radius:4px; white-space:nowrap; line-height:1.6;
-    }
+    .badge { font-size:12px; padding:0 6px; border-radius:4px; white-space:nowrap; line-height:20px; }
     .badge-red { background:var(--danger-light); color:var(--danger); }
-    .badge-yellow { background:var(--warning-light); color:var(--warning); }
+    .badge-yellow { background:var(--warning-light); color:var(--warning-text); }
     .badge-blue { background:var(--primary-light); color:var(--primary); }
     .badge-green { background:var(--success-light); color:var(--success); }
     .badge-gray { background:#F1F5F9; color:var(--text-hint); }
     .streak-count { cursor:help; border-bottom:1px dotted transparent; }
     .streak-count:hover { border-bottom-color:currentColor; opacity:.9; }
     .dx-card-info { flex:1; min-width:0; }
-    .dx-card-title { font-size:13px; font-weight:600; line-height:1.45; color:var(--text-primary); }
-    .dx-card-summary {
-      font-size:12px; color:var(--text-secondary); margin-top:4px;
-      line-height:1.6; display:-webkit-box; -webkit-line-clamp:1;
-      -webkit-box-orient:vertical; overflow:hidden;
-    }
-    .dx-card-meta { display:flex; gap:8px; margin-top:7px; align-items:center; }
+    .dx-card-title { font-size:14px; font-weight:600; line-height:1.45; color:var(--text-primary); }
+    .dx-card-summary { font-size:13px; color:var(--text-secondary); margin-top:3px; line-height:1.55; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .dx-card-meta { display:flex; gap:8px; margin-top:6px; align-items:center; }
     .dx-card-expand-icon {
       width:16px; height:16px; color:var(--text-hint); flex-shrink:0;
       transition:transform .2s; margin-top:2px;
     }
+    .card-grid .dx-card + .dx-card { box-shadow:0 -1px 0 var(--border-light); border-radius:0; }
     .dx-card.open .dx-card-expand-icon { transform:rotate(180deg); }
 
-    .dx-card-detail {
-      display:none; padding:0 14px 14px; border-top:1px solid var(--border-light);
-      margin-top:0; font-size:12px; line-height:1.75; color:var(--text-secondary);
-      background:#FAFCFF;
-    }
-    .dx-card.open .dx-card-detail { display:block; padding-top:12px; }
-    .detail-label { font-weight:600; color:var(--text-primary); margin-top:8px; display:block; }
+    .dx-card-detail { display:none; margin:0 8px 10px 38px; padding:10px 12px; font-size:13px; line-height:1.7; color:var(--text-primary); background:#F5F7FA; border-radius:var(--radius); }
+    .dx-card.open .dx-card-detail { display:block; }
+    .detail-label { font-size:12px; font-weight:400; color:var(--text-secondary); margin-top:8px; display:block; }
     .detail-label:first-child { margin-top:0; }
     .evidence-list { padding-left:16px; margin:2px 0; }
     .evidence-list li { margin-bottom:2px; }
@@ -227,52 +194,44 @@
     .suggestion-list li { padding-left:18px; position:relative; margin-bottom:3px; }
     .suggestion-list li::before {
       counter-increment:sug; content:counter(sug) ".";
-      position:absolute; left:0; font-weight:600; color:var(--primary);
+      position:absolute; left:0; color:var(--text-secondary);
     }
 
     /* ===== Trend Section ===== */
-    .trend-section {
-      background:var(--bg-card); border-radius:var(--radius-lg);
-      box-shadow:var(--shadow-card); border:1px solid var(--border-light);
-      padding:22px 24px 24px;
-    }
-    .trend-title { font-size:14px; font-weight:600; margin-bottom:16px; letter-spacing:.01em; }
-    .trend-block { margin-bottom:20px; }
-    .trend-block:last-child { margin-bottom:0; }
-    .trend-block-title { font-size:13px; font-weight:600; margin-bottom:10px; color:var(--text-primary); }
-    .trend-block-hint { font-size:10px; color:var(--text-hint); font-weight:400; margin-left:8px; }
+    .trend-section { background:var(--bg-card); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:14px 20px 20px; }
+    .trend-title { display:flex; align-items:center; justify-content:space-between; font-size:16px; font-weight:600; margin-bottom:14px; }
+    .trend-block { padding:16px 0; border-top:1px solid var(--border-light); }
+    .trend-block:last-child { padding-bottom:0; }
+    .trend-title + .trend-block { border-top:0; padding-top:0; }
+    .trend-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; border-top:1px solid var(--border-light); padding-top:16px; }
+    .trend-pair .trend-block { border:0; padding:0; }
+    @media (max-width:1100px) { .trend-pair { grid-template-columns:minmax(0,1fr); gap:20px; } }
+    .trend-block-title { font-size:14px; font-weight:600; margin-bottom:10px; }
+    .trend-block-hint { display:block; font-size:12px; color:var(--text-secondary); font-weight:400; margin-top:2px; }
 
-    .trend-row { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
-    .trend-row:last-child { margin-bottom:0; }
-    .trend-row-label { width:60px; font-size:11px; font-weight:600; color:var(--text-secondary); text-align:right; flex-shrink:0; }
-    .trend-row-chart { flex:1; height:22px; display:flex; gap:1px; align-items:flex-end; }
-    .trend-bar {
-      flex:1; border-radius:2px 2px 0 0; min-width:0;
-      transition:all .15s; position:relative; cursor:pointer;
-    }
-    .trend-bar.normal { background:var(--primary); opacity:.28; }
-    .trend-bar.normal:hover { opacity:.7; }
-    .trend-bar.alert { background:var(--danger); opacity:.8; }
-    .trend-bar.alert:hover { opacity:1; }
-    .trend-bar.empty { background:#E2E8F0; height:3px !important; }
-    .trend-row-val { width:48px; font-size:10px; color:var(--text-hint); flex-shrink:0; }
+    .trend-row { display:flex; align-items:center; gap:10px; margin-bottom:4px; border-radius:4px; }
+    .trend-row:hover .trend-row-label { color:var(--link); }
+    .trend-row-label { width:52px; font-size:12px; color:var(--text-primary); text-align:right; flex-shrink:0; }
+    .trend-row-chart { flex:1; height:26px; display:flex; gap:2px; min-width:0; }
+    .trend-bar { flex:1; min-width:0; border-radius:2px; background:#F5F7FA; display:flex; align-items:flex-end; overflow:hidden; cursor:pointer; }
+    .trend-bar i { display:block; width:100%; background:#C8D8E8; border-radius:2px 2px 0 0; }
+    .trend-bar.alert { background:#FBE3E2; }
+    .trend-bar.alert i { background:#D9534F; }
+    .trend-bar:hover { box-shadow:0 0 0 1px var(--primary); }
+    .trend-bar.alert:hover { box-shadow:0 0 0 1px var(--danger); }
+    .trend-row-val.alert { color:var(--danger); }
+    .trend-row-val { width:40px; font-family:var(--num); font-size:14px; font-weight:700; text-align:right; flex-shrink:0; }
 
-    .chart-tooltip {
-      position:fixed; z-index:8000; pointer-events:none;
-      background:#1E293B; color:#fff; font-size:11px;
-      padding:6px 10px; border-radius:6px; line-height:1.5;
-      box-shadow:0 4px 12px rgba(0,0,0,.2); white-space:nowrap;
-      opacity:0; transition:opacity .12s;
-    }
+    .chart-tooltip { position:fixed; z-index:8000; pointer-events:none; background:#fff; color:var(--text-primary); font-size:13px; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius); line-height:1.6; box-shadow:0 4px 16px rgba(31,37,77,.16); white-space:nowrap; opacity:0; transition:opacity .12s; }
     .chart-tooltip.visible { opacity:1; }
-    .chart-tooltip .tt-date { color:#94A3B8; }
+    .chart-tooltip .tt-date { color:var(--text-secondary); }
     .chart-tooltip .tt-val { font-weight:600; }
-    .chart-tooltip .tt-alert { color:#FCA5A5; font-weight:600; }
+    .chart-tooltip .tt-alert { color:var(--danger); font-weight:600; }
 
-    .trend-line-chart { border:1px solid var(--border-light); border-radius:var(--radius); padding:14px; background:#FAFCFF; }
+    .trend-line-chart { padding:0; }
     .trend-line-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-    .trend-line-title { font-size:12px; font-weight:600; }
-    .trend-line-hint { font-size:10px; color:var(--text-hint); }
+    .trend-line-title { font-size:14px; font-weight:600; }
+    .trend-line-hint { font-size:12px; color:var(--text-secondary); }
     .trend-line-svg { position:relative; overflow:hidden; min-height:80px; }
     .trend-line-svg .line { fill:none; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
     .trend-line-svg .area { opacity:.08; }
@@ -284,40 +243,30 @@
     .trend-y-labels {
       position:absolute; top:0; left:0; bottom:0; width:28px;
       display:flex; flex-direction:column; justify-content:space-between;
-      font-size:9px; color:var(--text-hint); pointer-events:none;
+      font-size:12px; line-height:1; color:var(--text-secondary); pointer-events:none;
     }
     .trend-x-labels {
-      display:flex; justify-content:space-between; padding:3px 0 0 60px;
-      font-size:9px; color:var(--text-hint);
+      display:flex; justify-content:space-between; padding:4px 50px 0 62px;
+      font-size:12px; line-height:1; color:var(--text-secondary);
     }
-    .trend-legend { display:flex; gap:12px; margin-top:4px; padding-left:70px; }
-    .trend-legend-item { display:flex; align-items:center; gap:4px; font-size:10px; color:var(--text-hint); }
-    .trend-legend-dot { width:8px; height:8px; border-radius:2px; }
+    .trend-legend { display:flex; gap:16px; font-weight:400; }
+    .trend-legend-item { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--text-secondary); }
+    .trend-legend-dot { width:10px; height:10px; border-radius:2px; background:#C8D8E8; }
+    .trend-legend-dot.alert { background:#D9534F; }
 
     /* ===== Modal ===== */
-    .modal-overlay {
-      display:none; position:fixed; inset:0; z-index:9000;
-      background:rgba(15,23,42,.4); align-items:center; justify-content:center;
-      backdrop-filter:blur(2px);
-    }
+    .modal-overlay { display:none; position:fixed; inset:0; z-index:9000; background:rgba(0,24,51,.4); align-items:center; justify-content:center; }
     .modal-overlay.open { display:flex; }
-    .modal {
-      width:520px; max-width:92vw; max-height:85vh; background:#fff;
-      border-radius:var(--radius-lg); box-shadow:0 24px 64px rgba(15,23,42,.22), 0 0 0 1px rgba(15,23,42,.06);
-      display:flex; flex-direction:column;
-    }
-    .modal-header {
-      padding:16px 20px; border-bottom:1px solid var(--border-light);
-      display:flex; align-items:center; justify-content:space-between; flex-shrink:0;
-    }
-    .modal-header h3 { font-size:15px; font-weight:600; }
+    .modal { width:520px; max-width:92vw; max-height:85vh; background:#fff; border-radius:var(--radius-lg); box-shadow:0 12px 40px rgba(0,24,51,.2); display:flex; flex-direction:column; }
+    .modal-header { padding:0 12px 0 20px; height:48px; border-bottom:1px solid var(--border-light); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+    .modal-header h3 { font-size:16px; font-weight:600; }
     .modal-close {
       width:28px; height:28px; border:none; background:transparent;
       cursor:pointer; border-radius:6px; display:flex; align-items:center;
       justify-content:center; color:var(--text-hint); transition:all .15s;
     }
     .modal-close:hover { background:#F1F5F9; color:var(--text-primary); }
-    .modal-body { flex:1; overflow-y:auto; padding:20px; }
+    .modal-body { flex:1; overflow-y:auto; padding:16px 20px; }
     .modal-footer {
       padding:12px 20px; border-top:1px solid var(--border-light);
       display:flex; gap:8px; justify-content:flex-end; flex-shrink:0;
@@ -325,15 +274,12 @@
 
     .modal-section { margin-bottom:20px; }
     .modal-section:last-child { margin-bottom:0; }
-    .modal-section-title {
-      font-size:13px; font-weight:600; color:var(--text-primary);
-      padding-bottom:8px; border-bottom:1px solid var(--border-light); margin-bottom:12px;
-    }
+    .modal-section-title { font-size:15px; font-weight:600; margin-bottom:10px; }
     .form-row {
       display:flex; align-items:center; gap:12px; margin-bottom:12px;
     }
     .form-row:last-child { margin-bottom:0; }
-    .form-label { width:90px; font-size:12px; color:var(--text-secondary); font-weight:500; flex-shrink:0; }
+    .form-label { width:90px; font-size:14px; color:var(--text-secondary); flex-shrink:0; }
     .form-control { flex:1; }
 
     .toggle-wrap { position:relative; display:inline-block; width:36px; height:20px; vertical-align:middle; }
@@ -357,53 +303,37 @@
     }
     .radio-opt.active { background:var(--primary-light); border-color:var(--primary); color:var(--primary); font-weight:600; }
 
-    .param-row {
-      display:flex; align-items:center; gap:10px;
-      padding:8px 0; border-bottom:1px solid #F8FAFC;
-    }
+    .param-row { display:flex; align-items:center; gap:10px; padding:5px 0; }
     .param-row:last-child { border-bottom:none; }
-    .param-name { flex:1; font-size:12px; color:var(--text-secondary); min-width:0; }
+    .param-name { flex:1; font-size:14px; min-width:0; }
     .param-name .param-key { display:none; }
-    .param-input-wrap {
-      display:flex; align-items:center; gap:6px; flex-shrink:0;
-    }
-    .param-input {
-      width:72px; padding:4px 8px; border:1px solid var(--border);
-      border-radius:6px; font-size:12px; text-align:center;
-    }
+    .param-input-wrap { display:flex; align-items:center; gap:8px; flex-shrink:0; width:118px; }
+    .param-input { width:80px; height:32px; padding:0 10px; border:1px solid var(--border); border-radius:var(--radius); font:inherit; font-size:14px; }
     .param-input:focus { outline:none; border-color:var(--primary); }
-    .param-unit {
-      font-size:11px; color:var(--text-secondary); font-weight:500;
-      white-space:nowrap; min-width:1.5em;
-    }
+    .param-unit { font-size:13px; color:var(--text-secondary); white-space:nowrap; }
     .param-default { display:none; }
     .collapsed-hint {
       font-size:11px; color:var(--text-hint); padding:10px 0 0;
       border-top:1px solid var(--border-light); margin-top:8px;
     }
-    .toggle-status { font-size:12px; font-weight:600; margin-left:6px; vertical-align:middle; }
+    .toggle-status { font-size:14px; margin-left:6px; vertical-align:middle; }
 
     /* ===== Main Content Wrapper ===== */
     #diagMainContent {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 8px;
     }
 
     /* ===== Split Layout for Diagnosis ===== */
     .diag-split-container {
       display: flex;
-      gap: 24px;
-      align-items: flex-start;
+      gap: 8px;
+      align-items: stretch;
     }
     .diag-left-map {
       flex: 1;
       min-width: 0;
-      position: sticky;
-      top: 16px;
-      height: calc(100vh - 180px);
-      min-height: 520px;
-      max-height: 820px;
       display: flex;
       flex-direction: column;
     }
@@ -424,20 +354,9 @@
       height: 100%;
       min-height: 0;
     }
-    /* Right panel: natural height flow (page scroll), no internal scrollbar */
-    .diag-right-cards {
-      flex: 0 0 380px;
-      width: 380px;
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-    }
-    .diag-right-cards > * {
-      margin-bottom: 12px;
-    }
-    .diag-right-cards > *:last-child {
-      margin-bottom: 0;
-    }
+    /* 问题列表与定位图等高，在框内滚动 */
+    .diag-right-cards { flex:0 0 380px; position:relative; background:var(--bg-card); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow:hidden; }
+    .diag-right-scroll { position:absolute; inset:0; overflow-y:auto; scrollbar-width:thin; }
     .diag-right-cards .card-grid {
       grid-template-columns: 1fr;
     }
@@ -449,20 +368,14 @@
       .diag-left-map {
         position: static;
         width: 100%;
-        height: 500px;
-        max-height: none;
       }
-      .diag-right-cards {
-        flex: none;
-        width: 100%;
-      }
+      .diag-right-cards { flex:none; width:100%; }
+      .diag-right-scroll { position:static; }
       .diag-right-cards .card-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
     }
 
     @media (max-width:900px) {
-      .summary-section { flex-direction:column; }
-      .radar-panel { flex-direction:column; }
-      .radar-chart { width:160px; height:160px; }
+      .dim-cards { grid-template-columns:1fr 1fr; }
     }
     @media (max-width:600px) {
       .card-grid { grid-template-columns:1fr; }
@@ -483,6 +396,7 @@
       </div>
 
       <!-- ===== Page Header ===== -->
+      <div class="anno anno-version-header" data-version="v3.2"><span class="anno-tag">版本信息</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档</span><div class="anno-body"><p><b>当前版本：</b>v3.2 · 需求 01</p><p><b>更新日期：</b>2026-12-28</p><p><b>变更概述：</b>页面样式与机房柔性、全局寻优统一。页头与机房总览、机房柔性、全局寻优共用页签，切换时保留机房。诊断状态、报告时间和操作按钮放在页头下的操作条，健康度和四项分数排成一行。定位图按实际比例画出机柜和封闭通道，同一位置的多个问题只上一层颜色。问题列表与定位图等高，在框内滚动。趋势看板突出触发预警的日期。</p><p><b>本页说明：</b>诊断规则和报告内容不变。有效数据不足时不给分，显示「数据不足」。没有报告的机房显示「该机房还没有诊断报告」。样例报告只做了封闭冷通道、沿墙柜机的机房。</p></div></div>
       <div class="anno anno-version-header" data-version="v1.9">
         <div class="anno-meta">
           <span class="anno-tag anno-req">需求</span>
@@ -508,30 +422,31 @@
       </div>
       <div class="page-header">
         <div class="page-header-left">
-          <a href="机房总览.html" style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text-secondary);cursor:pointer;margin-right:8px;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'">
-            <svg style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            返回
-          </a>
-          <div class="selector" id="diagSystemSelector">G11-3 <span class="arrow-down">▾</span></div>
-          <div class="selector" id="diagRoomSelector" style="position:relative;" onclick="toggleRoomDropdown(event)">
-            <span id="diagRoomLabel">1号机房（封闭冷通道）</span> <span class="arrow-down">▾</span>
-            <div id="roomDropdown" style="display:none;position:absolute;top:calc(100% + 4px);left:0;min-width:200px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);z-index:200;overflow:hidden;">
-              <div class="room-opt" data-seal="closed" onclick="selectRoom(event,'1号机房（封闭冷通道）','closed')" style="padding:9px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='var(--primary-light)'" onmouseout="this.style.background=''">
-                <span style="width:8px;height:8px;border-radius:50%;background:var(--success);flex-shrink:0;"></span>1号机房（封闭冷通道）
-              </div>
-              <div class="room-opt" data-seal="none" onclick="selectRoom(event,'2号机房（无封闭）','none')" style="padding:9px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='var(--primary-light)'" onmouseout="this.style.background=''">
-                <span style="width:8px;height:8px;border-radius:50%;background:var(--text-hint);flex-shrink:0;"></span>2号机房（无封闭）
-              </div>
-            </div>
-          </div>
+          <label class="selector room-select sys"><select id="diagSys" aria-label="末端系统"></select><span class="arrow-down">▾</span></label>
+          <label class="selector room-select"><select id="diagRoom" aria-label="选择机房"></select><span class="arrow-down">▾</span></label>
         </div>
-        <div class="page-header-right">
-          <span style="font-size:12px;color:var(--text-hint);">诊断报告时间</span>
+        <nav class="page-header-nav" aria-label="机房页面">
+          <a class="page-nav-item" data-page="机房总览.html" href="机房总览.html">机房总览</a>
+          <a class="page-nav-item" data-page="机房寻优-内置3D交互预览.html" data-hash="flex" href="机房寻优-内置3D交互预览.html#flex">机房柔性寻优</a>
+          <a class="page-nav-item" data-page="机房寻优-内置3D交互预览.html" data-hash="global" href="机房寻优-内置3D交互预览.html#global">机房全局寻优</a>
+          <a class="page-nav-item active" data-page="机房智能诊断.html" href="机房智能诊断.html" aria-current="page">智能诊断</a>
+        </nav>
+      </div>
+
+      <div class="content-area">
+
+        <div class="diag-strip" id="diagStrip">
+          <div class="action-bar-status">
+            <span class="dot on"></span>
+            <div><span class="action-bar-time">最近诊断 2026-04-21 14:30</span><span class="action-bar-state">自动诊断已启用</span></div>
+          </div>
+          <div class="diag-report" id="diagReport">
+          <span class="report-label">报告时间</span>
           <div class="selector" id="reportTimeSelector" onclick="toggleReportDropdown(event)" style="position:relative;min-width:160px;">
-            <span id="reportTimeLabel">2026-04-21 06:00</span>
+            <span id="reportTimeLabel">2026-04-21 14:30</span>
             <span class="arrow-down">▾</span>
             <!-- 诊断报告时间下拉（含分页） -->
-            <div id="reportTimeDropdown" style="display:none;position:absolute;top:calc(100% + 4px);right:0;width:220px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);z-index:300;">
+            <div id="reportTimeDropdown" style="display:none;position:absolute;top:calc(100% + 4px);left:0;width:220px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);z-index:300;">
               <div id="reportTimeList" style="max-height:280px;overflow-y:auto;"></div>
               <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 12px;border-top:1px solid var(--border);background:var(--bg-page);">
                 <button id="reportPagePrev" onclick="reportPageChange(event,-1)" style="border:none;background:none;cursor:pointer;color:var(--text-secondary);font-size:13px;padding:2px 6px;border-radius:4px;" onmouseover="this.style.background='var(--primary-light)'" onmouseout="this.style.background='none'">‹ 上一页</button>
@@ -540,10 +455,18 @@
               </div>
             </div>
           </div>
+          </div>
+          <div class="diag-acts">
+            <button class="btn" onclick="openModal()">诊断配置</button>
+            <button class="btn btn-primary" id="btnRun" onclick="runDiagnosis()">立即执行诊断</button>
+          </div>
         </div>
-      </div>
 
-      <div class="content-area">
+        <!-- ===== 尚无诊断报告 ===== -->
+        <div id="noReportState" class="diag-empty" style="display:none;">
+          <div class="diag-empty-title">该机房还没有诊断报告</div>
+          <div>点「立即执行诊断」生成第一份，或等待下一次自动诊断。</div>
+        </div>
 
         <!-- ===== 无封闭模式：不支持诊断空态 ===== -->
         <div id="noSealState" style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:80px 24px;gap:16px;text-align:center;">
@@ -551,7 +474,7 @@
           <div style="font-size:16px;font-weight:600;color:var(--text-primary);">该机房不支持智能诊断</div>
           <div style="font-size:13px;color:var(--text-secondary);max-width:420px;line-height:1.7;">
             智能诊断仅适用于<strong>封闭冷通道</strong>和<strong>封闭热通道</strong>模式的机房。<br>
-            当前机房（2号机房）为<strong>无封闭</strong>模式，无法生成诊断报告。<br>
+            当前机房（<span id="noSealRoom"></span>）为<strong>无封闭</strong>模式，无法生成诊断报告。<br>
             如需使用智能诊断，请将机房配置的通道封闭模式配置为封闭冷通道或封闭热通道。
           </div>
         </div>
@@ -571,25 +494,9 @@
             <strong>执行频率</strong>：固定每日凌晨 02:00 运行诊断引擎，06:00 生成并推送报告；不可在「诊断配置」中调整。<br>
             <strong>立即执行诊断</strong>：点击后按钮变为转圈「执行中」状态并禁止重复点击；执行完成或失败后恢复可用。<br>
             <strong>诊断报告时间</strong>：精确到分钟（如 2026-04-21 14:30），因为同一天内可手动触发多次，每次执行完成后生成一条独立记录；切换后展示对应历史报告，默认展示最新一份；历史记录较多时下拉内分页展示（每页 10 条），支持翻页；无数据时展示空态提示。<br>
-            <strong>诊断配置入口</strong>：点击齿轮按钮「诊断配置」打开配置弹窗（见弹窗批注）。
+            <strong>诊断配置入口</strong>：点击操作条「诊断配置」打开配置弹窗（见弹窗批注）。
           </div>
         </div>
-        <div class="action-bar">
-          <div class="action-bar-status">
-            <span class="dot on"></span>
-            <span style="font-weight:600;">自动诊断已启用</span>
-          </div>
-          <button class="btn" onclick="openModal()">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
-            诊断配置
-          </button>
-          <button class="btn btn-primary" id="btnRun" onclick="runDiagnosis()">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            立即执行诊断
-          </button>
-          <span class="action-bar-time">最近诊断：2026-04-16 06:00</span>
-        </div>
-
         <!-- ===== 2. Executive Summary ===== -->
         <div class="anno anno-data" data-version="v1.9">
           <div class="anno-meta">
@@ -602,47 +509,15 @@
             维度权重：IT 负载均衡 20% / 气流组织质量 30% / 空调性能 35% / 传感器健康 15%<br>
             评级映射：90~100 → 优（绿）/ 75~89 → 良（蓝）/ 60~74 → 中（黄）/ 40~59 → 差（橙）/ 0~39 → 危（红）<br>
             <strong>基线冷启动提示</strong>：机房历史数据 &lt; 28 天时，总分旁标注「基线积累中（已 X 天 / 需 28 天）」，统计类规则不触发。<br>
-            <strong>雷达图</strong>：四轴分别对应四个维度得分（0~100），点击任意维度标签可滚动定位至对应诊断模块。<br>
             <strong>维度得分卡</strong>：点击卡片同样滚动至对应模块区块；显示分值、评级颜色和问题数量摘要。
           </div>
         </div>
+        <div class="anno anno-state" data-version="v3.2"><span class="anno-tag">状态说明</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 §3.11</span><div class="anno-body"><p><b>关联模块：</b>健康度、问题列表、趋势看板 · 数据不足</p><ul><li><b>门槛：</b>前一自然日有效满 12 小时算有效，每类所需数据有效数达到一半才给分。</li><li><b>单项不足：</b>该项写「数据不足」，总分按其余项目的权重折算，并注明未计入的项目。</li><li><b>总分不足：</b>有分数的项目权重合计不足 50% 时不给总分和等级。</li><li><b>趋势：</b>不足的日期留空，折线断开。</li><li><b>已有问题：</b>照常列出和定位。</li></ul><p class="anno-demo">场景演示：<button type="button" data-state-demo="full" onclick="demoDataState('full')">数据完整</button><button type="button" data-state-demo="item" onclick="demoDataState('item')">单项不足</button><button type="button" data-state-demo="total" onclick="demoDataState('total')">总分不足</button><button type="button" data-state-demo="trend" onclick="demoDataState('trend')">趋势有两天不足</button></p><p>1F-103、1F-104 没有采样，四项都不足。</p></div></div>
         <div class="summary-section">
           <div class="score-panel">
-            <div class="score-ring">
-              <svg viewBox="0 0 140 140">
-                <circle class="ring-bg" cx="70" cy="70" r="60"/>
-                <circle class="ring-fg" cx="70" cy="70" r="60"
-                  stroke="var(--primary)"
-                  stroke-dasharray="377"
-                  stroke-dashoffset="94"/>
-              </svg>
-              <div class="score-center">
-                <span class="score-number" style="color:var(--primary)">75</span>
-                <span class="score-label" style="background:var(--primary-light);color:var(--primary)">良</span>
-              </div>
-            </div>
+            <span class="score-number" style="color:var(--primary)">75.1</span>
+            <div><span class="score-label" style="background:var(--primary-light);color:var(--primary)">良</span><span class="score-name">健康度</span><span class="score-note" id="scoreNote" hidden></span></div>
           </div>
-
-          <div class="radar-panel">
-            <svg class="radar-chart" viewBox="-30 -20 260 260" overflow="visible">
-              <g transform="translate(100,110)">
-                <polygon points="0,-80 80,0 0,80 -80,0" fill="none" stroke="#E2E8F0" stroke-width="0.5"/>
-                <polygon points="0,-60 60,0 0,60 -60,0" fill="none" stroke="#E2E8F0" stroke-width="0.5"/>
-                <polygon points="0,-40 40,0 0,40 -40,0" fill="none" stroke="#E2E8F0" stroke-width="0.5"/>
-                <polygon points="0,-20 20,0 0,20 -20,0" fill="none" stroke="#E2E8F0" stroke-width="0.5"/>
-                <line x1="0" y1="-80" x2="0" y2="80" stroke="#E2E8F0" stroke-width="0.5"/>
-                <line x1="-80" y1="0" x2="80" y2="0" stroke="#E2E8F0" stroke-width="0.5"/>
-                <polygon points="0,-68 49.6,0 0,56 -64,0" fill="var(--primary)" fill-opacity=".12" stroke="var(--primary)" stroke-width="1.5"/>
-                <circle cx="0" cy="-68" r="3" fill="var(--primary)"/>
-                <circle cx="49.6" cy="0" r="3" fill="var(--primary)"/>
-                <circle cx="0" cy="56" r="3" fill="var(--primary)"/>
-                <circle cx="-64" cy="0" r="3" fill="var(--primary)"/>
-                <text x="0" y="-94" text-anchor="middle" font-size="11" fill="#475569" font-weight="500">IT负载均衡</text>
-                <text x="98" y="4" text-anchor="start" font-size="11" fill="#475569" font-weight="500">气流组织</text>
-                <text x="0" y="102" text-anchor="middle" font-size="11" fill="#475569" font-weight="500">空调性能</text>
-                <text x="-98" y="4" text-anchor="end" font-size="11" fill="#475569" font-weight="500">传感器健康</text>
-              </g>
-            </svg>
             <div class="dim-cards">
               <div class="dim-card" onclick="scrollToModule('mod-it')">
                 <div class="dim-card-head">
@@ -650,6 +525,7 @@
                   <span class="dim-card-weight">权重 20%</span>
                 </div>
                 <div class="dim-card-score" style="color:var(--primary)">85</div>
+                <div class="dim-card-lack"></div>
                 <div class="dim-card-bar"><div class="dim-card-bar-inner" style="width:85%;background:var(--primary)"></div></div>
               </div>
               <div class="dim-card" onclick="scrollToModule('mod-airflow')">
@@ -658,6 +534,7 @@
                   <span class="dim-card-weight">权重 30%</span>
                 </div>
                 <div class="dim-card-score" style="color:var(--warning)">62</div>
+                <div class="dim-card-lack"></div>
                 <div class="dim-card-bar"><div class="dim-card-bar-inner" style="width:62%;background:var(--warning)"></div></div>
               </div>
               <div class="dim-card" onclick="scrollToModule('mod-ac')">
@@ -666,6 +543,7 @@
                   <span class="dim-card-weight">权重 35%</span>
                 </div>
                 <div class="dim-card-score" style="color:var(--warning)">70</div>
+                <div class="dim-card-lack"></div>
                 <div class="dim-card-bar"><div class="dim-card-bar-inner" style="width:70%;background:var(--warning)"></div></div>
               </div>
               <div class="dim-card" onclick="scrollToModule('mod-sensor')">
@@ -674,10 +552,10 @@
                   <span class="dim-card-weight">权重 15%</span>
                 </div>
                 <div class="dim-card-score" style="color:var(--success)">100</div>
+                <div class="dim-card-lack"></div>
                 <div class="dim-card-bar"><div class="dim-card-bar-inner" style="width:100%;background:var(--success)"></div></div>
               </div>
             </div>
-          </div>
         </div>
 
         <div class="diag-split-container">
@@ -714,34 +592,33 @@
                     </button>
                   </div>
                 </div>
-                <span class="loc-map-hint">悬停问题卡片或地图区域，可互相高亮定位；点击编号可展开对应卡片。</span>
               </div>
               <div class="loc-map-wrap">
                 <div class="loc-map-viewport" id="diagMapViewport">
                   <div class="loc-map-zoom-inner" id="diagMapZoomInner">
-                    <svg id="diagMapSvg" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg>
+                    <svg id="diagMapSvg" viewBox="-8 -4 816 600" preserveAspectRatio="xMidYMid meet"></svg>
                   </div>
                   <div class="loc-map-tip" id="diagMapTip"></div>
                 </div>
               </div>
               <div class="loc-map-legend">
                 <div class="loc-leg-item">
-                  <div class="loc-leg-swatch" style="background:rgba(220,38,38,0.25);border:1.5px solid #DC2626;border-radius:2px;"></div>
+                  <div class="loc-leg-swatch" style="background:rgba(201,48,48,.2);border:1.5px solid #C93030;border-radius:2px;"></div>
                   <span>红色</span>
                 </div>
                 <div class="loc-leg-item">
-                  <div class="loc-leg-swatch" style="background:rgba(217,119,6,0.2);border:1.5px dashed #D97706;border-radius:2px;"></div>
+                  <div class="loc-leg-swatch" style="background:rgba(224,108,0,.14);border:1.5px dashed #E06C00;border-radius:2px;"></div>
                   <span>黄色</span>
                 </div>
                 <div class="loc-leg-item">
-                  <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="9" fill="#DC2626"/><text x="9" y="13" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">1</text></svg>
-                  <span>点击编号跳转对应卡片</span>
+                  <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="9" fill="#C93030"/><text x="9" y="13" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">1</text></svg>
+                  <span>悬停高亮，点编号展开对应卡片</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="diag-right-cards">
+          <div class="diag-right-cards"><div class="diag-right-scroll">
 
         <!-- ===== 3a. IT 负载不均 ===== -->
         <div class="anno anno-data" data-version="v1.9">
@@ -782,6 +659,7 @@
             <span class="module-section-count">2 个问题：<span class="red">红色 1</span> / <span class="yellow">黄色 1</span></span>
           </div>
           <div class="module-section-body">
+            <div class="lack-note">有效数据不足，无法判断有没有问题</div>
             <div class="card-grid">
 
               <div class="dx-card" onclick="toggleCard(this)">
@@ -866,10 +744,11 @@
               <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9.59 4.59A2 2 0 1111 8H2m10.59 11.41A2 2 0 1014 16H2m15.73-8.27A2.5 2.5 0 1119.5 12H2"/></svg>
             </div>
             <span class="module-section-title">气流组织缺陷</span>
-            <span class="module-section-score" style="background:var(--warning-light);color:var(--warning);">62 分</span>
+            <span class="module-section-score" style="background:var(--warning-light);color:var(--warning-text);">62 分</span>
             <span class="module-section-count">5 个问题：<span class="red">红色 1</span> / <span class="yellow">黄色 4</span></span>
           </div>
           <div class="module-section-body">
+            <div class="lack-note">有效数据不足，无法判断有没有问题</div>
             <div class="card-grid">
 
               <div class="dx-card" onclick="toggleCard(this)">
@@ -1024,10 +903,11 @@
               <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 2v20M17 5l-5 5-5-5M17 19l-5-5-5 5M2 12h20M5 7l5 5-5 5M19 7l-5 5 5 5"/></svg>
             </div>
             <span class="module-section-title">空调性能退化</span>
-            <span class="module-section-score" style="background:var(--warning-light);color:var(--warning);">70 分</span>
+            <span class="module-section-score" style="background:var(--warning-light);color:var(--warning-text);">70 分</span>
             <span class="module-section-count">2 个问题：<span class="red">红色 1</span> / <span class="yellow">黄色 1</span></span>
           </div>
           <div class="module-section-body">
+            <div class="lack-note">有效数据不足，无法判断有没有问题</div>
             <div class="card-grid">
 
               <div class="dx-card" onclick="toggleCard(this)">
@@ -1122,15 +1002,16 @@
             <span class="module-section-count" style="color:var(--success);">无异常</span>
           </div>
           <div class="module-section-body">
+            <div class="lack-note">有效数据不足，无法判断有没有问题</div>
             <div class="empty-state">
               <svg class="empty-state-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
               <div class="empty-state-text">所有传感器工作正常</div>
-              <div class="empty-state-sub">共 48 个温度传感器，未检测到写死、超范围或漂移问题</div>
+              <div class="empty-state-sub">共 42 个温度传感器，未检测到写死、超范围或漂移问题</div>
             </div>
           </div>
         </div>
 
-          </div> <!-- /diag-right-cards -->
+          </div></div> <!-- /diag-right-cards -->
         </div> <!-- /diag-split-container -->
 
         <!-- ===== 4. Trend Dashboard ===== -->
@@ -1159,11 +1040,13 @@
             <strong>④ 气流质量柱状图</strong>（每行为一个通道分组）：<br>
             &nbsp;&nbsp;• 红色柱（预警标识）：当日 η_zone &lt; 0.7，表示该通道存在明显冷热气流掺混<br>
             &nbsp;&nbsp;• 鼠标悬停 tooltip：显示日期 + 通道名称 + η 值，若触发预警附加「⚠ 触发预警」<br>
-            <em style="color:#94a3b8;font-size:11px;">柱状图图例：蓝色半透明 = 正常；红色 = 触发预警（颜色含义与右下角图例对应）。</em>
+            <em style="color:#94a3b8;font-size:11px;">柱状图图例：蓝色 = 正常；红色 = 触发预警（颜色含义与右上角图例对应）。</em>
           </div>
         </div>
         <div class="trend-section">
-          <div class="trend-title">趋势看板（30 天）</div>
+          <div class="trend-title">趋势看板（30 天）
+            <span class="trend-legend"><span class="trend-legend-item"><i class="trend-legend-dot"></i>正常</span><span class="trend-legend-item"><i class="trend-legend-dot alert"></i>触发预警</span></span>
+          </div>
 
           <!-- 4a. Health Score Line Chart -->
           <div class="trend-block">
@@ -1173,8 +1056,8 @@
                 <span class="trend-line-hint">日粒度 · 百分制 · 低于 75 分标红</span>
               </div>
               <div class="trend-line-svg" id="healthLineChart"></div>
-              <div class="trend-x-labels" style="padding-left:30px;">
-                <span>03-18</span><span>03-25</span><span>04-01</span><span>04-08</span><span>04-16</span>
+              <div class="trend-x-labels" style="padding:3px 0 0 32px;">
+                <span>03-23</span><span>03-30</span><span>04-06</span><span>04-13</span><span>04-21</span>
               </div>
             </div>
           </div>
@@ -1183,33 +1066,23 @@
           <div class="trend-block">
             <div class="trend-block-title">空调性能（Q_est 性能比）<span class="trend-block-hint">每台空调当日估算制冷量与 30 天基线的比值，低于 0.85 表示性能下降</span></div>
             <div id="trendAC"></div>
-            <div class="trend-x-labels"><span>03-18</span><span>03-25</span><span>04-01</span><span>04-08</span><span>04-16</span></div>
-            <div class="trend-legend">
-              <div class="trend-legend-item"><div class="trend-legend-dot" style="background:var(--primary);opacity:.35;"></div>正常</div>
-              <div class="trend-legend-item"><div class="trend-legend-dot" style="background:var(--danger);opacity:.85;"></div>触发预警</div>
-            </div>
+            <div class="trend-x-labels"><span>03-23</span><span>03-30</span><span>04-06</span><span>04-13</span><span>04-21</span></div>
           </div>
 
+          <div class="trend-pair">
           <!-- 4c. Regional Heat Density Bar Charts (per zone) -->
           <div class="trend-block">
             <div class="trend-block-title">区域热密度（Hd）<span class="trend-block-hint">每个通道分组的热负载集中程度，数值越高表示 IT 负载越集中、散热压力越大</span></div>
             <div id="trendHd"></div>
-            <div class="trend-x-labels"><span>03-18</span><span>03-25</span><span>04-01</span><span>04-08</span><span>04-16</span></div>
-            <div class="trend-legend">
-              <div class="trend-legend-item"><div class="trend-legend-dot" style="background:var(--primary);opacity:.35;"></div>正常</div>
-              <div class="trend-legend-item"><div class="trend-legend-dot" style="background:var(--danger);opacity:.85;"></div>触发预警</div>
-            </div>
+            <div class="trend-x-labels"><span>03-23</span><span>03-30</span><span>04-06</span><span>04-13</span><span>04-21</span></div>
           </div>
 
           <!-- 4d. Airflow Quality Bar Charts (per zone) -->
           <div class="trend-block">
             <div class="trend-block-title">气流质量（η）<span class="trend-block-hint">每个通道的换热效率比，1.0 为理想值，低于 0.7 表示存在冷热气流掺混</span></div>
             <div id="trendEta"></div>
-            <div class="trend-x-labels"><span>03-18</span><span>03-25</span><span>04-01</span><span>04-08</span><span>04-16</span></div>
-            <div class="trend-legend">
-              <div class="trend-legend-item"><div class="trend-legend-dot" style="background:var(--primary);opacity:.35;"></div>正常</div>
-              <div class="trend-legend-item"><div class="trend-legend-dot" style="background:var(--danger);opacity:.85;"></div>触发预警</div>
-            </div>
+            <div class="trend-x-labels"><span>03-23</span><span>03-30</span><span>04-06</span><span>04-13</span><span>04-21</span></div>
+          </div>
           </div>
 
         </div>
@@ -1273,7 +1146,7 @@
     <span class="anno-source">方案设计 §6</span>
   </div>
   <div class="anno-body">
-    <strong>打开</strong>：点击 Action Bar 的「诊断配置」齿轮按钮。<br>
+    <strong>打开</strong>：点击操作条「诊断配置」。<br>
     <strong>关闭</strong>：点击「取消」按钮 / 点击遮罩层 / 点击右上角 × 按钮 / 点击「保存」按钮均可关闭弹窗。<br>
     <strong>保存生效</strong>：点击「保存」后阈值参数立即更新，下次诊断执行时（自动或手动触发）采用新值；不触发立即重新执行。<br>
     <strong>输入校验</strong>：红色阈值必须 &gt; 黄色阈值，不满足时「保存」按钮禁用并展示行内错误提示。
@@ -1399,31 +1272,71 @@
 </div>
 
 <script src="components/nav.js" data-active-nav="AI智能能效" data-active-sidebar="机房智能诊断"></script>
+<script src="components/room-layout-preview.js"></script>
+<script src="components/cold-station-store.js"></script>
 <script>
-(function initDiagFromQuery() {
-  try {
-    var p = new URLSearchParams(window.location.search);
-    var room = p.get('room');
-    var system = p.get('system');
-    function setSelectorText(id, text) {
-      var el = document.getElementById(id);
-      if (!el || text == null || text === '') return;
-      var safe = String(text).replace(/</g, '').replace(/>/g, '');
-      el.innerHTML = safe + ' <span class="arrow-down">▾</span>';
-    }
-    if (room) {
-      setSelectorText('diagRoomSelector', room);
-      document.title = '机房总览 - ' + room + ' - 自动诊断';
-    }
-    if (system) setSelectorText('diagSystemSelector', system);
-  } catch (e) { /* ignore */ }
+/* 机房页头：系统和机房与柔性、全局寻优取自同一份机房配置，切页签带上当前机房 */
+var diagRooms = RoomLayout.profiles.map(function(p, i) {
+  if (RoomLayout.isDeleted(i) || !(RoomLayout.builtin(i) || RoomLayout.read(i))) return null;
+  var conf = RoomLayout.read(i) || RoomLayout.make(i);
+  return { id: i, code: p[0], name: p[0] + ' · ' + p[1], terminal: conf.settings.terminal, open: conf.open,
+    report: p[3] === 'cab' && !conf.hotMode }; // 样例报告按封闭冷通道、沿墙柜机的机房制作
+}).filter(Boolean);
+var dataKey = 'full';
+function setDiagRoom(id) {
+  var now = diagRooms.find(function(x) { return x.id === id; }) || diagRooms[0];
+  var names = {}, sys = document.getElementById('diagSys'), room = document.getElementById('diagRoom');
+  ColdStationStore.terminals().forEach(function(x) { names[x.id] = x.name; });
+  sys.replaceChildren(); room.replaceChildren();
+  diagRooms.forEach(function(x) {
+    if (![].some.call(sys.options, function(o) { return o.value === x.terminal; })) sys.add(new Option(names[x.terminal] || '未关联末端系统', x.terminal));
+    if (x.terminal === now.terminal) room.add(new Option(x.name, x.id));
+  });
+  sys.value = now.terminal; room.value = now.id; room.title = now.name;
+  var has = !now.open && now.report;
+  document.getElementById('noSealRoom').textContent = now.code;
+  document.getElementById('noSealState').style.display = now.open ? 'flex' : 'none';
+  document.getElementById('diagStrip').style.display = now.open ? 'none' : '';
+  document.getElementById('diagReport').style.display = has ? '' : 'none';
+  document.querySelector('.action-bar-time').textContent = has ? '最近诊断 2026-04-21 14:30' : '尚未诊断';
+  document.getElementById('noReportState').style.display = !now.open && !has ? '' : 'none';
+  document.getElementById('diagMainContent').style.display = has ? '' : 'none';
+  if (has) { dataKey = RoomLayout.sampled(now.id) ? 'full' : 'blank'; if (window.applyDataState && document.getElementById('healthLineChart').firstChild) applyDataState(dataKey); }
+  document.title = '智能诊断 · ' + now.code;
+  document.querySelectorAll('.page-nav-item').forEach(function(a) {
+    a.href = a.dataset.page + '?room=' + encodeURIComponent(now.code) + (a.dataset.hash ? '#' + a.dataset.hash : '');
+  });
+  var url = new URL(location.href); url.search = '?room=' + encodeURIComponent(now.code);
+  try { history.replaceState(null, '', url.href); } catch (e) { /* 本地文件打开时忽略 */ }
+}
+document.getElementById('diagSys').addEventListener('change', function() {
+  var v = this.value; setDiagRoom(diagRooms.find(function(x) { return x.terminal === v; }).id);
+});
+document.getElementById('diagRoom').addEventListener('change', function() { setDiagRoom(+this.value); });
+(function() {
+  // 机房总览的「1号机房」对应 1F-101，依次类推
+  var raw = new URLSearchParams(location.search).get('room'), old = /^(\d)号机房/.exec(raw || '');
+  setDiagRoom(RoomLayout.roomIndex(old ? '1F-10' + old[1] : raw));
 })();
 
 function toggleCard(el) { el.classList.toggle('open'); }
 
+/* 列表在框内滚动；窄屏时列表排在图下方，改滚整页 */
+function scrollIssue(el, offset) {
+  var list = document.querySelector('.diag-right-scroll');
+  if (getComputedStyle(list).position === 'absolute') {
+    list.scrollTo({ top: list.scrollTop + el.getBoundingClientRect().top - list.getBoundingClientRect().top - offset, behavior: 'smooth' });
+  } else {
+    var main = document.querySelector('.main');
+    main.scrollTo({ top: main.scrollTop + el.getBoundingClientRect().top - main.getBoundingClientRect().top - 76 - offset, behavior: 'smooth' });
+  }
+}
 function scrollToModule(id) {
   var el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!el) return;
+  var main = document.querySelector('.main'), box = document.querySelector('.diag-split-container');
+  main.scrollTo({ top: main.scrollTop + box.getBoundingClientRect().top - main.getBoundingClientRect().top - 76, behavior: 'smooth' });
+  scrollIssue(el, 0);
 }
 
 function openModal() { document.getElementById('modalOverlay').classList.add('open'); }
@@ -1440,7 +1353,7 @@ document.getElementById('diagToggle').addEventListener('change', function() {
   document.getElementById('diagStatus').textContent = on ? '已启用' : '未启用';
   document.getElementById('diagStatus').style.color = on ? 'var(--success)' : 'var(--text-hint)';
   document.querySelector('.action-bar-status .dot').className = 'dot ' + (on ? 'on' : 'off');
-  document.querySelector('.action-bar-status span:last-child').textContent = on ? '自动诊断已启用' : '自动诊断未启用';
+  document.querySelector('.action-bar-state').textContent = on ? '自动诊断已启用' : '自动诊断未启用';
 });
 
 function runDiagnosis() {
@@ -1470,7 +1383,7 @@ function showTip(e, html) {
 function hideTip() { tooltip.classList.remove('visible'); }
 
 function dateStr(dayIdx) {
-  var d = new Date(2026, 2, 18);
+  var d = new Date(2026, 2, 23);
   d.setDate(d.getDate() + dayIdx);
   return (d.getMonth()+1).toString().padStart(2,'0') + '-' + d.getDate().toString().padStart(2,'0');
 }
@@ -1490,7 +1403,7 @@ function genSeries(opts) {
 
 /* ===== Bar Chart Renderer (per-row min-max scaling) ===== */
 function renderBarTrend(containerId, rows, unit) {
-  var container = document.getElementById(containerId);
+  var container = document.getElementById(containerId); container.replaceChildren();
   var allVals = [];
   rows.forEach(function(r){ r.days.forEach(function(d){ allVals.push(d.value); }); });
   var globalMin = Math.min.apply(null, allVals);
@@ -1512,8 +1425,9 @@ function renderBarTrend(containerId, rows, unit) {
     row.days.forEach(function(d, idx) {
       var pct = 0.15 + 0.85 * ((d.value - globalMin) / range);
       var bar = document.createElement('div');
-      bar.className = 'trend-bar ' + (d.alert ? 'alert' : 'normal');
-      bar.style.height = Math.round(pct * 100) + '%';
+      bar.className = 'trend-bar ' + (d.gap ? 'gap' : d.alert ? 'alert' : 'normal');
+      bar.innerHTML = d.gap ? '' : '<i style="height:' + Math.round(pct * 100) + '%"></i>';
+      if (d.gap) bar.dataset.gap = '1';
       bar.dataset.label = row.label;
       bar.dataset.idx = idx;
       bar.dataset.val = d.value;
@@ -1527,8 +1441,9 @@ function renderBarTrend(containerId, rows, unit) {
     rowEl.appendChild(chart);
 
     var val = document.createElement('div');
-    val.className = 'trend-row-val';
-    val.textContent = row.latest;
+    var last = row.days[row.days.length - 1];
+    val.className = 'trend-row-val' + (last.alert && !last.gap ? ' alert' : '');
+    val.textContent = last.gap ? '—' : row.latest;
     rowEl.appendChild(val);
 
     container.appendChild(rowEl);
@@ -1537,6 +1452,7 @@ function renderBarTrend(containerId, rows, unit) {
 
 function barTipHtml(el) {
   var ds = el.dataset;
+  if (ds.gap) return '<span class="tt-date">' + dateStr(parseInt(ds.idx)) + '</span><br>' + ds.label + '：数据不足';
   var alert = ds.alert === '1';
   var valStr = parseFloat(ds.val).toFixed(2);
   return '<span class="tt-date">' + dateStr(parseInt(ds.idx)) + '</span><br>' +
@@ -1546,43 +1462,86 @@ function barTipHtml(el) {
 function onBarEnter(e) { showTip(e, barTipHtml(e.currentTarget)); }
 function onBarMove(e) { showTip(e, barTipHtml(e.currentTarget)); }
 
+/* ===== 有效数据是否足够（样例按后端返回的状态写死，页面不计算） ===== */
+var ALL_DAYS = Array.from({ length: 30 }, function(_, i) { return i; });
+var DATA_STATES = {
+  full:  { total: 75.1, grade: '良', lack: {}, scoreGap: [], gaps: {} },
+  item:  { total: 79, grade: '良', note: '未计入 IT 负载均衡、气流组织质量', scoreGap: [],
+           lack: { it: '冷侧测点有效 8 / 18', airflow: '冷侧测点有效 8 / 18' },
+           gaps: { trendHd: { 'A-B列': [29], 'C-D列': [29] }, trendEta: { 'A-B列': [29], 'C-D列': [29] } } },
+  total: { total: null, note: '可评分的项目不到一半', scoreGap: [29],
+           lack: { it: '冷侧 8 / 18，热侧 11 / 24', airflow: '冷侧 8 / 18，热侧 11 / 24', sensor: '测点有效 19 / 42' },
+           gaps: { trendHd: { 'A-B列': [29], 'C-D列': [29] }, trendEta: { 'A-B列': [29], 'C-D列': [29] } } },
+  trend: { total: 75.1, grade: '良', lack: {}, scoreGap: [12, 13],
+           gaps: { trendAC: { 'AC-01': [12, 13], 'AC-03': [12, 13], 'AC-05': [12, 13], 'AC-07': [12, 13], 'AC-09': [12, 13], 'AC-11': [12, 13] }, trendHd: { 'A-B列': [12, 13], 'C-D列': [12, 13], 'E-F列': [12, 13] }, trendEta: { 'A-B列': [12, 13], 'C-D列': [12, 13], 'E-F列': [12, 13] } } },
+  blank: { total: null, note: '可评分的项目不到一半', scoreGap: ALL_DAYS, allGap: ALL_DAYS, gaps: {}, blank: true,
+           lack: { it: '冷侧 0 / 18，热侧 0 / 24', airflow: '冷侧 0 / 18，热侧 0 / 24，空调 0 / 12', ac: '空调有效 0 / 12', sensor: '测点有效 0 / 42' } }
+};
+var diagState = DATA_STATES.full;
+function applyDataState(key) {
+  var s = diagState = DATA_STATES[key], num = document.querySelector('.score-number'), grade = document.querySelector('.score-label'), note = document.getElementById('scoreNote');
+  num.textContent = s.total === null ? '数据不足' : s.total; num.classList.toggle('no-data', s.total === null);
+  grade.hidden = s.total === null; grade.style.display = s.total === null ? 'none' : ''; grade.textContent = s.grade || '';
+  note.textContent = s.note || ''; note.hidden = !s.note;
+  ['it', 'airflow', 'ac', 'sensor'].forEach(function(m) {
+    var card = document.querySelector('.dim-card[onclick*="mod-' + m + '"]'), score = card.querySelector('.dim-card-score'), mod = document.getElementById('mod-' + m), tag = mod.querySelector('.module-section-score'), count = mod.querySelector('.module-section-count'), lack = s.lack[m];
+    if (!score.dataset.v) { score.dataset.v = score.textContent; tag.dataset.v = tag.textContent; count.dataset.v = count.innerHTML; }
+    card.classList.toggle('lack', !!lack); score.textContent = lack ? '数据不足' : score.dataset.v; card.querySelector('.dim-card-lack').textContent = lack || '';
+    tag.classList.toggle('lack', !!lack); tag.textContent = lack ? '数据不足' : tag.dataset.v;
+    count.innerHTML = s.blank ? '' : lack && m === 'sensor' ? '' : count.dataset.v;
+    mod.classList.toggle('data-blank', !!s.blank || (!!lack && m === 'sensor'));
+  });
+  document.querySelector('.diag-left-map').classList.toggle('data-blank', !!s.blank);
+  buildHealthChart(); renderTrends();
+  document.querySelectorAll('[data-state-demo]').forEach(function(b) { b.setAttribute('aria-pressed', String(b.dataset.stateDemo === key)); });
+}
+function demoDataState(key) { if (!RoomLayout.sampled(+document.getElementById('diagRoom').value)) setDiagRoom(0); applyDataState(key); }
+
 /* ===== Health Score Line Chart (interactive, non-deforming) ===== */
 function buildHealthChart() {
   var el = document.getElementById('healthLineChart');
-  var scores = [82,84,83,81,79,80,82,83,81,78,76,74,72,70,68,72,74,76,78,80,79,82,84,82,78,76,74,72,70,75];
+  var scores = [82,84,83,81,79,80,82,83,81,78,76,74,72,70,68,72,74,76,78,80,79,82,84,82,78,76,74,72,70,75.1];
+  var miss = diagState.scoreGap, has = function(i) { return miss.indexOf(i) < 0; };
+  if (diagState.total !== null && has(29)) scores[29] = diagState.total;
   var W = el.clientWidth || 800;
-  var H = 80, padL = 32, padR = 6;
+  var H = 96, padL = 32, padR = 8;
   var chartW = W - padL - padR;
   var yMin = 50, yMax = 100, yRange = yMax - yMin;
   function sx(i){ return padL + (i / 29) * chartW; }
   function sy(v){ return H - ((v - yMin) / yRange) * H; }
   var threshY = sy(75);
-  var pts = scores.map(function(v,i){ return sx(i).toFixed(1)+','+sy(v).toFixed(1); });
-  var linePath = 'M' + pts.join(' L');
-  var areaPath = linePath + ' L'+sx(29).toFixed(1)+','+H+' L'+sx(0).toFixed(1)+','+H+'Z';
+  // 数据不足的日期断开，不连线
+  var linePath = '', areaPath = '', run = [];
+  function flush() {
+    if (!run.length) return;
+    var line = 'M' + run.map(function(i) { return sx(i).toFixed(1) + ',' + sy(scores[i]).toFixed(1); }).join(' L');
+    linePath += line; areaPath += line + ' L' + sx(run[run.length-1]).toFixed(1) + ',' + H + ' L' + sx(run[0]).toFixed(1) + ',' + H + 'Z';
+    run = [];
+  }
+  scores.forEach(function(v, i) { if (has(i)) run.push(i); else flush(); }); flush();
   var r = 3, rHit = 10, rHover = 5;
-  var fontSize = 11;
 
   var svg = '<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" style="display:block">';
   svg += '<line x1="'+padL+'" y1="'+threshY.toFixed(1)+'" x2="'+W+'" y2="'+threshY.toFixed(1)+'" stroke="var(--warning)" stroke-dasharray="4 3" stroke-width="1" opacity=".5"/>';
-  svg += '<text x="'+(W-2)+'" y="'+(threshY-3).toFixed(1)+'" font-size="'+fontSize+'" fill="var(--warning)" text-anchor="end">75</text>';
-  svg += '<path d="'+areaPath+'" fill="var(--warning)" opacity=".08"/>';
-  svg += '<path d="'+linePath+'" fill="none" stroke="var(--warning)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
+  svg += '<path d="'+areaPath+'" fill="var(--primary)" opacity=".08"/>';
+  svg += '<path d="'+linePath+'" fill="none" stroke="var(--primary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
   scores.forEach(function(v,i){
-    if (v < 75) svg += '<circle cx="'+sx(i).toFixed(1)+'" cy="'+sy(v).toFixed(1)+'" r="'+r+'" fill="var(--danger)"/>';
+    if (has(i) && v < 75) svg += '<circle cx="'+sx(i).toFixed(1)+'" cy="'+sy(v).toFixed(1)+'" r="'+r+'" fill="var(--danger)"/>';
   });
-  svg += '<circle cx="'+sx(29).toFixed(1)+'" cy="'+sy(scores[29]).toFixed(1)+'" r="'+r+'" fill="var(--warning)"/>';
+  if (has(29)) svg += '<circle cx="'+sx(29).toFixed(1)+'" cy="'+sy(scores[29]).toFixed(1)+'" r="'+r+'" fill="var(--primary)"/>';
   scores.forEach(function(v,i){
     var cx = sx(i).toFixed(1), cy = sy(v).toFixed(1);
-    var color = v < 75 ? 'var(--danger)' : 'var(--warning)';
+    var color = v < 75 ? 'var(--danger)' : 'var(--primary)';
     svg += '<circle cx="'+cx+'" cy="'+cy+'" r="'+rHit+'" fill="transparent" style="cursor:pointer" data-idx="'+i+'" data-val="'+v+'" class="hit-dot"/>';
+    if (!has(i)) { svg += '<circle pointer-events="none" r="0" opacity="0"/><rect x="'+(sx(i)-4).toFixed(1)+'" y="0" width="8" height="'+H+'" fill="#5C6B7C" opacity=".1" pointer-events="none"/>'; return; }
     svg += '<circle cx="'+cx+'" cy="'+cy+'" r="'+rHover+'" fill="'+color+'" opacity="0" class="hover-dot" pointer-events="none"/>';
   });
   svg += '</svg>';
 
-  el.innerHTML = '<div class="trend-y-labels"><span>100</span><span>75</span><span>50</span></div>' + svg;
+  el.innerHTML = '<div class="trend-y-labels"><span>100</span><span style="color:var(--warning-text)">75</span><span>50</span></div>' + svg;
 
   function tipHtml(idx, v) {
+    if (!has(idx)) return '<span class="tt-date">' + dateStr(idx) + '</span><br>健康度总分：数据不足';
     var html = '<span class="tt-date">' + dateStr(idx) + '</span><br>健康度总分：<span class="tt-val">' + v + ' 分</span>';
     if (v < 75) html += '<br><span class="tt-alert">⚠ 低于 75 分</span>';
     return html;
@@ -1601,36 +1560,46 @@ function buildHealthChart() {
     });
   });
 }
-buildHealthChart();
-window.addEventListener('resize', function(){ clearTimeout(window._hcTimer); window._hcTimer = setTimeout(buildHealthChart, 200); });
+(function(){
+  var el = document.getElementById('healthLineChart'), last = el.clientWidth;
+  new ResizeObserver(function(){ if (el.clientWidth && el.clientWidth !== last) { last = el.clientWidth; buildHealthChart(); } }).observe(el);
+})();
 
 /* ===== Render Trend Data ===== */
+function renderTrends() {
+var gap = function(label, kind, days) {
+  var miss = (diagState.gaps[kind] || {})[label] || diagState.allGap || [];
+  miss.forEach(function(i) { days[i].gap = true; });
+  return days;
+};
 renderBarTrend('trendAC', [
-  { label: 'AC-01', days: genSeries({start:0.95,end:0.96,noise:0.02,alertFrom:-1}), latest: '0.96' },
-  { label: 'AC-03', days: genSeries({start:0.93,end:0.94,noise:0.02,alertFrom:-1}), latest: '0.94' },
-  { label: 'AC-05', days: genSeries({start:0.91,end:0.92,noise:0.03,alertFrom:-1}), latest: '0.92' },
-  { label: 'AC-07', days: genSeries({start:0.98,end:0.78,noise:0.02,alertFrom:20}), latest: '0.82' },
-  { label: 'AC-09', days: genSeries({start:0.94,end:0.82,noise:0.03,alertFrom:25}), latest: '0.84' },
-  { label: 'AC-11', days: genSeries({start:0.90,end:0.91,noise:0.02,alertFrom:-1}), latest: '0.91' }
+  { label: 'AC-01', days: gap('AC-01', 'trendAC', genSeries({start:0.95,end:0.96,noise:0.02,alertFrom:-1})), latest: '0.96' },
+  { label: 'AC-03', days: gap('AC-03', 'trendAC', genSeries({start:0.93,end:0.94,noise:0.02,alertFrom:-1})), latest: '0.94' },
+  { label: 'AC-05', days: gap('AC-05', 'trendAC', genSeries({start:0.91,end:0.92,noise:0.03,alertFrom:-1})), latest: '0.92' },
+  { label: 'AC-07', days: gap('AC-07', 'trendAC', genSeries({start:0.98,end:0.78,noise:0.02,alertFrom:20})), latest: '0.82' },
+  { label: 'AC-09', days: gap('AC-09', 'trendAC', genSeries({start:0.94,end:0.82,noise:0.03,alertFrom:25})), latest: '0.84' },
+  { label: 'AC-11', days: gap('AC-11', 'trendAC', genSeries({start:0.90,end:0.91,noise:0.02,alertFrom:-1})), latest: '0.91' }
 ], '');
 
 renderBarTrend('trendHd', [
-  { label: 'A-B列', days: genSeries({start:4.6,end:4.8,noise:0.3,alertFrom:-1}), latest: '4.8' },
-  { label: 'C-D列', days: genSeries({start:4.9,end:5.1,noise:0.2,alertFrom:-1}), latest: '5.1' },
-  { label: 'E-F列', days: genSeries({start:5.0,end:6.2,noise:0.4,alertFrom:26}), latest: '6.2' },
-  { label: 'G-H列', days: genSeries({start:5.8,end:8.4,noise:0.5,alertFrom:18}), latest: '8.4' }
+  { label: 'A-B列', days: gap('A-B列', 'trendHd', genSeries({start:4.6,end:4.8,noise:0.3,alertFrom:-1})), latest: '4.8' },
+  { label: 'C-D列', days: gap('C-D列', 'trendHd', genSeries({start:4.9,end:5.1,noise:0.2,alertFrom:-1})), latest: '5.1' },
+  { label: 'E-F列', days: gap('E-F列', 'trendHd', genSeries({start:5.0,end:6.2,noise:0.4,alertFrom:26})), latest: '6.2' },
+  { label: 'G-H列', days: gap('G-H列', 'trendHd', genSeries({start:5.8,end:8.4,noise:0.5,alertFrom:18})), latest: '8.4' }
 ], '');
 
 renderBarTrend('trendEta', [
-  { label: 'A-B列', days: genSeries({start:0.90,end:0.92,noise:0.03,alertFrom:-1}), latest: '0.92' },
-  { label: 'C-D列', days: genSeries({start:0.86,end:0.88,noise:0.03,alertFrom:-1}), latest: '0.88' },
-  { label: 'E-F列', days: genSeries({start:0.82,end:0.58,noise:0.04,alertFrom:22}), latest: '0.58' },
-  { label: 'G-H列', days: genSeries({start:0.85,end:0.68,noise:0.04,alertFrom:27}), latest: '0.68' }
+  { label: 'A-B列', days: gap('A-B列', 'trendEta', genSeries({start:0.90,end:0.92,noise:0.03,alertFrom:-1})), latest: '0.92' },
+  { label: 'C-D列', days: gap('C-D列', 'trendEta', genSeries({start:0.86,end:0.88,noise:0.03,alertFrom:-1})), latest: '0.88' },
+  { label: 'E-F列', days: gap('E-F列', 'trendEta', genSeries({start:0.82,end:0.58,noise:0.04,alertFrom:22})), latest: '0.58' },
+  { label: 'G-H列', days: gap('G-H列', 'trendEta', genSeries({start:0.85,end:0.68,noise:0.04,alertFrom:27})), latest: '0.68' }
 ], '');
+}
+applyDataState(dataKey);
 
 /* ===== Diagnostic Location Map ===== */
 (function () {
-  var W = 800, H = 440, PL = 52, PR = 52, PT = 28, PB = 28;
+  var W = 800, H = 592, PL = 52, PR = 52, PT = 28, PB = 28;
   var RW = 24, RH = 18.5;
   var scX = (W - PL - PR) / RW;
   var scY = (H - PT - PB) / RH;
@@ -1682,31 +1651,31 @@ renderBarTrend('trendEta', [
     {id:'p-it-1', n:1, sev:'red',
      titleMatch:'G-H列冷通道 · 持续性高温区域',
      tip:'IT问题 ①  G-H冷通道 · 持续性高温区域\nTC-G03 紧迫度 Top 5%，距上限仅 1.2℃',
-     rects:[{x1:2.2,y1:14.1,x2:11.0,y2:16.4}], bx:4.0, by:15.25},
+     rects:[{x1:2.4,y1:14.45,x2:10.6,y2:16.05}], bx:4.0, by:15.25},
     {id:'p-it-2', n:2, sev:'yellow',
      titleMatch:'G-H列冷通道 · 区域热密度不均',
      tip:'IT问题 ②  G-H冷通道 · 区域热密度不均\nHd=8.4，是机房均值 5.1 的 1.6 倍',
-     rects:[{x1:2.2,y1:14.1,x2:11.0,y2:16.4}], bx:6.5, by:15.25},
+     rects:[{x1:2.4,y1:14.45,x2:10.6,y2:16.05}], bx:6.5, by:15.25},
     {id:'p-af-1', n:3, sev:'red',
      titleMatch:'G-H列冷通道 · G列第3行 · 热风侵入',
      tip:'气流问题 ③  G-H冷通道 G列第3行 · 热风侵入\nΔTmix=5.2℃，η=0.52',
-     rects:[{x1:2.2,y1:14.1,x2:11.0,y2:16.4}], bx:9.0, by:15.25},
+     rects:[{x1:2.4,y1:14.45,x2:10.6,y2:16.05}], bx:9.0, by:15.25},
     {id:'p-af-2', n:4, sev:'yellow',
      titleMatch:'E-F列冷通道 · 整个区域 · 疑似旁通气流',
      tip:'气流问题 ④  E-F列冷通道 · 疑似旁通气流\nη=0.58，低于正常范围（0.85~1.12）',
-     rects:[{x1:13.7,y1:2.2,x2:23.0,y2:4.2}], bx:18.5, by:3.5},
+     rects:[{x1:14.4,y1:2.45,x2:22.6,y2:4.55}], bx:18.5, by:3.5},
     {id:'p-af-3', n:5, sev:'yellow',
      titleMatch:'G-H列热通道 · 热风外泄',
      tip:'气流问题 ⑤  G-H列热通道 · 热风外泄\nΔTleak=3.6℃，冷量损失约 12%',
-     rects:[{x1:2.2,y1:16.2,x2:11.0,y2:18.5},{x1:2.2,y1:12.2,x2:11.0,y2:13.8}], bx:6.5, by:17.5},
+     rects:[{x1:2.4,y1:17.0,x2:10.6,y2:18.1},{x1:2.4,y1:11.5,x2:10.6,y2:13.5}], bx:6.5, by:17.5},
     {id:'p-af-4', n:6, sev:'yellow',
      titleMatch:'C-D列冷通道 · C列第5行 · 疑似局部短路',
      tip:'气流问题 ⑥  C-D列冷通道 C列第5行 · 疑似局部短路\n温差 3.1℃，有效小时占比 62%',
-     rects:[{x1:13.7,y1:8.2,x2:23.0,y2:10.7}], bx:18.5, by:9.5},
+     rects:[{x1:14.4,y1:8.45,x2:22.6,y2:10.55}], bx:18.5, by:9.5},
     {id:'p-af-5', n:7, sev:'yellow',
      titleMatch:'E-F列热通道 · 冷风侵入',
      tip:'气流问题 ⑦  E-F列热通道 · 冷风侵入\nΔTcool=3.2℃，与全房均值偏差 4.1℃',
-     rects:[{x1:13.7,y1:5.8,x2:23.0,y2:7.2}], bx:18.5, by:6.5},
+     rects:[{x1:14.4,y1:5.5,x2:22.6,y2:7.5}], bx:18.5, by:6.5},
     {id:'p-ac-1', n:8, sev:'red',
      titleMatch:'AC-07（G列东侧）· 制冷性能下降且离群',
      tip:'空调问题 ⑧  AC-07（G列东侧）\n近 3 天较基线下降 18%，风机性能不足',
@@ -1871,110 +1840,106 @@ renderBarTrend('trendEta', [
     svgEl = document.getElementById('diagMapSvg');
     tipEl = document.getElementById('diagMapTip');
     if (!svgEl) return;
-    AW = scX * 1.3; AH = scY * 0.95;
+    AW = scX * 1.3; AH = scY * 1.1;
     AoxL = -scX * 1.7; AoxR = scX * 0.4;
 
     var s = '';
     // Room boundary
-    s += '<rect x="' + PL + '" y="' + PT + '" width="' + (W-PL-PR) + '" height="' + (H-PT-PB) + '" rx="5" fill="#F7F8FA" stroke="#C8D2DF" stroke-width="1.5"/>';
+    s += '<rect x="' + PL + '" y="' + PT + '" width="' + (W-PL-PR) + '" height="' + (H-PT-PB) + '" rx="4" fill="#F7F9FA" stroke="#8FA3AF" stroke-width="2"/>';
     // Central corridor
-    s += '<rect x="' + tx(11.2) + '" y="' + PT + '" width="' + ((12.8-11.2)*scX) + '" height="' + (H-PT-PB) + '" fill="#E8ECF2"/>';
-    s += '<text x="' + tx(12) + '" y="' + (PT+10) + '" font-size="6" fill="#94A3B8" text-anchor="middle" font-weight="600">走廊</text>';
+    s += '<rect x="' + tx(11.2) + '" y="' + PT + '" width="' + ((12.8-11.2)*scX) + '" height="' + (H-PT-PB) + '" fill="#E4EAEC"/>';
+    s += '<text x="' + tx(12) + '" y="' + (PT+20) + '" font-size="12" fill="#5C6B7C" text-anchor="middle">走廊</text>';
 
-    // Cold aisle background bands
+    // 封闭冷通道：两排机柜之间的整段，两端为门
     var aisles = [
-      {minX:2.8,maxX:10.2,y:15.25},{minX:2.8,maxX:10.2,y:9.5},{minX:2.8,maxX:10.2,y:3.5},
-      {minX:14.8,maxX:22.2,y:15.25},{minX:14.8,maxX:22.2,y:9.5},{minX:14.8,maxX:22.2,y:3.5},
+      {minX:2.5,maxX:10.5,y1:14.45,y2:16.05},{minX:2.5,maxX:10.5,y1:8.45,y2:10.55},{minX:2.5,maxX:10.5,y1:2.45,y2:4.55},
+      {minX:14.5,maxX:22.5,y1:14.45,y2:16.05},{minX:14.5,maxX:22.5,y1:8.45,y2:10.55},{minX:14.5,maxX:22.5,y1:2.45,y2:4.55},
     ];
     for (var i = 0; i < aisles.length; i++) {
-      var a = aisles[i];
-      s += '<rect x="' + tx(a.minX) + '" y="' + (ty(a.y)-9) + '" width="' + ((a.maxX-a.minX)*scX) + '" height="18" rx="3" fill="rgba(147,197,253,0.18)"/>';
+      var a = aisles[i], ax0 = tx(a.minX), ax1 = tx(a.maxX), ay0 = ty(a.y2), ay1 = ty(a.y1);
+      // 有问题的通道底色留白，问题颜色才不会和蓝色混在一起
+      var hit = PROBLEMS.some(function(p) { return (p.rects || []).some(function(q) { return q.y1 === a.y1 && Math.abs(q.x1 - a.minX) < 1; }); });
+      s += '<rect x="' + ax0 + '" y="' + ay0 + '" width="' + (ax1-ax0) + '" height="' + (ay1-ay0) + '"' + (hit ? ' class="aisle-hit"' : '') + ' fill="' + (hit ? '#FFFFFF' : '#D9EEF7') + '"/>';
+      s += '<path d="M' + ax0 + ' ' + ay0 + 'V' + ay1 + 'M' + ax1 + ' ' + ay0 + 'V' + ay1 + '" stroke="#1FA2D6" stroke-width="3"/>';
     }
 
-    // Rack rows
+    // 机柜：一格一柜。机房配置没有列名，图上不标
+    var rackText = '', CAB = 10;
     for (var i = 0; i < RACK_ROWS.length; i++) {
       var r = RACK_ROWS[i];
-      var rx = tx(r.x1), ry = ty(r.y)-11, rw = (r.x2-r.x1)*scX, rh = 22;
-      s += '<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" rx="2" fill="#DDE2EA" stroke="#B0BAC8" stroke-width="0.8"/>';
-      s += '<text x="' + (rx+rw/2) + '" y="' + (ry+rh/2+2.5) + '" font-size="6" fill="#475569" text-anchor="middle" font-weight="600">' + r.label + '</text>';
+      var rx = tx(r.x1), ry = ty(r.y)-13, cw = (r.x2-r.x1)*scX/CAB;
+      for (var c = 0; c < CAB; c++) {
+        s += '<rect x="' + (rx+c*cw+0.75) + '" y="' + ry + '" width="' + (cw-1.5) + '" height="26" rx="1.5" fill="#6F828D"/>';
+        s += '<path d="M' + (rx+c*cw+4.5) + ' ' + (ry+8) + 'h' + (cw-9) + 'm0 5h-' + (cw-9) + 'm0 5h' + (cw-9) + '" stroke="#97A8B1" stroke-width="1" fill="none"/>';
+      }
     }
 
     // Cold sensor dots
     for (var i = 0; i < COLD_SENSORS.length; i++) {
       var cs = COLD_SENSORS[i];
-      s += '<circle cx="' + tx(cs.x) + '" cy="' + ty(cs.y) + '" r="3" fill="#60A5FA" fill-opacity="0.7" stroke="#fff" stroke-width="0.8"/>';
+      s += '<circle cx="' + tx(cs.x) + '" cy="' + (ty(cs.y)-5) + '" r="4" fill="#1FA2D6" stroke="#fff" stroke-width="1.2"/>';
     }
     // Hot sensor squares
     for (var i = 0; i < HOT_SENSORS.length; i++) {
       var hs = HOT_SENSORS[i];
-      s += '<rect x="' + (tx(hs.x)-2.5) + '" y="' + (ty(hs.y)-2.5) + '" width="5" height="5" rx="1" fill="#F97316" fill-opacity="0.6" stroke="#fff" stroke-width="0.8"/>';
+      s += '<rect x="' + (tx(hs.x)-4) + '" y="' + (ty(hs.y)-4) + '" width="8" height="8" rx="1" fill="#EE6B2F" stroke="#fff" stroke-width="1.2"/>';
     }
     // AC units (base, muted)
     for (var i = 0; i < ACS.length; i++) {
       var ac = ACS[i];
       var ox = ac.side === 'L' ? AoxL : AoxR;
       var ax = tx(ac.x)+ox, ay = ty(ac.y)-AH/2;
-      s += '<rect x="' + ax + '" y="' + ay + '" width="' + AW + '" height="' + AH + '" rx="2" fill="#94A3B8" fill-opacity="0.65" stroke="#8899AB" stroke-width="0.8"/>';
-      s += '<text x="' + (ax+AW/2) + '" y="' + (ay+AH/2+2) + '" font-size="5" fill="#fff" text-anchor="middle" font-weight="700">' + ac.id + '</text>';
+      s += '<rect x="' + ax + '" y="' + ay + '" width="' + AW + '" height="' + AH + '" rx="3" fill="#FFFFFF" stroke="#7F939E" stroke-width="1.2"/>';
+      rackText += '<text x="' + (ax+AW/2) + '" y="' + (ay+AH/2+4) + '" font-size="11.5" fill="#1F3640" text-anchor="middle">' + ac.id + '</text>';
     }
+    // 问题区域：同一位置的多个问题只画一层，取最重的颜色
+    var regions = [], byKey = {};
+    function addRegion(key, p, box) {
+      if (!byKey[key]) { byKey[key] = { box: box, pids: [], sev: 'yellow' }; regions.push(byKey[key]); }
+      byKey[key].pids.push(p.id);
+      if (p.sev === 'red') byKey[key].sev = 'red';
+    }
+    PROBLEMS.forEach(function(p) {
+      (p.rects || []).forEach(function(rc) {
+        addRegion([rc.x1, rc.y1, rc.x2, rc.y2].join(), p, { x: tx(rc.x1), y: ty(rc.y2), w: (rc.x2-rc.x1)*scX, h: (rc.y2-rc.y1)*scY });
+      });
+      var ac2 = p.acId && getAcById(p.acId);
+      if (ac2) addRegion(ac2.id, p, { x: tx(ac2.x) + (ac2.side==='L' ? AoxL : AoxR) - 3, y: ty(ac2.y)-AH/2-3, w: AW+6, h: AH+6 });
+    });
+    regions.sort(function(a, b) { return (a.sev === 'red') - (b.sev === 'red'); });
+    regions.forEach(function(g) {
+      var col = g.sev === 'red' ? '#C93030' : '#E06C00';
+      s += '<rect class="diag-region" data-pid="' + g.pids[0] + '" data-pids="' + g.pids.join(' ') + '" data-fop="0.16" data-sw="2"'
+         + ' x="' + g.box.x + '" y="' + g.box.y + '" width="' + g.box.w + '" height="' + g.box.h + '" rx="4"'
+         + ' fill="' + col + '" fill-opacity="0.16" stroke="' + col + '" stroke-width="2"'
+         + ' stroke-dasharray="' + (g.sev === 'red' ? 'none' : '6 3') + '" style="cursor:pointer"/>';
+    });
+
+    s += rackText;
     // Cold aisle labels
     for (var i = 0; i < COLD_LABELS.length; i++) {
       var lb = COLD_LABELS[i];
-      s += '<text x="' + tx(lb.x) + '" y="' + (ty(lb.y)+14) + '" font-size="5.5" fill="#3B82F6" text-anchor="middle" font-weight="600" opacity="0.85">' + lb.text + '</text>';
-    }
-
-    // Problem overlays: render yellow first (so red is on top)
-    var sorted = PROBLEMS.slice().sort(function(a,b){
-      return a.sev==='yellow'&&b.sev==='red' ? -1 : a.sev==='red'&&b.sev==='yellow' ? 1 : 0;
-    });
-    for (var i = 0; i < sorted.length; i++) {
-      var p = sorted[i];
-      var col = p.sev === 'red' ? '#DC2626' : '#D97706';
-      var fop = p.sev === 'red' ? '0.2' : '0.15';
-      var sw  = p.sev === 'red' ? '1.5' : '1.5';
-      var da  = p.sev === 'red' ? 'none' : '5 2.5';
-      if (p.rects) {
-        for (var j = 0; j < p.rects.length; j++) {
-          var rc = p.rects[j];
-          // y2 > y1 in room coords → ty(y2) < ty(y1) in SVG (flipped)
-          var svgTop = ty(rc.y2), rch = (rc.y2-rc.y1)*scY, rcw = (rc.x2-rc.x1)*scX;
-          s += '<rect class="diag-region" data-pid="' + p.id + '" data-fop="' + fop + '" data-sw="' + sw + '"'
-             + ' x="' + tx(rc.x1) + '" y="' + svgTop + '" width="' + rcw + '" height="' + rch + '" rx="4"'
-             + ' fill="' + col + '" fill-opacity="' + fop + '" stroke="' + col + '" stroke-width="' + sw + '"'
-             + ' stroke-dasharray="' + da + '" style="cursor:pointer"/>';
-        }
-      }
-      if (p.acId) {
-        var ac2 = getAcById(p.acId);
-        if (ac2) {
-          var ox2 = ac2.side==='L' ? AoxL : AoxR;
-          var ax2 = tx(ac2.x)+ox2-4, ay2 = ty(ac2.y)-AH/2-4;
-          s += '<rect class="diag-region" data-pid="' + p.id + '" data-fop="0.25" data-sw="2.5"'
-             + ' x="' + ax2 + '" y="' + ay2 + '" width="' + (AW+8) + '" height="' + (AH+8) + '" rx="5"'
-             + ' fill="' + col + '" fill-opacity="0.25" stroke="' + col + '" stroke-width="2.5"'
-             + ' style="cursor:pointer"/>';
-        }
-      }
+      s += '<text x="' + tx(lb.x) + '" y="' + (ty(lb.y)+17) + '" font-size="12" fill="#075E80" text-anchor="middle">' + lb.text + '</text>';
     }
 
     // Problem badges (numbered circles)
     for (var i = 0; i < PROBLEMS.length; i++) {
       var p = PROBLEMS[i];
-      var col = p.sev === 'red' ? '#DC2626' : '#D97706';
+      var col = p.sev === 'red' ? '#C93030' : '#E06C00';
       var bdgX, bdgY;
       if (p.bx !== undefined) {
-        bdgX = tx(p.bx); bdgY = ty(p.by);
+        bdgX = tx(p.bx); bdgY = ty(p.by) - (p.titleMatch.indexOf('冷通道') > 0 ? 5 : 0);
       } else if (p.acId) {
         var ac3 = getAcById(p.acId);
         if (ac3) {
           var ox3 = ac3.side==='L' ? AoxL : AoxR;
           bdgX = tx(ac3.x) + ox3 + AW/2;
-          bdgY = ty(ac3.y) - AH/2 - 9;
+          bdgY = ty(ac3.y) - AH/2 - 8;
         }
       }
       if (bdgX !== undefined) {
-        s += '<circle class="diag-badge" data-pid="' + p.id + '" cx="' + bdgX + '" cy="' + bdgY + '" r="6" fill="' + col + '" stroke="#fff" stroke-width="1.2" style="cursor:pointer"/>';
-        s += '<text x="' + bdgX + '" y="' + (bdgY+2.5) + '" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">' + p.n + '</text>';
+        s += '<circle class="diag-badge" data-pid="' + p.id + '" cx="' + bdgX + '" cy="' + bdgY + '" r="9.5" fill="' + col + '" stroke="#fff" stroke-width="1.5" style="cursor:pointer"/>';
+        s += '<text x="' + bdgX + '" y="' + (bdgY+4.2) + '" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">' + p.n + '</text>';
       }
     }
 
@@ -2002,7 +1967,7 @@ renderBarTrend('trendEta', [
       var sevBadge  = badgesDiv.querySelector('.badge-red, .badge-yellow');
       var confBadge = badgesDiv.querySelector('.badge-gray');
       var sevText   = sevBadge ? sevBadge.textContent.trim() : (p.sev === 'red' ? '红色' : '黄色');
-      var bgColor   = p.sev === 'red' ? '#DC2626' : '#D97706';
+      var bgColor   = p.sev === 'red' ? '#C93030' : '#E06C00';
 
       // 1. Build merged badge: [编号 | 等级]
       var merged = document.createElement('span');
@@ -2030,13 +1995,14 @@ renderBarTrend('trendEta', [
     }
   }
 
-  function highlightPid(pid) {
+  function highlightPid(pid, all) {
+    var pids = all || [pid];
     var regions = svgEl.querySelectorAll('.diag-region');
     for (var i = 0; i < regions.length; i++) {
       var el = regions[i];
-      if (el.getAttribute('data-pid') === pid) {
-        el.setAttribute('fill-opacity', '0.4');
-        el.setAttribute('stroke-width', '2.5');
+      if (el.getAttribute('data-pids').split(' ').some(function(x) { return pids.indexOf(x) >= 0; })) {
+        el.setAttribute('fill-opacity', '0.3');
+        el.setAttribute('stroke-width', '3');
         el.setAttribute('stroke-opacity', '1');
       } else {
         el.setAttribute('fill-opacity', '0.04');
@@ -2046,18 +2012,17 @@ renderBarTrend('trendEta', [
     var badges = svgEl.querySelectorAll('.diag-badge');
     for (var i = 0; i < badges.length; i++) {
       var el = badges[i];
-      if (el.getAttribute('data-pid') === pid) {
-        el.setAttribute('r', '12');
+      if (pids.indexOf(el.getAttribute('data-pid')) >= 0) {
+        el.setAttribute('r', '11');
         el.setAttribute('opacity', '1');
       } else {
         el.setAttribute('opacity', '0.3');
       }
     }
-    var p = getProblemById(pid);
-    if (p) {
-      var card = findCardEl(p);
+    pids.forEach(function(x) {
+      var p = getProblemById(x), card = p && findCardEl(p);
       if (card) card.classList.add('diag-map-active');
-    }
+    });
   }
 
   function clearHighlight() {
@@ -2071,7 +2036,7 @@ renderBarTrend('trendEta', [
     }
     var badges = svgEl.querySelectorAll('.diag-badge');
     for (var i = 0; i < badges.length; i++) {
-      badges[i].setAttribute('r', '6');
+      badges[i].setAttribute('r', '9.5');
       badges[i].setAttribute('opacity', '1');
     }
     var cards = document.querySelectorAll('.dx-card.diag-map-active');
@@ -2103,7 +2068,8 @@ renderBarTrend('trendEta', [
           var pid = el.getAttribute('data-pid');
           lastHoveredPid = pid;
           var p = getProblemById(pid);
-          if (p) { highlightPid(pid); showMapTip(e, p.tip); }
+          var all = (el.getAttribute('data-pids') || pid).split(' ');
+          if (p) { highlightPid(pid, all); showMapTip(e, all.map(function(x) { return getProblemById(x).tip; }).join('\n')); }
         });
         // Set pendingClickPid on mousedown — this survives mouseleave
         el.addEventListener('mousedown', function() {
@@ -2142,21 +2108,7 @@ renderBarTrend('trendEta', [
         if (card) {
           card.classList.add('open');
           card.classList.add('diag-map-active');
-          var rightPanel = document.querySelector('.diag-right-cards');
-          if (rightPanel && rightPanel.contains(card)) {
-            requestAnimationFrame(function() {
-              // Right panel uses page scroll (sticky left sidebar pattern)
-              var main = document.querySelector('.main');
-              var scrollContainer = (main && main.scrollHeight > main.clientHeight) ? main : document.documentElement;
-              var containerRect = scrollContainer === main ? main.getBoundingClientRect() : { top: 0 };
-              var cardRect = card.getBoundingClientRect();
-              var currentScroll = scrollContainer.scrollTop;
-              var target = currentScroll + (cardRect.top - containerRect.top) - 20;
-              scrollContainer.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-            });
-          } else {
-            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
+          requestAnimationFrame(function() { scrollIssue(card, 48); });
           setTimeout(function() { card.classList.remove('diag-map-active'); }, 2000);
         }
       });
@@ -2185,11 +2137,7 @@ renderBarTrend('trendEta', [
 @keyframes spin { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }
 
 /* ===== Location Map ===== */
-.loc-map-section {
-  background:var(--bg-card); border-radius:var(--radius-lg);
-  box-shadow:var(--shadow-card); border:1px solid var(--border-light);
-  padding:18px 22px;
-}
+.loc-map-section { background:var(--bg-card); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); padding:12px 16px; }
 #locMapSection:fullscreen {
   display:flex; flex-direction:column;
   width:100%; min-height:100vh; box-sizing:border-box;
@@ -2197,22 +2145,14 @@ renderBarTrend('trendEta', [
 }
 #locMapSection:fullscreen .loc-map-viewport {
   flex:1;
-  min-height:min(70vh, 720px);
-  height:auto;
+  min-height:0; aspect-ratio:auto;
 }
-.loc-map-header {
-  display:flex; flex-direction:column; align-items:stretch;
-  gap:8px; margin-bottom:12px;
-}
+.loc-map-header { display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
 .loc-map-top-row {
   display:flex; align-items:center; justify-content:space-between;
   gap:12px; flex-wrap:wrap;
 }
-.loc-map-title {
-  font-size:13px; font-weight:600; color:var(--text-primary);
-  display:flex; align-items:center; gap:6px;
-}
-.loc-map-hint { font-size:11px; color:var(--text-hint); line-height:1.5; }
+.loc-map-title { font-size:15px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:6px; }
 .loc-map-toolbar {
   display:inline-flex; align-items:center; gap:4px;
   flex-shrink:0;
@@ -2241,23 +2181,13 @@ renderBarTrend('trendEta', [
   outline:2px solid var(--primary);
   outline-offset:2px;
 }
-.loc-map-zoom-label {
-  font-size:11px; font-weight:600;
-  color:var(--text-hint);
-  min-width:40px;
-  text-align:center;
-  user-select:none;
-}
-.loc-map-tool-text { font-size:11px; font-weight:600; padding:0 10px; }
+.loc-map-zoom-label { font-size:12px; color:var(--text-secondary); min-width:40px; text-align:center; user-select:none; }
+.loc-map-tool-text { font-size:13px; font-weight:400; padding:0 10px; }
 .loc-map-tool-fs svg { display:block; }
-.loc-map-wrap {
-  position:relative; border-radius:var(--radius);
-  border:1px solid var(--border-light); overflow:hidden; background:#F3F6FA;
-}
+.loc-map-wrap { position:relative; border-radius:var(--radius); overflow:hidden; background:#E4EAEC; }
 .loc-map-viewport {
   position:relative;
-  height: 100%;
-  min-height:300px;
+  aspect-ratio:816 / 600;
   overflow:hidden;
   cursor:grab;
   touch-action:none;
@@ -2265,30 +2195,21 @@ renderBarTrend('trendEta', [
   -webkit-user-select:none;
 }
 .loc-map-viewport.is-panning { cursor:grabbing; }
-.loc-map-zoom-inner {
-  transform-origin:0 0;
-  will-change:transform;
-}
-.loc-map-zoom-inner svg { display:block; width:100%; height:auto; }
-.loc-map-legend {
-  display:flex; align-items:center; gap:18px; padding:9px 0 0;
-  font-size:11px; color:var(--text-secondary); flex-wrap:wrap;
-}
+.loc-map-zoom-inner { transform-origin:0 0; will-change:transform; height:100%; }
+.loc-map-zoom-inner svg { display:block; width:100%; height:100%; }
+.loc-map-legend { display:flex; align-items:center; gap:18px; padding:10px 0 0; font-size:12px; color:var(--text-secondary); flex-wrap:wrap; }
 .loc-leg-item { display:flex; align-items:center; gap:5px; }
 .loc-leg-swatch { width:14px; height:8px; border-radius:2px; flex-shrink:0; }
 .loc-map-tip {
   position:absolute; pointer-events:none;
-  background:rgba(7,27,46,.92); color:#fff;
-  padding:9px 13px; border-radius:8px; font-size:12px; line-height:1.65;
-  white-space:pre; max-width:280px; z-index:20;
+  background:#fff; color:var(--text-primary); border:1px solid var(--border);
+  padding:8px 12px; border-radius:var(--radius); font-size:13px; line-height:1.6;
+  white-space:pre-line; width:max-content; max-width:280px; z-index:20;
   opacity:0; transition:opacity .12s;
-  box-shadow:0 4px 12px rgba(0,0,0,.25);
+  box-shadow:0 4px 16px rgba(31,37,77,.16);
 }
 .loc-map-tip.show { opacity:1; }
-.dx-card.diag-map-active {
-  outline:2px solid var(--primary); outline-offset:2px;
-  box-shadow:0 0 0 5px rgba(30,64,175,.09), var(--shadow-card);
-}
+.dx-card.diag-map-active { background:var(--primary-light); }
 /* Merged number+severity badge on cards */
         .merged-sev-badge {
           display:inline-flex; align-items:center; justify-content:center;
@@ -2296,7 +2217,7 @@ renderBarTrend('trendEta', [
           flex-shrink:0; font-family:inherit;
         }
         .merged-sev-badge .msb-num {
-          font-size:11px; font-weight:800; color:#fff;
+          font-family:var(--num); font-size:13px; font-weight:700; color:#fff;
         }
 /* Confidence badge when placed in meta row */
 .conf-badge-meta {
@@ -2304,7 +2225,7 @@ renderBarTrend('trendEta', [
   font-size:11px; padding:1px 7px; border-radius:8px;
 }
 /* SVG floor-plan font consistency */
-#diagMapSvg text { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }
+#diagMapSvg text { font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif; pointer-events:none; }
 
 /* ===== Doc Panel ===== */
 .doc-panel-overlay {
@@ -2398,7 +2319,8 @@ renderBarTrend('trendEta', [
   font-size:12px; font-weight:600; box-shadow:0 2px 10px rgba(0,0,0,.25);
   transition:all .15s; letter-spacing:.3px;
 }
-.doc-toggle:hover { background:#1E40AF; }
+.doc-toggle:hover { background:#0062D6; }
+body:not(.annotation-mode) .doc-toggle { display:none; }
 </style>
 <button class="anno-toggle" onclick="document.body.classList.toggle('annotation-mode'); initAnnoVersionFilter();">批注</button>
 
@@ -2451,7 +2373,7 @@ renderBarTrend('trendEta', [
       var dd2 = String(d.getDate()).padStart(2,'0');
       list.push({ label: yyyy+'-'+mm+'-'+dd2+' '+a[1], type: a[2] });
     });
-    return list;
+    return list.sort(function(a, b) { return a.label < b.label ? 1 : -1; });
   })();
 
   function renderPage() {
@@ -2479,7 +2401,7 @@ renderBarTrend('trendEta', [
         var badge = document.createElement('span');
         badge.textContent = rec.type;
         badge.style.cssText = 'font-size:11px;padding:1px 6px;border-radius:10px;flex-shrink:0;' +
-          (rec.type==='手动' ? 'background:#FEF3C7;color:#92400E;' : 'background:#EFF6FF;color:#1D4ED8;');
+          (rec.type==='手动' ? 'background:var(--warning-light);color:var(--warning-text);' : 'background:var(--primary-light);color:var(--link);');
         item.appendChild(labelSpan);
         item.appendChild(badge);
         item.onclick = function(e) {
@@ -2526,24 +2448,6 @@ renderBarTrend('trendEta', [
     if (sel && !sel.contains(e.target)) closeReportDropdown();
   });
 })();
-
-function toggleRoomDropdown(e) {
-  e.stopPropagation();
-  var dd = document.getElementById('roomDropdown');
-  dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
-}
-function selectRoom(e, label, sealMode) {
-  e.stopPropagation();
-  document.getElementById('diagRoomLabel').textContent = label;
-  document.getElementById('roomDropdown').style.display = 'none';
-  var isNone = (sealMode === 'none');
-  document.getElementById('noSealState').style.display = isNone ? 'flex' : 'none';
-  document.getElementById('diagMainContent').style.display = isNone ? 'none' : '';
-}
-document.addEventListener('click', function() {
-  var dd = document.getElementById('roomDropdown');
-  if (dd) dd.style.display = 'none';
-});
 
 function initAnnoVersionFilter() {
   var bar = document.getElementById('annoFilterBar');

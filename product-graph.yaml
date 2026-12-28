@@ -205,7 +205,7 @@ pages:
     nav_label: 机房总览
     nav_group: 机房能效优化
     domain: room_opt
-    version: v1.9
+    version: v3.2
     role: entry
   - id: page.room_flex_opt
     file: 机房寻优-柔性寻优.html
@@ -228,7 +228,7 @@ pages:
     nav_label: 机房智能诊断
     nav_group: 机房能效优化
     domain: room_diagnosis
-    version: v1.9
+    version: v3.2
     role: entry
 
   # —— 节能评估 ——
@@ -820,13 +820,14 @@ requirements:
       - 机房寻优-机房模型校验.html
       - 机理模型训练.html
       - 机房总览.html
+      - 机房智能诊断.html
       - 机房寻优-内置3D交互预览.html
       - 机房寻优-柔性寻优.html
       - 机房寻优-加减机寻优.html
-    upstream: [req.v28.room_opt_viz_detail, req.v28.room_opt_metric_trend, req.v28.room_opt_explainability, req.v29.terminal_sim_opt, req.v31.boundary_rules]
+    upstream: [req.v19.room_diagnosis, req.v28.room_opt_viz_detail, req.v28.room_opt_metric_trend, req.v28.room_opt_explainability, req.v29.terminal_sim_opt, req.v31.boundary_rules]
     downstream: [req.v32.opt_failure, req.v33.joint_chw_temp_opt, req.v33.ahu_terminal_opt]
     algo_vs_ui: ui_only
-    notes: "v3.2 需求 01（需求池 #138）。机房图形化配置、柔性与全局寻优合为一项。配置页维护设备、属性、通道和气流组织，未建档时可按排布置示意柜，二维布局可直接预览 3D。两类寻优按机房读取已保存布局。每次进入默认 3D 和热力图。侧栏、原型导航和旧文件默认进入对应 3D 页签，另保留旧版对照及指定失败案例。"
+    notes: "v3.2 需求 01（需求池 #138）。机房图形化配置、柔性与全局寻优合为一项。配置页维护设备、属性、通道和气流组织，未建档时可按排布置示意柜，二维布局可直接预览 3D。两类寻优按机房读取已保存布局。每次进入默认 3D 和热力图。侧栏、原型导航和旧文件默认进入对应 3D 页签，另保留旧版对照及指定失败案例。机房智能诊断与寻优页统一样式并共用页签，有效数据不到一半时不给分，显示「数据不足」，见 PRD §3.11。"
 
   - id: req.v32.liquid_cooling_opt
     version: v3.2
@@ -878,7 +879,7 @@ requirements:
     domain: cold_station_opt
     prd_path: 04-需求文档/AI节能v3.2 版本/05-寻优失败原因分析/05-寻优失败原因分析需求文档.md
     prototype_pages: [冷站柔性调优.html, 冷站全局寻优.html, 冷站长周期寻优.html, 机房寻优-柔性寻优.html, 机房寻优-加减机寻优.html, 机房寻优-内置3D交互预览.html]
-    upstream: [req.v31.cold_opt_page_refresh, req.v31.long_period_page, req.v32.room_opt_3d, req.v31.boundary_rules, req.v32.opt_continue]
+    upstream: [req.v31.cold_opt_page_refresh, req.v31.long_period_page, req.v32.room_opt_3d, req.v31.boundary_rules, req.v32.opt_continue, req.v32.tower_count]
     downstream: []
     algo_vs_ui: ui_only
     notes: "v3.2 需求 05（需求池 #139）。覆盖冷站和机房五类寻优。按 v3.1 及以前规则和本版修改的冷站规则，在原位置解释问题和处理建议。部分恢复中断连续失败，不更新最近成功，保留剩余风险。回看只读，按所选轮次查找此前的正式成功记录。执行另列。当前适用 219 条，另存 35 条未定专项备查。机房原页面的正常状态用 ?legacy=1 打开。冷水主机启停反馈与功率对不上时，长周期是否继续计算待定。"
@@ -904,6 +905,17 @@ requirements:
     downstream: [req.v32.opt_continue, req.v33.joint_chw_temp_opt]
     algo_vs_ui: mixed
     notes: "v3.2 需求 08（需求池 #143）。频率设定写成功后，继续核对水泵和冷却塔的实际频率。固定偏差不超过 3 Hz 时修正写入值后继续调节，未跟随的按实际频率固定、不写频率并提醒现场检查，其他设备照常寻优，证据不足时标为待判断。寻优记录写明跟随情况。判断见 07 下发回读 DSP-14，写入值见 07 智控下发 DSP-15，可调范围见 05 ADM-07，自身频率越界见 07 冷站 SAF-11。"
+
+  - id: req.v32.tower_count
+    version: v3.2
+    status: 待评审
+    domain: cold_station_opt
+    prd_path: 04-需求文档/AI节能v3.2 版本/09-冷却塔开机台数不再受制冷单元数限制/09-冷却塔开机台数不再受制冷单元数限制需求文档.md
+    prototype_pages: [冷站全局寻优.html, 冷站长周期寻优.html]
+    upstream: [req.v30.analog_output_mode]
+    downstream: [req.v32.opt_failure]
+    algo_vs_ui: algo_only
+    notes: "v3.2 需求 09（需求池 #145）。停用修枝规则 L1-R07，全局寻优和长周期策略库不再按制冷单元数或额定流量排除开机冷却塔较少的组合。排热能力由仿真判断，冷却塔平均流量、逼近度、冷却水总管温差等超限的方案淘汰。冷却塔数量上下限（L1-R09）、连通性和一对一同开同关不变。页面布局不变，只改失败提示 051 的文字。规则见 05 修枝规则 v3.2。"
 
   - id: req.v32.verify_linkage
     version: v3.2
@@ -1167,7 +1179,7 @@ requirements:
       - 机房总览.html
       - 机房寻优-创建机房模型.html
     upstream: []
-    downstream: []
+    downstream: [req.v32.room_opt_3d]
     algo_vs_ui: mixed
     notes: 双层诊断+三大检测+报告页；通道封闭模式影响诊断可用性
 
@@ -1433,7 +1445,7 @@ requirements:
     shared_components:
       - components/analog-rule-table.js
     upstream: [req.v30.cold_station_config, req.v23.l0_l1_confidence]
-    downstream: [req.v30.boundary_search, req.v33.joint_chw_temp_opt]
+    downstream: [req.v30.boundary_search, req.v33.joint_chw_temp_opt, req.v32.tower_count]
     algo_vs_ui: mixed
     notes: 版本清单 v3.0 需求 7。放开「同类水泵必须同频」：三个冷站寻优页模拟量寻优规则表按行选输出方式（全部相同 / 组内相同 / 不同输出）+ 最大偏差（不同输出时同一比较范围最高−最低上限，单位跟行，留空不限；水泵、冷却塔按管路分组比，冷机出水温度按整行），规则表由共享组件渲染、三页同结构并补齐行；编码「窗口起点 + 有界偏移」不用罚分，删 2 Hz 硬编码；全局 / 长周期策略库先同后异两段；柔性收拢；仿真并联泵出水判定（联立取原始流量、出水临界压差、PUMP_FLOW_INSUFFICIENT）与压差参考流量改为额定流量之和；同步 v2.3 开机组合修枝（L1-R10/R11 容量口径、探针 1/2、H-R03 可互换、新增 L1-R13 / H-R04）；冷站仿真对比模拟量「分设备」逐台输入；下发、结果展示、寻优器沿用现有功能不改。存量配置保持现网行为（水泵全部相同，冷机 / 冷却塔不同输出不限）。
 
@@ -1665,6 +1677,14 @@ edges:
     to: req.v32.freq_follow
     rel: enhances
     note: 写入值不超出本轮生效边界，未跟随设备自身频率越界不淘汰候选方案。
+  - from: req.v30.analog_output_mode
+    to: req.v32.tower_count
+    rel: enhances
+    note: 在开机组合修枝中停用塔数不少于单元数的限制。
+  - from: req.v32.tower_count
+    to: req.v32.opt_failure
+    rel: enhances
+    note: 失败提示 051 改为冷却塔台数低于最低要求。
   - from: req.v32.freq_follow
     to: req.v32.opt_continue
     rel: enhances
@@ -1689,6 +1709,10 @@ edges:
     to: req.v32.opt_failure
     rel: enhances
     note: 提示当轮生效边界冲突时核对相关对象及规则。
+  - from: req.v19.room_diagnosis
+    to: req.v32.room_opt_3d
+    rel: enhances
+    note: 机房智能诊断沿用原诊断规则，统一样式并增加数据不足不给分。
   - from: req.v32.room_opt_3d
     to: req.v32.opt_failure
     rel: enhances

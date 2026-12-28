@@ -54,7 +54,7 @@ window.OptFailureExamples = Object.freeze({
     {"id":48,"group":5,"scope":"gl","state":"寻优失败","level":"bad","action":"","problem":"当前运行且不可调节的制冷单元台数已超过允许上限。","advice":"请核对现场开机情况及设备控制归属。"},
     {"id":49,"group":5,"scope":"gl","state":"方案受限","level":"warn","action":"","problem":"当前制冷单元没有满足要求的冷冻泵组合。","advice":"请检查冷冻泵可用台数、额定流量和管路关系。"},
     {"id":50,"group":5,"scope":"gl","state":"方案受限","level":"warn","action":"","problem":"当前制冷单元没有满足要求的冷却泵组合。","advice":"请检查冷却泵可用台数、额定流量和管路关系。"},
-    {"id":51,"group":5,"scope":"gl","state":"方案受限","level":"warn","action":"","problem":"当前可用冷却塔数量或容量无法满足制冷单元要求。","advice":"请核对冷却塔投入状态和额定流量。"},
+    {"id":51,"group":5,"scope":"gl","state":"方案受限","level":"warn","action":"","problem":"当前组合开机冷却塔只有 2 台，最低运行要求为 3 台。","advice":"请检查其余冷却塔的故障、检修及投入状态。"},
     {"id":52,"group":5,"scope":"gl","state":"寻优失败","level":"bad","action":"","problem":"当前系统需要二次泵供水，但没有可用的二次泵。","advice":"请检查二次泵运行、故障及投入状态。"},
     {"id":53,"group":5,"scope":"gl","state":"方案受限","level":"warn","action":"","problem":"CH01 与配套水泵要求同时启停，当前组合无法满足。","advice":"请核对一对一连接关系和两台设备的可用状态。"},
     {"id":54,"group":5,"scope":"gl","state":"方案受限","level":"warn","action":"","problem":"当前组合中，P01 开启后没有对应的运行制冷单元。","advice":"请核对水泵与制冷单元的配套关系。"},
