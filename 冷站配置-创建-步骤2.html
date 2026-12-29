@@ -843,7 +843,7 @@ const unitCount=Number(draft.units)||6, air=draft.systemType==='air';
 const includes=draft.includes||[], has=x=>includes.includes(x), name=draft.name||'新建冷水系统';
 let baseSnapshot=null, pendingSave=null, afterSave=null, leaveTarget='';
 
-const groupTypes=[{key:'unit',label:'制冷单元',device:['ch','hx']},{key:'freeze',label:'并联冷冻水泵管路',device:['fp']},...(!air?[{key:'cool',label:'并联冷却水泵管路',device:['cp']},{key:'tower',label:'并联冷却塔管路',device:['ct']}]:[]),...(has('二次泵')?[{key:'second',label:'并联二次泵管路',device:['sp']}]:[]),...(has('蓄冷罐')?[{key:'tank',label:'蓄冷罐组',device:['tk']}]:[])].filter(x=>!ColdStationLiquid.isDirect||['tower','cool'].includes(x.key)).concat(ColdStationLiquid.arch?[{key:'cdu',label:'并联 CDU 管路',device:['cdu']}]:[]);
+const groupTypes=[{key:'unit',label:'制冷单元',device:['ch','hx']},{key:'freeze',label:'并联冷冻水泵管路',device:['fp']},...(!air?[{key:'cool',label:'并联冷却水泵管路',device:['cp']},{key:'tower',label:'并联冷却塔管路',device:['ct']}]:[]),...(has('二次泵')?[{key:'second',label:'并联二次泵管路',device:['sp']}]:[]),...(has('蓄冷罐')?[{key:'tank',label:'蓄冷罐组',device:['tk']}]:[])].concat(ColdStationLiquid.arch?[{key:'cdu',label:'并联 CDU 管路',device:['cdu']}]:[]);
 const attrDefs=Store.groupDefs();
 const kindNames={ch:air?'风冷冷水机组':'冷水主机',hx:'板换',fp:'冷冻水泵',cp:'冷却水泵',ct:'冷却塔',sp:'二次泵',tk:'蓄冷罐',cdu:'CDU'};
 let allDevices=[], devices=[], state={groups:[],relations:[]};
@@ -853,7 +853,9 @@ function defaults(type){ return Object.fromEntries((attrDefs[type]||[]).filter(d
 function initialTopology(){if(draft.topology)return draft.topology;if(isNewConfiguration||!devices.length)return {groups:[],relations:[]};try{return Store.createTopology({...draft,devices});}catch{return {groups:[],relations:[]};}}
 let sequence=100;
 function newGroup(type,number,members,automatic=false){return {id:type+'-'+number,name:typeByKey(type).label+' '+(type==='cdu'?String(number).padStart(2,'0'):number),...(type==='cdu'?{end:''}:{}),type,slot:String(number),members,attrs:defaults(type),originalAttrs:defaults(type),auto:automatic};}
-const relDefs=[{key:'freeze',label:'冷冻侧供水',from:'freeze',to:'unit'},...(!air?[{key:'cool',label:'冷却侧供水',from:'cool',to:'unit'},{key:'tower',label:'冷却塔供水',from:'tower',to:'cool'}]:[]),...(has('二次泵')?[{key:'second',label:'二次侧供水',from:'second',to:'freeze',readonly:true}]:[])].filter(x=>!ColdStationLiquid.isDirect||x.key==='tower');
+const relDefs=[{key:'freeze',label:'冷冻侧供水',from:'freeze',to:'unit'},...(!air?[{key:'cool',label:'冷却侧供水',from:'cool',to:'unit'},{key:'tower',label:'冷却塔供水',from:'tower',to:'cool'}]:[]),...(has('二次泵')?[{key:'second',label:'二次侧供水',from:'second',to:'freeze',readonly:true}]:[])];
+// 液冷没有制冷单元和冷冻水泵管路时为直供，只有冷却塔供水。
+function relDefsFor(groups){return ColdStationLiquid.direct({systemType:draft.systemType,topology:{groups}})?relDefs.filter(r=>r.key==='tower'):relDefs;}
 // 编辑、显示、生成始终按真实供水方向。仅在读取/提交时转换演示存储的反向邻接表，其他页面无需迁移。
 function reverseStored(key){return key==='cool'||key==='tower';}
 function transposeRelations(rows,original=[]){
@@ -1057,7 +1059,7 @@ function relPattern(r){const rows=list(r.from),cols=list(r.to);if(r.readonly)ret
  return '混合连接';}
 function renderRelations(){
  if(!state.groups.some(g=>g.type!=='cdu')){$('relationsContainer').innerHTML='<div class="empty-state">建好分组后，在这里用连接矩阵配置供水关系</div>';return;}
- $('relationsContainer').innerHTML=relDefs.map(r=>{const rows=list(r.from),cols=list(r.to),closed=collapsedSections.has('rel-'+r.key),pattern=relPattern(r),locked=readonly||r.readonly;
+ $('relationsContainer').innerHTML=relDefsFor(state.groups).map(r=>{const rows=list(r.from),cols=list(r.to),closed=collapsedSections.has('rel-'+r.key),pattern=relPattern(r),locked=readonly||r.readonly;
  const head=`<div class="section-head"><button class="section-toggle" data-action="toggle-section" data-key="rel-${r.key}" aria-expanded="${!closed}"><span class="chev">▾</span>${r.label}<span class="section-meta">${typeByKeyLabel(r.from)+' → '+typeByKeyLabel(r.to)}</span></button><span class="pattern-badge pattern-${{'母管制':'bus','一对一':'one','混合连接':'mix','未连接':'none'}[pattern]}">${pattern}</span>${r.readonly?'<span class="badge badge-green">自动生成 · 只读</span>':`<span class="mx-tools"><button class="action-link" data-action="mx-bulk" data-key="${r.key}" data-op="all">全部连通</button><button class="action-link" data-action="mx-bulk" data-key="${r.key}" data-op="one">按序号一对一</button><button class="action-link delete" data-action="mx-bulk" data-key="${r.key}" data-op="none">清空</button></span>`}</div>`;
  if(closed)return `<section class="section-block is-collapsed" id="relations-${r.key}">${head}</section>`;
  if(!rows.length||!cols.length)return `<section class="section-block" id="relations-${r.key}">${head}<div class="empty-state">${!rows.length?'暂无'+typeByKeyLabel(r.from):'暂无'+typeByKeyLabel(r.to)}，请先在分组配置中新增</div></section>`;
@@ -1216,15 +1218,18 @@ function leave(dest){leaveTarget=dest||Flow.LIST;if(!hasChanges()){location.href
 <script>
 // ---- 一键生成：按数量生成分组和供水关系，不自动分配设备；成员在分组的「关联设备」中关联。 ----
 const GEN_MAX=50;
-const GEN_PIPES=[['freeze','冷冻水泵管路'],...(!air?[['cool','冷却水泵管路'],['tower','冷却塔管路']]:[])].filter(([k])=>!ColdStationLiquid.isDirect||k!=='freeze'),PIPE_LABEL=Object.fromEntries(GEN_PIPES);
-const GEN_LINKS=[{key:'freeze',label:'冷冻侧连接',pipes:['freeze']},...(!air?[{key:'cool',label:'冷却侧连接',pipes:['cool']},{key:'tower',label:'冷却塔连接',pipes:['cool','tower']}]:[])].filter(l=>!ColdStationLiquid.isDirect||l.key==='tower');
+// 液冷可以不建制冷单元，填 0 时只生成冷却塔和冷却水泵管路。
+const GEN_MIN=ColdStationLiquid.arch&&!air?0:1;
+function noUnits(cfg){return GEN_MIN===0&&cfg.units===0;}
+const GEN_PIPES=[['freeze','冷冻水泵管路'],...(!air?[['cool','冷却水泵管路'],['tower','冷却塔管路']]:[])],PIPE_LABEL=Object.fromEntries(GEN_PIPES);
+const GEN_LINKS=[{key:'freeze',label:'冷冻侧连接',pipes:['freeze']},...(!air?[{key:'cool',label:'冷却侧连接',pipes:['cool']},{key:'tower',label:'冷却塔连接',pipes:['cool','tower']}]:[])];
 function seqOf(g){const n=Number(g.slot);if(Number.isInteger(n)&&n>0)return n;const m=String(g.id).match(/(\d+)$/);return m?Number(m[1]):Infinity;}
 function bySeq(a,b){return seqOf(a)-seqOf(b);}
-function defaultUnitCount(){const n=list('unit').length;if(n)return Math.min(n,GEN_MAX);return 1;}
+function defaultUnitCount(){const n=list('unit').length;if(n)return Math.min(n,GEN_MAX);return list('cool').length+list('tower').length?GEN_MIN:1;}
 // 对应管路选「全部一个」时只能母管制；冷却塔连接两端是冷却水泵管路和冷却塔管路。
-function linkForcedBy(key,cfg){if(ColdStationLiquid.isDirect)return cfg.coolCount!==cfg.towerCount?[cfg.coolCount===1?'cool':'tower']:[];return (GEN_LINKS.find(l=>l.key===key)?.pipes||[]).filter(p=>cfg[p]==='all');}
+function linkForcedBy(key,cfg){if(noUnits(cfg))return key==='tower'&&cfg.coolCount!==cfg.towerCount?[cfg.coolCount===1?'cool':'tower']:[];return (GEN_LINKS.find(l=>l.key===key)?.pipes||[]).filter(p=>cfg[p]==='all');}
 function linkMode(key,cfg){return linkForcedBy(key,cfg).length?'all':cfg[key+'Link'];}
-function targetCount(type,cfg){if(ColdStationLiquid.isDirect)return cfg[type+'Count'];if(type==='unit')return cfg.units;if(type==='second'||type==='tank')return 1;return cfg[type]==='all'?1:cfg.units;}
+function targetCount(type,cfg){if(noUnits(cfg))return cfg[type+'Count']||0;if(type==='unit')return cfg.units;if(type==='second'||type==='tank')return 1;return cfg[type]==='all'?1:cfg.units;}
 function edgeSet(s){const ids=new Set(s.groups.map(g=>g.id)),out=new Set();
  for(const r of s.relations)if(relDefs.some(d=>d.key===r.key&&!d.readonly)&&ids.has(r.from))for(const to of r.to)if(ids.has(to))out.add(r.key+'|'+r.from+'|'+to);
  if(relDefs.some(d=>d.key==='second'))for(const a of s.groups.filter(g=>g.type==='second'))for(const b of s.groups.filter(g=>g.type==='freeze'))out.add('second|'+a.id+'|'+b.id);
@@ -1251,7 +1256,7 @@ function planGeneration(cfg){
  const ids=new Set(groups.map(g=>g.id));
  const relations=overwrite?[]:copy(state.relations).filter(r=>ids.has(r.from)).map(r=>({...r,to:r.to.filter(id=>ids.has(id))}));
  const missing=[];
- for(const r of relDefs.filter(r=>!r.readonly)){
+ for(const r of relDefsFor(groups).filter(r=>!r.readonly)){
   const mode=linkMode(r.key,cfg),srcs=groups.filter(g=>g.type===r.from),tgts=groups.filter(g=>g.type===r.to);
   const rows=new Map(relations.filter(x=>x.key===r.key).map(x=>[x.from,x]));
   const occupied=new Set([...rows.values()].flatMap(x=>x.to));
@@ -1288,10 +1293,10 @@ function openGenerator(){
   +anno('data','生成方式与预览',['只补空保留已有分组、成员和连线，补缺组时取最小空缺序号。一对一只补两端都空的同号对。母管制按补组后的实际起点总数判断，单起点补齐空列，多起点只在补线前的空行与空列之间全连。','覆盖已有按数量重建，同类型同序号保留名称、成员和属性，删除多余分组时，仅检查分组及其成员设备的引用。','预览新增、删除、解除关联和仍未连接的项，确认后回填本页。二次侧自动全连。'])
   +anno('ux','确认生成',['确认后关闭弹窗并提示新增 / 删除数量；生成的分组和连线标「自动」，改名、改属性或改连线后去掉。分组按「制冷单元 1…N」「并联冷冻水泵管路 1…N」等命名。','没有要补或要改的内容时确认按钮置灰并说明；覆盖会删除被引用的分组时不能确认，并提示引用对象。','覆盖有删除时按钮为「确认覆盖」（红色）；取消不改页面内容。'])
   +anno('data','缺省值与下游数量',['新建安全边界的制冷单元数量上限缺省为投入的单元数，下限 1。','一对一时泵数量缺省等于单元数；母管制为单元数至单元数加 1，上限不超投入泵数；混合连接不给缺省。'],'需求文档 ·《冷站配置需求文档》§4.3、§7.4');
- const body=(ColdStationLiquid.isDirect?ColdStationLiquid.annotate('一键生成 · 分组配置','闭式塔直供只生成冷却塔和冷却水泵管路。分别填写 1～50 组，数量相同可按组号一对一。只补空保留已有成员和连线，覆盖前核对预览。'):annos)+`<div class="section-note">按数量生成分组和供水关系，不自动分配设备；成员在分组的「关联设备」中关联。混合拓扑可生成后在连接矩阵中调整特殊部分，或先手工建好特殊部分再选「只补空」。</div>
+ const body=(GEN_MIN===0?ColdStationLiquid.annotate('一键生成 · 制冷单元数量','末端为液冷 CDU 的水冷冷水系统，制冷单元数量可填 0。填 0 时只生成冷却塔和冷却水泵管路，两类管路分别填写 1～50 组，数量相同可按组号一对一，不同时按母管制。没有制冷单元、已有冷却塔或冷却水泵管路时缺省为 0。')+annos.replace('制冷单元数量填 1–50 的整数，缺省取已有制冷单元数，没有时取 1；','制冷单元数量填 0–50 的整数，缺省取已有制冷单元数；'):annos)+`<div class="section-note">按数量生成分组和供水关系，不自动分配设备；成员在分组的「关联设备」中关联。混合拓扑可生成后在连接矩阵中调整特殊部分，或先手工建好特殊部分再选「只补空」。</div>
 <div class="gen-form"><h3 class="gen-title">分组</h3>
-${ColdStationLiquid.isDirect?GEN_PIPES.map(([k,l])=>row(l+'数量',`<div class="num-step"><button type="button" class="num-btn" data-action="gen-step" data-target="gen-${k}-count" data-delta="-1" aria-label="减少${l}数量">−</button><input class="num-input" id="gen-${k}-count" data-gen-count inputmode="numeric" value="${list(k).length||1}" aria-label="${l}数量"><button type="button" class="num-btn" data-action="gen-step" data-target="gen-${k}-count" data-delta="1" aria-label="增加${l}数量">+</button></div><span class="field-error" id="gen-${k}-error"></span>`)).join(''):row('制冷单元数量',`<div class="num-step"><button type="button" class="num-btn" data-action="gen-step" data-delta="-1" aria-label="减少制冷单元数量">−</button><input id="genUnits" class="num-input" data-gen-count inputmode="numeric" autocomplete="off" value="${autoConfig.units}" aria-describedby="genUnitsErr"><button type="button" class="num-btn" data-action="gen-step" data-delta="1" aria-label="增加制冷单元数量">+</button></div><span class="gen-suffix">个</span><div class="gen-err" id="genUnitsErr" role="alert"></div>`,'genUnits')}
-${ColdStationLiquid.isDirect?'':GEN_PIPES.map(([k,l])=>row(l,seg(k,l,pipeOpts))).join('')}
+${row('制冷单元数量',`<div class="num-step"><button type="button" class="num-btn" data-action="gen-step" data-delta="-1" aria-label="减少制冷单元数量">−</button><input id="genUnits" class="num-input" data-gen-count inputmode="numeric" autocomplete="off" value="${autoConfig.units}" aria-describedby="genUnitsErr"><button type="button" class="num-btn" data-action="gen-step" data-delta="1" aria-label="增加制冷单元数量">+</button></div><span class="gen-suffix">个</span><div class="gen-err" id="genUnitsErr" role="alert"></div>`,'genUnits')}
+${GEN_PIPES.map(([k,l])=>row(l,seg(k,l,pipeOpts))).join('')}${GEN_MIN===0?GEN_PIPES.filter(([k])=>k!=='freeze').map(([k,l])=>row(l+'数量',`<div class="num-step"><button type="button" class="num-btn" data-action="gen-step" data-target="gen-${k}-count" data-delta="-1" aria-label="减少${l}数量">−</button><input class="num-input" id="gen-${k}-count" data-gen-count inputmode="numeric" value="${list(k).length||1}" aria-label="${l}数量"><button type="button" class="num-btn" data-action="gen-step" data-target="gen-${k}-count" data-delta="1" aria-label="增加${l}数量">+</button></div><span class="field-error" id="gen-${k}-error"></span>`)).join(''):''}
 ${has('二次泵')?row('二次泵管路','<span class="gen-fixed">1 个 · 自动连到全部冷冻水泵管路</span>'):''}${has('蓄冷罐')?row('蓄冷罐组','<span class="gen-fixed">1 个</span>'):''}
 <h3 class="gen-title">连接方式</h3>
 ${GEN_LINKS.map(l=>row(l.label,seg(l.key+'Link',l.label,linkOpts)+`<div class="gen-hint" id="genHint-${l.key}"></div>`)).join('')}
@@ -1302,25 +1307,30 @@ ${GEN_LINKS.map(l=>row(l.label,seg(l.key+'Link',l.label,linkOpts)+`<div class="g
  $('modalDialog').classList.add('gen-dialog');
  paintGenerator();
 }
+// 制冷单元填 0 时改填两类管路的数量，收起与制冷单元有关的选项。
+function paintUnitRows(zero){
+ const show=(sel,on)=>document.querySelectorAll('.gen-form '+sel).forEach(el=>{el.closest('.gen-row').style.display=on?'':'none';});
+ for(const sel of ['[name="gen-freeze"]','[name="gen-cool"]','[name="gen-tower"]','[name="gen-freezeLink"]','[name="gen-coolLink"]','.gen-fixed'])show(sel,!zero);
+ show('#gen-cool-count',zero);show('#gen-tower-count',zero);
+}
 // 选项或数量变化时重算预览、置灰受限选项并更新确认按钮。
 function paintGenerator(){
- if(!autoConfig||!$('genUnits')&&!$('gen-cool-count'))return;
- const cfg=autoConfig;let ok=true
- if(ColdStationLiquid.isDirect){
-  for(const [k] of GEN_PIPES){
+ if(!autoConfig||!$('genUnits'))return;
+ const cfg=autoConfig,raw=$('genUnits').value.trim();let ok=/^\d+$/.test(raw)&&+raw>=GEN_MIN&&+raw<=GEN_MAX;
+ $('genUnits').setAttribute('aria-invalid',String(!ok));$('genUnitsErr').textContent=ok?'':`请输入 ${GEN_MIN}–${GEN_MAX} 的整数`;
+ if(ok)cfg.units=Number(raw);
+ document.querySelectorAll('[data-action="gen-step"]').forEach(b=>{const id=b.dataset.target||'genUnits',n=+$(id).value+Number(b.dataset.delta);b.disabled=ok&&(n<(id==='genUnits'?GEN_MIN:1)||n>GEN_MAX);});
+ if(GEN_MIN===0)paintUnitRows(noUnits(cfg));
+ if(noUnits(cfg)){
+  for(const k of ['cool','tower']){
    const el=$('gen-'+k+'-count'),n=el.value.trim(),valid=/^\d+$/.test(n)&&+n>=1&&+n<=GEN_MAX
    $('gen-'+k+'-error').textContent=valid?'':'请输入 1～50 的整数'
    el.setAttribute('aria-invalid',String(!valid));cfg[k+'Count']=valid?+n:0;ok=ok&&valid
   }
- }else{
-  const raw=$('genUnits').value.trim();ok=/^\d+$/.test(raw)&&+raw>=1&&+raw<=GEN_MAX;
- $('genUnits').setAttribute('aria-invalid',String(!ok));$('genUnitsErr').textContent=ok?'':`请输入 1–${GEN_MAX} 的整数`;
- if(ok)cfg.units=Number(raw);
- document.querySelectorAll('[data-action="gen-step"]').forEach(b=>{const d=Number(b.dataset.delta);b.disabled=ok&&(+$(b.dataset.target||'genUnits').value+d<1||+$(b.dataset.target||'genUnits').value+d>GEN_MAX);});
  }
  for(const l of GEN_LINKS){const by=linkForcedBy(l.key,cfg),one=document.querySelector(`[name="gen-${l.key}Link"][value="one"]`),all=document.querySelector(`[name="gen-${l.key}Link"][value="all"]`);
   one.disabled=!!by.length;(by.length||cfg[l.key+'Link']==='all'?all:one).checked=true;
-  $('genHint-'+l.key).textContent=ColdStationLiquid.isDirect?(by.length?'两类管路数量不一致，可生成后在矩阵中调整连接。':''):by.length?by.map(p=>PIPE_LABEL[p]).join('、')+'选了「全部一个」，只能母管制':'';}
+  $('genHint-'+l.key).textContent=noUnits(cfg)?(by.length?'两类管路数量不一致，可生成后在矩阵中调整连接。':''):by.length?by.map(p=>PIPE_LABEL[p]).join('、')+'选了「全部一个」，只能母管制':'';}
  const btn=$('applyGenerate');
  if(!ok){lastPlan=null;$('generatePreview').innerHTML='<div class="gen-preview-head">生成预览</div><p class="gen-status">填写分组数量后显示预览</p>';btn.disabled=true;btn.textContent='确认生成';btn.className='btn btn-primary';$('genFoot').textContent='';return;}
  const plan=planGeneration(cfg);lastPlan=plan;
@@ -1406,7 +1416,7 @@ document.addEventListener('click',event=>{
  if(a==='annotations'){document.body.classList.toggle('annotation-mode');initAnnoVersionFilter();return;}
  if(a==='scene'){scene=el.dataset.scene;document.querySelectorAll('[data-scene]').forEach(b=>{b.classList.toggle('is-active',b===el);b.setAttribute('aria-pressed',b===el?'true':'false');});$('saveError').hidden=true;failedFrom=null;renderRelations();toast('保存演示：'+el.textContent);return;}
  if(a==='generate')return openGenerator();if(a==='close-modal')return closeModal();
- if(a==='gen-step'){const input=$(el.dataset.target||'genUnits');if(!input)return;const raw=input.value.trim(),base=/^\d+$/.test(raw)?Number(raw):autoConfig.units;input.value=String(Math.min(GEN_MAX,Math.max(1,base+Number(el.dataset.delta))));paintGenerator();return;}
+ if(a==='gen-step'){const input=$(el.dataset.target||'genUnits');if(!input)return;const raw=input.value.trim(),base=/^\d+$/.test(raw)?Number(raw):autoConfig.units;input.value=String(Math.min(GEN_MAX,Math.max(input.id==='genUnits'?GEN_MIN:1,base+Number(el.dataset.delta))));paintGenerator();return;}
  if(a==='step')return goStep(el.dataset.step);if(a==='cancel')return leave(Flow.LIST);
  if(a==='leave-discard'){const dest=leaveTarget||Flow.LIST;closeModal();discardAndLeave(dest);return;}
  if(a==='leave-save'){const dest=leaveTarget||Flow.LIST;closeModal();return save(()=>{location.href=dest;});}

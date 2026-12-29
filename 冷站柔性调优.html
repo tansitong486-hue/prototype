@@ -1931,7 +1931,7 @@
 
         <div id="sprayRuleBox" hidden>
           <div class="form-section">闭式塔喷淋泵开关</div>
-          <div class="anno anno-field" data-version="v3.2"><span class="anno-tag">字段说明</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 · 需求 02 §02.8</span><div class="anno-body"><p><b>关联模块：</b>规则配置 · 闭式塔喷淋泵开关</p><p>有闭式塔时显示，默认打开，与全局寻优各自配置。同一条并联冷却塔管路比较保持当前、全部湿式、全部干式，喷淋泵用电计入塔功率。关闭后保持当前干湿模式。</p><p><b>切为干式：</b>各在运塔都有有效的干式标准模型才比较。</p><p><b>切为湿式：</b>室外干球温度低于最低启动温度时不比较。</p><p><b>步长：</b>切换候选的频率等参数不超过寻优步长。</p><p><b>台数：</b>在运塔不变，可调风机开机数，最少 1 台。保持干式时，干式标准模型无效的塔风机台数不变，只调频率，并提示。</p><p><b>保持当前模式：</b>喷淋泵开关设定没有绑定。</p><p><b>取值：</b>最低启动温度启用时必填，缺省 5 ℃，按现场防冻要求填写。</p></div></div>
+          <div class="anno anno-field" data-version="v3.2"><span class="anno-tag">字段说明</span><span class="anno-version">v3.2</span><span class="anno-source">需求文档 · 需求 02 §02.8</span><div class="anno-body"><p><b>关联模块：</b>规则配置 · 闭式塔喷淋泵开关</p><p>有闭式塔时显示，默认打开，与全局寻优各自配置。同一条并联冷却塔管路比较保持当前、全部湿式、全部干式，喷淋泵用电计入塔功率。关闭后保持当前干湿模式。</p><p><b>切为干式：</b>各在运塔都有有效的干式标准模型才比较。</p><p><b>切为湿式：</b>一次侧进水温度、冷机冷却水进水温度等超出边界的候选淘汰，其余按总功率等评分比较。</p><p><b>步长：</b>切换候选的频率等参数不超过寻优步长。</p><p><b>台数：</b>在运塔不变，可调风机开机数，最少 1 台。保持干式时，干式标准模型无效的塔风机台数不变，只调频率，并提示。</p><p><b>保持当前模式：</b>喷淋泵开关设定没有绑定，或没有有效的室外干球温度。</p></div></div>
           <div id="sprayRuleBody"></div>
         </div>
 
@@ -3572,21 +3572,18 @@ function renderAnalogRules(mode) {
 function flexTowers() { return window.ColdStationStore?.closedTowersOf(currentStationName()) || []; }
 function sprayRuleOf() {
   if (station()?.liquid) return window.liquidSprayRule?.() || null;
-  return flexTowers().length ? Object.assign({ on:true, low:'5' }, SwitchRun.get('flexSpray/' + currentStationName())) : null;
+  return flexTowers().length ? { on:SwitchRun.get('flexSpray/' + currentStationName())?.on ?? true } : null;
 }
-function drawSprayRule(rule = sprayRuleOf(), tried) {
-  const box = document.getElementById('sprayRuleBox'), miss = tried && rule?.on && !sprayLowOk(rule.low);
+function drawSprayRule(rule = sprayRuleOf()) {
+  const box = document.getElementById('sprayRuleBox');
   box.hidden = !rule;
-  document.getElementById('sprayRuleBody').innerHTML = !rule ? '' : `<div class="form-group"><div class="form-label">启用开关</div><label class="toggle-switch"><input type="checkbox" id="sprayRuleOn" aria-label="闭式塔喷淋泵启用开关"${rule.on ? ' checked' : ''}><span class="toggle-slider"></span></label></div>` +
-    `<div class="form-group"><div class="form-label">${rule.on ? '<span class="required">*</span> ' : ''}喷淋泵最低启动温度（室外干球）</div><div class="form-row"><input type="text" class="form-control" id="sprayRuleLow" inputmode="decimal" aria-label="喷淋泵最低启动温度（室外干球）" value="${SwitchRun.esc(rule.low)}"${rule.on ? '' : ' disabled'}><span class="form-suffix">℃</span></div>${miss ? '<div style="margin-top:4px;font-size:12px;color:var(--danger);">请输入数字，最多 1 位小数</div>' : ''}</div>`;
+  document.getElementById('sprayRuleBody').innerHTML = !rule ? '' : `<div class="form-group"><div class="form-label">启用开关</div><label class="toggle-switch"><input type="checkbox" id="sprayRuleOn" aria-label="闭式塔喷淋泵启用开关"${rule.on ? ' checked' : ''}><span class="toggle-slider"></span></label></div>`;
 }
-function sprayLowOk(v) { return /^-?\d+(\.\d)?$/.test(String(v).trim()); }
 /* 弹窗里当前填的值，没有闭式塔时为空 */
 function sprayRuleForm() {
   const on = document.getElementById('sprayRuleOn');
-  return on && { on:on.checked, low:document.getElementById('sprayRuleLow').value.trim() };
+  return on && { on:on.checked };
 }
-document.getElementById('sprayRuleBody').addEventListener('change', e => { if (e.target.id === 'sprayRuleOn') drawSprayRule(sprayRuleForm()); });
 /* 寻优记录按并联冷却塔管路写明当前模式和推荐模式 */
 function withTowerMode(list) {
   const own = station()?.liquid ? [] : flexTowers(), rule = own.length && sprayRuleOf();
@@ -3600,8 +3597,6 @@ function saveRulePanel() {
   if(!jointSupply.check())return;
   if (station().liquid && window.checkLiquidRules && !window.checkLiquidRules()) return showPageToast('CDU 设定值的寻优步长和寻优粒度要大于 0');
   if (window.AnalogRuleTable && !AnalogRuleTable.validate(document.getElementById('analogRuleTable'))) return showPageToast('最大偏差填得不对，改好再保存');
-  const spray = sprayRuleForm();
-  if (spray?.on && !sprayLowOk(spray.low)) { drawSprayRule(spray, true); return showPageToast('请填写完整信息再提交'); }
   pendingPwdAction = 'saveRule';
   askPwd('保存规则配置', '校验通过后保存规则配置');
 }

@@ -384,7 +384,7 @@ const sceneSets=[
 const towerScenes={towerMode:'喷淋泵反馈缺失',towerFlow:'盘管流量没有绑定',towerBase:'湿式 · 使用基础模型',towerDry:'干式运行'}
 const simTower={towerFirst:'干式 · 没有可用的上一整点'}
 // 喷淋泵开关默认启用，以下情形核对切换和保持当前模式。
-const sprayScenes={sprayCold:'高湿天气 · 干式更省电',sprayNoModel:'干式标准模型无效',sprayNoBind:'喷淋泵开关设定没有绑定',sprayOver:'湿式 · 回水高于仿真模型上限',sprayOverDry:'干式 · 回水高于仿真模型上限'}
+const sprayScenes={sprayCold:'高湿天气 · 干式更省电',sprayWinter:'冬季 · 干式运行，室外 -5 ℃',sprayNoModel:'干式标准模型无效',sprayNoBind:'喷淋泵开关设定没有绑定',sprayOver:'湿式 · 回水高于仿真模型上限',sprayOverDry:'干式 · 回水高于仿真模型上限'}
 // 冷却塔台数情形。两台都在运的情形用于核对减塔和停塔防冻。
 const countScenes={towerTwo:'湿式 · 两台都在运',towerTwoDry:'干式 · 两台都在运',towerDryOne:'干式 · CT02 没有标准模型',towerDryNone:'干式 · 两台都没有标准模型',towerFreeze:'两台都在运 · 盘管内为水，室外 4.9 ℃',towerFreezeMix:'两台都在运 · 25% 乙二醇，室外 -7.2 ℃',towerNoAir:'湿式 · 两台都在运，没有室外干球温度'}
 const sceneNames=Object.assign({},...sceneSets.map(x=>x[1]),towerScenes,simTower,sprayScenes,countScenes)
@@ -519,7 +519,7 @@ const running=i=>supplyState(i)==='在供'
 const cdus=()=>cn.map((name,i)=>({name,i,g:cfg.members[i]})).filter(u=>cfg.groups[u.g]).map(u=>({...u,on:running(u.i),state:supplyState(u.i)}))
 const lineName=g=>cfg.groups[g]?.name||'未关联'
 const primary=()=>cfg.mode==='冷机独供'?'冷水机组':cfg.mode.startsWith('并联')?'板换 ∥ 冷机':'板换 + 冷机'
-const link=(i,label=titles[i],cls='',object='')=>`<a class="lc-link ${cls}" href="${esc(url(i)+(object?'&object='+object:''))}" data-lc-step="${i}">${label}</a>`
+const link=(i,label=titles[i],cls='',object='')=>`<a class="lc-link ${cls}" href="${esc(url(i)+(object?(i===1?'&group=':'&object=')+object:''))}" data-lc-step="${i}">${label}</a>`
 const chip=(s,c='ok')=>`<span class="lc-pill ${c}">${s}</span>`
 const btn=(action,label,style='',extra='')=>`<button type="button" data-lc="${action}" class="lc-btn ${style}" ${extra}>${label}</button>`
 function sel(k,val,arr,name,extra=''){
@@ -772,6 +772,65 @@ const dataIssue=i=>value(i,10)==null?lackText(i,10):focusScene(i,'late')?'二次
 // 采集冻结只提示，本轮照常取最新值。
 const frozenTip=i=>focusScene(i,'frozen')?'测量值从 13:30:00 起全部不变，请检查采集网关和通信。':''
 const pumpName=()=>secondary()?'站房二次泵':arch==='A'?'外部循环泵':'冷冻泵'
+// 未保存过的示例没有站内拓扑，按示例的站内设备给出，与第 2 步打开时一致。
+function siteStation(){
+ if(cfg.station)return cfg.station
+ const devices=[],groups=[],relations=[],water=!air(),hx=arch==='B'||arch==='C'&&/^(串联|并联)/.test(cfg.mode),apart=arch==='C'&&cfg.mode==='并联分流'
+ const add=(type,n,name,kinds)=>{
+  groups.push({id:type+'-'+n,type,slot:String(n),name:name+' '+n,members:kinds.map((kind,i)=>{
+   const id=kind+n+'-'+i;devices.push({id,kind,group:kind,name:id,attrs:{InputOrOutput:'0',...(kind==='ct'?{towerType:arch==='A'?'1':'0'}:{})}});return id
+  })})
+  return type+'-'+n
+ }
+ if(water){
+  add('tower',1,'并联冷却塔管路',['ct','ct']);add('cool',1,'并联冷却水泵管路',['cp','cp'])
+  relations.push({key:'tower',from:'cool-1',to:['tower-1']})
+ }
+ if(arch!=='A'){
+  const units=[add('unit',1,'制冷单元',[...(arch==='C'?['ch']:[]),...(hx&&!apart?['hx']:[])])]
+  if(apart)units.push(add('unit',2,'制冷单元',['hx']))
+  add('freeze',1,'并联冷冻水泵管路',['fp','fp']);relations.push({key:'freeze',from:'freeze-1',to:units})
+  if(water)for(const u of units)relations.push({key:'cool',from:u,to:['cool-1']})
+  if(secondary())add('second',1,'并联二次泵管路',['sp','sp'])
+ }
+ return {arch,systemType:water?'water':'air',includes:secondary()?['二次泵']:[],attributes:{},devices,topology:{groups,relations,outletCount:1}}
+}
+// 站内拓扑：成员、供水关系与常规冷站同一口径。同一断路只在制冷单元报一次，受影响的末端供水来源显示无法判断。
+function checkSite(add){
+ const Store=window.ColdStationStore
+ if(!Store)return
+ const s=siteStation(),sum=Store.summarize(s),{groups,relations}=s.topology,water=s.systemType!=='air'
+ const of=type=>groups.filter(g=>g.type===type),name=id=>groups.find(g=>g.id===id)?.name
+ const names=ids=>[...new Set(ids)].map(name).filter(Boolean).join('、')||'未配置'
+ const from=(key,id)=>relations.filter(r=>r.key===key&&r.to.includes(id)).map(r=>r.from)
+ const to=(key,id)=>relations.filter(r=>r.key===key&&r.from===id).flatMap(r=>r.to).filter(name)
+ let broken=false
+ const row=(object,prop,source,v,err,id)=>{broken=broken||!!err;add(object,prop,source,v,err,1,'—',id?{object:id}:{})}
+ const pipe={freeze:'FreezePumpPipeline::supplyWater',cool:'CoolPumpPipeline::supplyWater',tower:'CoolTowerPipeline::supplyWater'}
+ // 没有制冷单元只适用于冷却塔均为闭式、且没有冷冻水泵管路的闭式塔直供。
+ const units=of('unit'),why=units.length?[]:[s.devices.some(d=>d.kind==='ct'&&String(d.attrs?.towerType??'')!=='1')&&'开式冷却塔',of('freeze').length&&'冷冻水泵管路'].filter(Boolean)
+ if(why.length)row(cfg.label,'制冷单元','包含关系','未建','已有'+why.join('和')+'，缺少制冷单元，请在系统拓扑中新增')
+ for(const g of groups){
+  const kinds=g.members.map(id=>s.devices.find(d=>d.id===id)?.kind),count=k=>kinds.filter(x=>x===k).length
+  const many=g.type==='unit'&&(count('ch')>1?'冷水主机有 '+count('ch'):count('hx')>1?'板换有 '+count('hx'):'')
+  row(g.name,'分组成员','Collection::includes',g.members.length+' 台',!g.members.length?'没有成员设备':many?many+' 台，每个制冷单元冷水主机、板换各最多 1 台':'',g.id)
+  if(g.type==='unit'){
+   row(g.name,'冷冻侧供水来源',pipe.freeze,names(from('freeze',g.id)),sum.unitsWithoutFreeze.includes(g.name)?'没有冷冻侧供水来源，须连接有投入泵的并联冷冻水泵管路':'',g.id)
+   if(water)row(g.name,'冷却侧供水来源',pipe.cool,names(to('cool',g.id)),sum.unitsWithoutCool.includes(g.name)?'没有冷却侧供水来源，须补齐有投入冷却水泵的管路及有投入冷却塔的管路':'',g.id)
+  }
+  if(g.type==='freeze'&&units.length)row(g.name,'供水对象',pipe.freeze,names(to('freeze',g.id)),g.members.length&&!to('freeze',g.id).length?'未连接制冷单元':'',g.id)
+  if(g.type==='cool'){
+   const feeds=from('cool',g.id),cut=units.some(u=>sum.unitsWithoutCool.includes(u.name)&&(feeds.includes(u.id)||!feeds.length&&u.slot===g.slot))
+   if(units.length)row(g.name,'供水对象',pipe.cool,names(feeds),g.members.length&&!cut&&!feeds.length?'未连接制冷单元':'',g.id)
+   row(g.name,'冷却塔供水来源',pipe.tower,names(to('tower',g.id)),g.members.length&&!cut&&!to('tower',g.id).length?'未连接并联冷却塔管路':'',g.id)
+  }
+  if(g.type==='tower')row(g.name,'供水对象',pipe.tower,names(from('tower',g.id)),'',g.id)
+ }
+ for(const n of sum.ungroupedDevices)row(n,'所属分组','Collection::includes','未分组','未加入分组')
+ const feed=Store.terminalFeed(s)
+ if(broken&&(feed.issue||why.length))add(cfg.label,'末端供水来源','supplyWater','待核对','',1,'—',{level:'insuf',text:'站内拓扑补齐后再判断'})
+ else add(cfg.label,'末端供水来源','supplyWater',feed.label,feed.issue,1)
+}
 function validate(){
  let checks=[]
  const add=(target,prop,source,v,err,f,dt='—',meta={})=>{
@@ -797,6 +856,7 @@ function validate(){
   // 室外干球温度只在干式运行时必需（05 ADM-18）。
   towerReads().forEach(([n,id,u,v,kind],read)=>add(towerName(1),n,id,v==null?'—':fmt(v)+' '+u,v==null&&(id!=='1_62_0'||towerDry())?n+'没有绑定'+(id==='1_1268_0'?'，不能用额定流量代替':''):'',3,v==null?'—':time,{kind,read,object:'CT1'}))
  }
+ checkSite(add)
  const problem=bindingIssue()
  if(problem)add(cfg.label,'供水来源','supplyWater','待核对',problem,1)
  if(!supplies().length)add(cfg.label,'末端供水关系','supplyWater','未关联','请关联末端系统',1)
@@ -888,6 +948,7 @@ function verify(){
  ${preview?'<div class="tab-panel">'+anno('组态预览','按当前保存的冷站接管和末端归属展示。点击单台 CDU 查看在供状态和控制模式。')+diagram()+'</div>':
  `<div class="tab-panel">
  ${anno('配置校验 · 结果','只检查测点、属性和关系是否配置正确。每台 CDU 按运行反馈和一次流量判断在供。点击测点值查看曲线。历史通流能力和安全边界在寻优页查看。</p><p><b>设定值寻优的附加依据：</b>核对本机模式对应的设定点、内泵频率反馈、有功功率和额定功率。缺少时只提示该管路的 CDU 设定值不参与寻优，不阻断。'+(isClosed()?'</p><p><b>在运的闭式塔：</b>列喷淋泵运行状态、冷却水流量、进出塔水温和室外干湿球温度。缺项回第 4 步补绑，不用额定流量代替。':''),'data')}
+ ${anno('配置校验 · 站内拓扑','逐个分组检查成员和供水关系。制冷单元须有冷冻侧供水来源，水冷系统还须有冷却侧供水来源，来源管路要有投入的水泵，冷却水泵管路要连到有投入冷却塔的管路。没有制冷单元时，冷却塔须均为闭式且没有冷冻水泵管路，冷却水泵管路须连接冷却塔管路。包含站房二次泵时须有并联二次泵管路。缺项点「去核对」回到第 2 步对应分组。','data')}
  <div class="status-banner ${bad.length?'failed':'success'}" role="status">
  <span class="banner-icon">${bad.length?'!':'✓'}</span><div class="banner-text"><div>${bad.length?'配置校验未通过':'配置校验通过'}，共检查 <strong>${rows.length}</strong> 项</div><div class="banner-sub">${summaryText}</div></div></div>
  <div class="summary-row">${summary}<span class="summary-ext">执行时间　14:30</span></div>
@@ -980,8 +1041,10 @@ function withSystem(a,run){
 // 塔型取第 3 步的冷却塔类型，留空按开式。A 的示例塔为闭式。
 const isClosed=(n=1)=>{const own=cfg.station?.devices?.find(d=>d.id==='CT'+n);return own?String(own.attrs?.towerType??'')==='1':arch==='A'}
 const towerName=n=>(isClosed(n)?'闭式塔':'开式塔')+' CT'+String(n).padStart(2,'0')
-const dryScenes=['towerDry','towerFirst','sprayOverDry','towerTwoDry','towerDryOne','towerDryNone','towerFreeze','towerFreezeMix']
-const coldAir={towerFreeze:[4.9,3],towerFreezeMix:[-7.2,-8]}
+const dryScenes=['sprayWinter','towerDry','towerFirst','sprayOverDry','towerTwoDry','towerDryOne','towerDryNone','towerFreeze','towerFreezeMix']
+// 低温情形的样例：干球温度、湿球温度、切为湿式后的水温变化。最大逼近度按最高供水温度减最低湿球温度填写。
+const coldAir={towerFreeze:[4.9,3,-15],towerFreezeMix:[-7.2,-8,-20],sprayWinter:[-5,-6,-19.5]}
+const maxApproach=v=>coldAir[scene]&&(page===10||page===11)&&+v>0?Math.max(+v,41):v
 const wetBulb=()=>coldAir[scene]?.[1]??(scene==='sprayCold'?26.5:dryScenes.includes(scene)?24:arch==='A'?28:24)
 const dryBulb=()=>scene==='towerNoAir'?null:coldAir[scene]?.[0]??(scene==='sprayCold'?27.5:dryScenes.includes(scene)?26:32)
 // 本轮在运的塔数。有没有有效的干式标准模型按塔判断。
@@ -994,23 +1057,23 @@ const sprayPower=()=>isClosed()?Number(plantAttrs('CT').sprayPumpRatedPower)||0:
 // 启用开关缺省打开（05 VAR-13）。
 // 柔性和全局各存一份。
 const sprayKey=()=>page===10?'flexSprayRule':'sprayRule'
-const sprayRule=()=>({on:cfg[sprayKey()]?.on??true,low:cfg[sprayKey()]?.low||'5'})
+const sprayRule=()=>({on:cfg[sprayKey()]?.on??true})
 const sprayCan=()=>isClosed()&&sprayRule().on&&sprayPower()>0&&scene!=='sprayNoBind'
 const towerLine=()=>cfg.station?.topology?.groups?.find(g=>g.type==='tower'&&g.members?.includes('CT1'))?.name||'并联冷却塔管路'
 // 本轮是否比较另一种干湿模式。当前工况越界时同样比较。
 let keepMode=false
 function towerSwitch(){
  if(page!==10&&page!==11||keepMode||!sprayCan())return false
- // 干式计算和最低启动温度都要用室外干球温度，没有有效值时保持当前模式。
+ // 没有有效的室外干球温度时保持当前模式。切为湿式不看室外温度，由边界和总功率决定。
  if(dryBulb()==null)return false
- return towerDry()?dryBulb()>=+sprayRule().low:plants().filter(d=>d.key==='CT'&&d.run).every(d=>dryModel(+d.id.slice(2)))
+ return towerDry()||plants().filter(d=>d.key==='CT'&&d.run).every(d=>dryModel(+d.id.slice(2)))
 }
 // A 的一次侧供水即出塔温度，其余架构的塔水另算。
 const towerOut=(water=data.water[0])=>arch==='A'?water:wetBulb()+5.6+(water-data.water[0])
 // 在运闭式塔的实测：名称、测点 ID、单位、本轮值、数据来源。
 const towerReads=()=>[['冷却水流量','1_1268_0','m³/h',scene==='towerFlow'?null:arch==='A'?72:86,'数采绑点'],['冷却塔进水温度','1_61_0','℃',towerOut()+7.5,'数采绑点'],['冷却塔出水温度','1_59_0','℃',towerOut(),'数采绑点'],['室外干球温度','1_62_0','℃',dryBulb(),'自动计算'],['室外湿球温度','1_63_0','℃',wetBulb(),'自动计算']]
 // 干式运行只显示逼近度，不比较上限（07 安全边界 §2.2）。
-const approachRange=(d,dry)=>{if(dry)return {};const [lo,hi]=boundOf(d.name,'冷却塔逼近度','',d.attrs.MaxApproachTemperature);return {lo:lo===-Infinity?null:lo,hi:hi===Infinity?null:hi}}
+const approachRange=(d,dry)=>{if(dry)return {};const [lo,hi]=boundOf(d.name,'冷却塔逼近度','',maxApproach(d.attrs.MaxApproachTemperature));return {lo:lo===-Infinity?null:lo,hi:hi===Infinity?null:hi}}
 function plantAttrs(key,n){
  if(key==='system')return {...plantDefaults.system,...cfg.station?.attributes,...(scene.startsWith('sprayOver')?{max_cold_return_temp:'41.4'}:{})}
  const own=cfg.station?.devices?.find(d=>n?d.id===key+n:d.group===key),model={CWP:'水泵',CHWP:'水泵',SWP:'水泵',CT:'冷却塔',CH:air()?'风冷冷水机组':'水冷冷水机组',HX:'板式换热器'}[key]
@@ -1327,11 +1390,11 @@ const hzStep=2
 const towerRule=()=>({on:cfg.towerRule?.on??true,fans:cfg.towerRule?.fans??true})
 const fanTotal=n=>+plantAttrs('CT',n).fans_num||1
 const clampTo=(v,...list)=>list.reduce((x,r)=>Math.min(r.hi??x,Math.max(r.lo??x,x)),v)
-// 停塔防冻温度（07 停塔防冻）。水取最低启动温度和 5 ℃ 中较高的一个，乙二醇、丙二醇溶液取冰点加 5 ℃。
+// 停塔防冻温度（07 停塔防冻）。水和去离子水取 5 ℃，乙二醇、丙二醇溶液取冰点加 5 ℃。
 function freezeLimit(){
  const o=scene==='towerFreeze'?{medium:'水'}:scene==='towerFreezeMix'?{medium:'乙二醇溶液',concentration:'25',basis:'体积分数'}:arch==='A'?cfg:{medium:'水'}
  const c=volumePct(o),g=fluidOf(o)?.freeze
- if(!g)return Math.max(5,+sprayRule().low||0)
+ if(!g)return 5
  if(c==null)return null
  const i=Math.min(9,Math.floor(c/5)-2)
  return Number((g[i]+(g[i+1]-g[i])*(c/5-2-i)+5).toFixed(1))
@@ -1361,8 +1424,8 @@ function towerHolds(best){
 }
 function energy(plan){
  // plan 由步长、是否切换干湿模式（S）和塔的增减（T、R、F）组成。
- const [,step,swap,kind]=plan.match(/^([a-z]+)(S?)([TRF]?)$/),was=towersOn(),fan=scene==='sprayCold'?28:was>1?26:40
- const range=n=>hzRange(plants().find(d=>d.id==='CT'+n)),fit=v=>was>1||kind?clampTo(Math.round(v),range(1),...(was>1||kind==='T'?[range(2)]:[])):v
+ const [,step,swap,kind]=plan.match(/^([a-z]+)(S?)([TRF]?)$/),was=towersOn(),fan=['sprayCold','sprayWinter'].includes(scene)?28:was>1?26:40
+ const range=n=>hzRange(plants().find(d=>d.id==='CT'+n)),fit=v=>was>1||kind||coldAir[scene]?clampTo(Math.round(v),range(1),...(was>1||kind==='T'?[range(2)]:[])):v
  const first=swap?fit(towerDry()?fan-10:fan+2):fan,goal=kind?fit(first*{T:.7,R:1.25,F:1.2}[kind]):swap?first:fan-1
  let devs=air()?[]:[['塔风机',fan,goal,9*(fan/40)**3],[arch==='A'?'外部循环泵':'冷却泵',42,41,arch==='A'?6:5]]
  if(arch!=='A')devs.push(['冷冻泵',43,42,6.8])
@@ -1380,11 +1443,16 @@ function energy(plan){
    return {name,f,hz,p:was*(p+(now?0:ns)),power:n*(power*open/fans+(next?0:ns)),now,next,was,n,fans,open,first,kind}
  })
 }
-// 一次侧可用压差（04 LS-07）：候选泵组压差减管路压降。管路压降按本轮实测和候选总流量与本轮总流量之比换算。
-function availableDp(pumpNow,pumpNext,actual,ratio){
- const loss=(pumpNow-actual)*ratio**2
- return {dp:pumpNext-loss,loss}
+// 一次侧可用压差（04 LS-05、LS-07）：候选泵组压差减管路压降。
+// 候选泵组压差为本轮实测加泵模型算出的变化量。管路压降为制冷单元压差加其余管路压降，其余部分按总流量比的平方换算。
+function availableDp({pumpNow,pumpCalc,pumpBase,plantNext=0,plantBase=0,actual,ratio}){
+ const pumpNext=pumpNow+(pumpCalc-pumpBase),loss=plantNext+(pumpNow-plantBase-actual)*ratio**2
+ return {dp:pumpNext-loss,loss,pumpNext}
 }
+// 示例的泵模型和制冷单元冷冻侧压差模型，bar。speed、ratio 为频率和总流量与本轮之比。
+// 制冷单元压差只在一次泵直供时计入，闭式塔直供和有站房二次泵时为 0。
+const pumpModel=(speed,ratio)=>2.4*speed**2-.4*ratio**2
+const plantModel=ratio=>arch==='A'||secondary()?0:.2*ratio**2
 // 单台 CDU 一次侧换热量，kW。
 function unitHeat(i){const [a,b,q]=[0,1,2].map(j=>value(i,j)),rate=a==null||b==null?null:heatRate(cfg,(a+b)/2);return q==null||rate==null?null:q*rate*(b-a)}
 // 没有得到仿真结果的原因分三类：没算出来、输入无效、供冷能力不足。输入无效由本轮实测判断，其余为演示情形。
@@ -1393,7 +1461,7 @@ function solveFaults(measured=false){
  const list=[],on=cdus().filter(u=>u.on)
  for(const {i,name} of on){
   const dp=value(i,5)
-  if(dp!=null&&(dp<=0||dp>pumpNow))list.push({id:'输入无效',name,detail:dp<=0?'一次侧实测压差不为正':'泵组实测压差 '+fmt(pumpNow,3)+' bar 小于本台一次侧实测压差 '+fmt(dp,3)+' bar'})
+  if(dp!=null&&(dp<=0||dp>pumpNow-plantModel(1)))list.push({id:'输入无效',name,detail:dp<=0?'一次侧实测压差不为正':'泵组实测压差 '+fmt(pumpNow,3)+' bar '+(plantModel(1)?'减去制冷单元压差 '+fmt(plantModel(1),3)+' bar 后':'')+'小于本台一次侧实测压差 '+fmt(dp,3)+' bar'})
   if(measured)continue
   if(focusScene(i,'unit'))list.push({id:'没算出来',name,detail:'单台反求未收敛'})
   if(focusScene(i,'cold'))list.push({id:'没算出来',name,detail:'一次侧流量降到最低仍过冷'})
@@ -1434,7 +1502,7 @@ function evaluate(plan=candidate,devices=null,cand=null){
  // 加塔和减开风机按总风量折算成单塔满开时的频率。
  const air0=fan?.open?fan.hz*fan.open/fan.fans*Math.sqrt(fan.n):fan?.hz
  const swapped=fan&&fan.now!==fan.next,shiftAir=!fan?0:(swapped?fan.first:fan.f)*Math.sqrt(fan.was||1)-air0
- const water=data.water[0]+(!swapped?0:fan.next?scene==='sprayCold'?.6:9:-2.4)+(swapped&&!fan.kind?0:shiftAir*.21)
+ const water=data.water[0]+(!swapped?0:fan.next?scene==='sprayCold'?.6:9:coldAir[scene]?.[2]??-2.4)+(swapped&&!fan.kind?0:shiftAir*.21)
  // 冷源模型的输出样例。各台以本机最新二次流量为输入，需求流量变化比例可不同。
  const shift=pump.f-pump.hz
  for(const u of inUse){
@@ -1445,11 +1513,13 @@ function evaluate(plan=candidate,devices=null,cand=null){
   u.req=!real&&focusScene(u.i,'flowHigh')?18.7:(u.q0+shift*[-.1,.12,0,-.15,-.05,0][u.i])*ease
  }
  const totalFlow=sum(inUse.map(u=>u.req)),oldFlow=sum(inUse.map(u=>u.q0))
- const ratio=totalFlow/oldFlow,pumpNext=2.4*(pump.hz/pump.f)**2-.4*ratio**2
+ const ratio=totalFlow/oldFlow,plantBase=plantModel(1),plantNext=real?plantBase:plantModel(ratio)
+ const press=actual=>availableDp({pumpNow,pumpCalc:pumpModel(pump.hz/pump.f,ratio),pumpBase:pumpModel(1,1),plantNext,plantBase,actual,ratio})
+ const {pumpNext}=press(0)
  const total=sum(devs.map(d=>d.power))+sum(inUse.map(u=>u.next.power??0))
  // 散热负荷不变，供回水温差与总流量成反比。
  const back=water+7.5*oldFlow/totalFlow,sysHard=plantAttrs('system')
- Object.assign(v,{blocked:false,coldTotal:sum(devs.map(d=>d.power)),water,back,pumpNow,pumpNext,total,delta:base-total})
+ Object.assign(v,{blocked:false,coldTotal:sum(devs.map(d=>d.power)),water,back,pumpNow,pumpNext,plantNext,total,delta:base-total})
  const plantFaults=[]
  overBound(plantFaults,cfg.label,'一次侧供水温度',null,water,'℃',softOf(cfg.label,'一次侧供水温度'),['',sysHard.max_cold_supply_temp])
  overBound(plantFaults,cfg.label,'一次侧回水温度',null,back,'℃',softOf(cfg.label,'一次侧回水温度'),['',sysHard.max_cold_return_temp])
@@ -1458,13 +1528,13 @@ function evaluate(plan=candidate,devices=null,cand=null){
   const name=towerName(1)
   v.approach=towerOut(water)-wetBulb();v.dry=fan?.next??towerDry()
   if(page===11&&fan?.n)overBound(plantFaults,cfg.label,'冷却塔台数',fan.n,fan.n,'台',softOf('数量','冷却塔'))
-  if(!v.dry)overBound(plantFaults,name,'冷却塔逼近度',null,v.approach,'℃',softOf(name,'冷却塔逼近度'),['',plantAttrs('CT').MaxApproachTemperature])
+  if(!v.dry)overBound(plantFaults,name,'冷却塔逼近度',null,v.approach,'℃',softOf(name,'冷却塔逼近度'),['',maxApproach(plantAttrs('CT').MaxApproachTemperature)])
  }
  v.faults.push(...plantFaults);for(const f of plantFaults)errors.push(f.name+' · '+f.id)
  for(const u of inUse){
    const i=u.i,d=cfg.devices[i],faults=[]
    // 当前组合取实测压差。需求流量能满足换热时，供液温度等于本台目标。
-   Object.assign(u,real?{dp:u.actual,loss:pumpNow-u.actual}:availableDp(pumpNow,pumpNext,u.actual,ratio),{real,temp:real?u.temp0:u.next.goal??40})
+   Object.assign(u,real?{dp:u.actual,loss:pumpNow-u.actual}:press(u.actual),{real,temp:real?u.temp0:u.next.goal??40})
    if(u.dp>0){u.cap=u.k*Math.sqrt(u.dp);u.pct=100*u.req/u.cap}
    const over=(...x)=>overBound(faults,u.name,...x)
    over('一次侧可用压差',u.dp,u.dp,'bar',[minDp(i),cfg.maxDp[i]])
@@ -1515,7 +1585,7 @@ function round(){
 if(standalone){
  // 标准算例（04 LS-13）：两台在供 CDU 目标流量不变，只改变泵频率。限值取 07 §5.4。
  window.liquidPressureExample=()=>[47,48,49,50].map(hz=>[[16,1.2,19.5,.6,1.5],[22.5,1.1,25,.7,1.2]].map(([need,actual,k,lo,hi])=>{
-  const x=availableDp(2.1,2.5*(hz/50)**2-.00025*38.5**2,actual,38.5/40),pct=100*need/(k*Math.sqrt(x.dp))
+  const x=availableDp({pumpNow:2.1,pumpCalc:2.5*(hz/50)**2-.00025*38.5**2,pumpBase:2.1,actual,ratio:38.5/40}),pct=100*need/(k*Math.sqrt(x.dp))
   return {hz,dp:x.dp,loss:x.loss,pct,ok:x.dp>=lo&&x.dp<=hi&&pct<=95}
  }))
  window.liquidTopologyPreview=(a,connect,example,devices,cand)=>{
@@ -1957,7 +2027,7 @@ function mountOpt(){
  window.addEventListener('pagehide',()=>{if((localStorage.getItem(store)||'').startsWith('liquid-')){if(saved&&!saved.startsWith('liquid-'))localStorage.setItem(store,saved);else localStorage.removeItem(store)}})
  // 规则配置里的仿真模型和安全边界取该系统已绑定的一份。
  $$('.form-label').forEach(n=>{const k=n.textContent.replace('*','').trim(),box=n.parentElement.querySelector('select');if(box&&/^(仿真模型|安全边界)$/.test(k))box.innerHTML=`<option>${esc(cfg.label+(k==='仿真模型'?' 仿真模型':'安全边界'))}</option>`})
- window.saveLiquidRules=(rows,spray,tower)=>{if(tower)cfg.towerRule=tower;if(spray)cfg[sprayKey()]={on:spray.on,low:spray.low};saveCduRules(rows||flexCduRules())}
+ window.saveLiquidRules=(rows,spray,tower)=>{if(tower)cfg.towerRule=tower;if(spray)cfg[sprayKey()]={on:spray.on};saveCduRules(rows||flexCduRules())}
  window.liquidSprayRule=()=>isClosed()?sprayRule():null
  window.checkLiquidRules=()=>flexCduRules().every(x=>x.step>0&&x.grid>0)
  if(page===11){

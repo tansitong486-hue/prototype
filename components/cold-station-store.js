@@ -118,7 +118,8 @@ function listConfigs(){const saved=read(keys[0],{}),ids=[...new Set([...seeds.ma
 function terminalFeed(station) {
  const topology=station?.topology||{},groups=topology.groups||[];
  const secondary=station?.includes?.includes('二次泵');
- const type=secondary?'second':station?.arch==='A'?'cool':'freeze';
+ // 液冷没有制冷单元时由冷却水泵管路直接供末端。
+ const type=secondary?'second':station?.arch&&station.systemType!=='air'&&!groups.some(g=>g.type==='unit')?'cool':'freeze';
  const pipes=groups.filter(g=>g.type===type);
  const kind=LABELS[type];
  const invalid=message=>({type,label:'待核对',issue:message});

@@ -72,7 +72,7 @@ body.annotation-mode .anno-note{display:block;margin:0 0 12px;padding:10px 14px;
 <div class="scroller" id="units"></div>
 <div id="sets"></div>
 <div id="math" class="detail"></div><div id="frozen" class="detail" hidden></div>
-<details class="more"><summary>试算方法与适用范围</summary><p>采用模拟场景表及局部响应曲线。变频设备按频率比的三次方估算功率，机组与喷淋泵按示例表计，实际设备应使用对应的预测模型。供温、流量、压差为演示值，不代表真实管网的耦合求解结果。参与设定值寻优的管路按候选量换算二次侧流量、压差和内泵频率，不参与的取本轮实测。CDU 功率按频率比的三次方估算。默认通流能力使用率上限 95%。一次侧可用压差等于候选泵组压差减管路压降，管路压降按本轮实测和总流量变化换算。闭式塔样例使用基础模型。此页使用独立样例，不读取已保存的项目设置。</p></details>
+<details class="more"><summary>试算方法与适用范围</summary><p>采用模拟场景表及局部响应曲线。变频设备按频率比的三次方估算功率，机组与喷淋泵按示例表计，实际设备应使用对应的预测模型。供温、流量、压差为演示值，不代表真实管网的耦合求解结果。参与设定值寻优的管路按候选量换算二次侧流量、压差和内泵频率，不参与的取本轮实测。CDU 功率按频率比的三次方估算。默认通流能力使用率上限 95%。一次侧可用压差等于候选泵组压差减管路压降。候选泵组压差为本轮实测加泵模型算出的变化量。管路压降为制冷单元压差加其余管路压降，其余管路压降由本轮实测按总流量比的平方换算。闭式塔直供和有站房二次泵时，制冷单元压差为 0。闭式塔样例使用基础模型。此页使用独立样例，不读取已保存的项目设置。</p></details>
 </div>
 </section>
 <footer>本地评审用　·　优化冷源和 CDU 设定值　·　CDU 的阀和内泵保留厂家自控</footer>
@@ -211,7 +211,7 @@ function update(){
  $('units').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=+b.dataset.s;update()})
  drawSet(result,groups[group])
  const r=groups[group][sel]
- $('math').textContent=r.name+'　'+(!r.on?r.reason:blocked?r.reason||'本轮不生成试算目标。':`允许压差 0.85 ～ 1.25 bar。一次侧可用压差 = 候选泵组压差 ${num(result.pumpNext,3)} − 管路压降 ${num(r.loss,3)} = ${num(r.dp,3)} bar。`+(r.pct==null?'通流能力待核实。':`通流能力 ${num(r.k,3)} × √${num(r.dp,3)} = ${num(r.cap,3)} m³/h。使用率上限 ${r.limit}%，余量 ${num(r.limit-r.pct,3)} 个百分点。`))
+ $('math').textContent=r.name+'　'+(!r.on?r.reason:blocked?r.reason||'本轮不生成试算目标。':`允许压差 0.85 ～ 1.25 bar。一次侧可用压差 = 候选泵组压差 ${num(result.pumpNext,3)} − 管路压降 ${num(r.loss,3)}${result.plantNext?`（含制冷单元 ${num(result.plantNext,3)}）`:''} = ${num(r.dp,3)} bar。`+(r.pct==null?'通流能力待核实。':`通流能力 ${num(r.k,3)} × √${num(r.dp,3)} = ${num(r.cap,3)} m³/h。使用率上限 ${r.limit}%，余量 ${num(r.limit-r.pct,3)} 个百分点。`))
  $('frozen').hidden=!frozen.length
  $('frozen').textContent=frozen.length?frozen.map(u=>u.name).join('、')+'　采集冻结，仅提示。':''
 }
