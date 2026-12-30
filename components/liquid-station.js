@@ -375,7 +375,7 @@ const sceneSets=[
  ['历史通流能力',{history:'样本不足',dates:'高值覆盖不足',stale:'统计更新失败'}],
  ['在供与取数',{state:'停机但有流量',idle:'运行但无有效流量',missing:'二次流量没有有效数据',noFlow:'二次流量没有绑定',late:'二次流量超时未更新',frozen:'采集冻结'}],
  ['控制模式',{fixed:'没有反馈 · 填固定值 0',mode:'模式反馈中断',unset:'没有绑定也没有填固定值',switchable:'固定值为 2 其他',variable:'反馈为 2 其他'}],
- ['CDU 设定值寻优',{flow:'定流量',pressure:'定压差',temp:'定出液温度',flowLimit:'定流量 · 压差下限 0.7 bar',mixed:'同管路控制模式不一致',noWrite:'压差设定没有绑定',noBound:'压差上下限未填',noRated:'额定功率未填',noPower:'有功功率没有绑定',freqBad:'内泵频率反馈无效',setOff:'启用开关关闭'}],
+ ['CDU 设定值寻优',{flow:'定流量',pressure:'定压差',temp:'定出液温度',flowLimit:'定流量 · 压差下限 0.7 bar',mixed:'同管路控制模式不一致',noWrite:'压差设定没有绑定',noBound:'压差上下限未填',noRated:'额定功率未填',noPower:'有功功率没有绑定',freqBad:'内泵频率反馈无效',setOff:'启用开关关闭',cduOut:'有 CDU 投出'}],
  ['安全边界',{dp:'可用压差低于下限',high:'可用压差高于上限',flowHigh:'一次侧需求流量高于上限',noLimit:'一次侧允许压差未填'}],
  ['仿真求解',{unit:'没算出来 · 单台反求未收敛',model:'没算出来 · 系统迭代未收敛',cold:'没算出来 · 最低流量仍过冷',input:'输入无效',short:'供冷能力不足'}],
  ['模型同步',{unsync:'模型未重新同步'}]
@@ -678,17 +678,30 @@ const setHard=(i,kind)=>kind==='temp'?[cfg.devices[i].minSecondarySupplyTemp,cfg
 const setLimits=(i,kind)=>mergeBound(setHard(i,kind),setSoft(i,kind))
 // 供液温度设定填固定值时，现场没有可写的设定点。
 const settable=(i,kind)=>!['none','fixed'].includes(bound(i,setKinds[kind].set))
-// 启用开关、步长和粒度。两个寻优页各自保存，控制模式变化后按新的量取默认值。
-function setRule(g,kind){
- const saved=cfg.cduRules?.[page===11?'global':'flex']?.[g],k=setKinds[kind]||setKinds.dp,own=saved?.kind===kind?saved:null
- return {on:saved?.on!==false&&!(scene==='setOff'&&g===0),step:+own?.step>0?+own.step:k.step,grid:+own?.grid>0?+own.grid:k.grid}
+// 三个量各一行规则，含启用开关、步长和粒度，两个寻优页各自保存。没有保存过的取默认值。
+const rulePage=()=>page===11?'global':'flex'
+function savedRule(kind){
+ const own=cfg.cduRules?.[rulePage()]?.[kind],k=setKinds[kind]
+ return {on:own?.on!==false,step:+own?.step>0?+own.step:k.step,grid:+own?.grid>0?+own.grid:k.grid}
+}
+function setRule(kind){
+ const rule=savedRule(kind)
+ return scene==='setOff'&&lineMode(0).same===kind?{...rule,on:false}:rule
+}
+// 投出的 CDU 只要在供，仍计入仿真和安全边界校验，只是设定值不调。
+const cduOut=i=>cfg.devices[i].InputOrOutput==='投出'||focusScene(i,'cduOut')
+// 管路内在供的 CDU 和控制模式。各台一致时 same 为对应的量。
+function lineMode(g){
+ const units=cdus().filter(u=>u.g===g&&u.on).map(u=>u.i),list=units.map(i=>{const m=pumpMode(i);return m.error?null:modeKinds[m.name]})
+ const kinds=[...new Set(list)],same=kinds.length===1&&kinds[0]||null
+ return {units,list,same,kind:same||list.find(Boolean)||null}
 }
 // 一条并联 CDU 管路的设定值是否参与寻优。命中任一原因时保持当前值，冷源照常寻优。
 function lineSet(g){
- const units=cdus().filter(u=>u.g===g&&u.on).map(u=>u.i)
+ const {units,list,same,kind}=lineMode(g)
  if(!units.length)return null
- const list=units.map(i=>{const m=pumpMode(i);return m.error?null:modeKinds[m.name]}),kinds=[...new Set(list)],same=kinds.length===1&&kinds[0],kind=same||list.find(Boolean)||null
- const reasons=[],add=(test,text)=>{if(test&&!reasons.includes(text))reasons.push(text)},rule=setRule(g,kind)
+ const reasons=[],add=(test,text)=>{if(test&&!reasons.includes(text))reasons.push(text)},rule=same&&setRule(same)
+ add(units.some(cduOut),'有 CDU 投出')
  add(!same,'在供 CDU 的控制模式不一致')
  units.forEach((i,n)=>{
   const own=list[n],k=setKinds[own]
@@ -698,7 +711,7 @@ function lineSet(g){
   add(value(i,24)==null,'有功功率没有绑定')
   add(own&&own!=='temp'&&setSoft(i,own).some(x=>x===''||x==null),'安全边界没有填'+k?.short+'上下限')
  })
- add(!rule.on,'已关闭启用开关')
+ add(rule&&!rule.on,'已关闭启用开关')
  return {g,name:lineName(g),units,kind,same:!!same,rule,join:!reasons.length,reasons}
 }
 const holdText=x=>x.name+' 的 CDU 设定值本轮保持不变：'+x.reasons.join('、')+'。'
@@ -1743,7 +1756,7 @@ function stageScene(v){
    line('sup'+(u.on?'':' off'),`M${x} ${y-95*s}V${y-50*s}`);line('back'+(u.on?'':' off'),`M${x} ${y+50*s}V${y+95*s}`)
    const tag=u.state==='状态不明'?'待核对':!u.on?'备用':u.pct!=null?fmt(u.pct)+'%':cls==='bad'?v.phase?'待核对':'越界':'在供'
    body.push(`<g class="lq-dev lq-cdu ${cls}" transform="translate(${x} ${y})${s<1?` scale(${s})`:''}"><rect class="box" x="-44" y="-50" width="88" height="100" rx="8"/><path class="ico" d="M-32 -36H32M-32 -28H32"/><text class="no" y="4">${esc(u.name.slice(-2))}</text><text y="32">${tag}</text></g>`)
-   dev.push(['CDU'+(u.i+1),x+44*s,y-50*s,u.name,u.on,cfg.devices[u.i].InputOrOutput==='投出',u.name,cls==='bad'?'bad':''])
+   dev.push(['CDU'+(u.i+1),x+44*s,y-50*s,u.name,u.on,cduOut(u.i),u.name,cls==='bad'?'bad':''])
   })
  })
  body.push(`${m>3?'':`<text class="cap" x="${xr+16}" y="${m<3?470:(rows[0]+rows[1]-27*s)/2+5}" text-anchor="start">一次侧供水<tspan dx="8">${fmt(data.water[0])} ℃</tspan></text>`}<text class="cap" x="${Math.min(hx+16,xr-170)}" y="730" text-anchor="start">一次侧回水<tspan dx="8">${fmt(data.water[0]+7.5)} ℃</tspan></text>`)
@@ -1815,7 +1828,7 @@ function flexData(o){
   return object(d.name,'run',[hz(d,e),variable('流量','controlled',d.key==='CWP'&&arch!=='A'?86:flow,d.key==='CWP'&&arch!=='A'?null:next(need),'m³/h'),power])
  })
  const range=(u,name,a,b)=>{const d=cfg.devices[u.i],[lo,hi]=boundOf(u.name,name,d[a],d[b]);return {lo:lo===-Infinity?null:lo,hi:hi===Infinity?null:hi}}
- const units=v.units.map(u=>object(u.name,u.on?'run':cfg.devices[u.i].InputOrOutput==='投出'?'out':'stop',u.on?[
+ const units=v.units.map(u=>Object.assign(object(u.name,u.on?'run':'stop',u.on?[
   ...setVars(v,u,best),
   Object.assign(variable('一次侧进水温度','controlled',value(u.i,0),next(v.water),'℃',2),range(u,'一次侧进水温度','minPrimaryInletTemp','maxPrimaryInletTemp')),
   Object.assign(variable('一次侧流量','controlled',u.q0,next(u.req),'m³/h',2),range(u,'一次侧流量','minPrimaryFlow','maxPrimaryFlow')),
@@ -1823,7 +1836,7 @@ function flexData(o){
   Object.assign(variable('二次侧供液温度','controlled',u.temp0,next(u.temp),'℃'),{lo:supplyBound(u.i,0,best?u.next?.goal:null),hi:supplyBound(u.i,1,best?u.next?.goal:null)}),
   Object.assign(variable('通流能力使用率','controlled',now[u.i].pct,next(u.pct),'%'),{hi:u.limit}),
   Object.assign(variable('二次侧板换流量','controlled',u.f2,next(u.next?.f2),'m³/h',2),limits(u,'flow')),Object.assign(variable('二次侧供回液压差','controlled',value(u.i,14),next(u.next?.dp2),'bar',3),limits(u,'dp')),
-  Object.assign(variable('内泵频率','controlled',value(u.i,16),next(u.next?.hz),'Hz',2),{hi:50}),variable('有功功率','controlled',u.now.power??value(u.i,24),next(u.next?.power),'kW')]:[variable('一次侧流量','controlled',u.q0??0,null,'m³/h')]))
+  Object.assign(variable('内泵频率','controlled',value(u.i,16),next(u.next?.hz),'Hz',2),{hi:50}),variable('有功功率','controlled',u.now.power??value(u.i,24),next(u.next?.power),'kW')]:[variable('一次侧流量','controlled',u.q0??0,null,'m³/h')]),cduOut(u.i)?{fi:'out',fiText:'投出'}:{}))
  const sug=[]
  for(const m of o.sets){let k=sug.find(x=>x.g===m.line);if(!k)sug.push(k={g:m.line,v:m.point,u:m.unit,rows:[]});if(m.cur!==m.opt)k.rows.push({dev:m.id,n:m.name,cur:m.cur,opt:m.opt,d:m.d,point:m.point,target:m.name,lo:m.lo,hi:m.hi})}
  const cduSug=sug.splice(0).filter(k=>k.rows.length)
@@ -1835,7 +1848,7 @@ function flexData(o){
  sug.push(...cduSug)
  // 开关行只写开、停，数值 1 为开，0 为停。
  if(o.spray)sug.unshift({g:'闭式塔喷淋泵',v:dryName(o.spray.now)+'切为'+dryName(o.spray.next),u:'',rows:[{dev:o.spray.id,n:o.spray.name.split(' ')[1],cur:o.spray.now?0:1,opt:o.spray.next?0:1,d:0,sw:true,point:'喷淋泵开关设定',target:o.spray.name}]})
- const pick=(title,names)=>({title,items:names.map(name=>({name,checked:true}))})
+ const pick=(title,names)=>({title,items:names.map(name=>({name,checked:true}))}),io=ioRows()
  return {liquid:true,on:true,ready:true,period:5,left:192,latest:o.latest,boundary:cfg.label+'安全边界',safety:'',conf:synced()&&scene!=='towerBase'?'':'low',rule:'',
   spray:o.spray,range:o.over&&(o.r.kind==='fail'?'有效范围。':'原步长。')+o.over,
   sum:!best?'':(o.spray?towerLine()+'由'+dryName(o.spray.now)+'切为'+dryName(o.spray.next)+'。':'')+(o.moves.length||cduSug.length?'本轮调整 '+[o.moves.length&&o.moves.length+' 台冷源设备',cduSug.length&&sum(cduSug.map(k=>k.rows.length))+' 台 CDU 的设定值'].filter(Boolean).join('、')+'，预计总功率'+(o.delta<0?'增加 ':'减少 ')+fmt(Math.abs(o.delta))+' kW。':'本轮不用调整。'),dev:o.scene.dev,scene:o.scene.html,href:topologyUrl(),sug,data:[sys,...mode,...objects,...units],
@@ -1844,7 +1857,7 @@ function flexData(o){
   back:plants().filter(d=>d.run&&p[d.energy]?.f).map(d=>[d.name,'频率',p[d.energy].f,45,'Hz']),
   issue:o.issue,always:o.always,past:o.past&&flexData(o.past),wave:.1,
   extra:tipRows(v,o.r.kind==='skip',o.r.holds),
-  io:[pick('一次侧测点',['一次侧供水温度','一次侧回水温度',...(air()?['室外干球温度']:['室外湿球温度'])].map(x=>cfg.label+'—'+x)),pick('CDU 测点',cdus().map(u=>u.name+'—一次侧流量、压差，二次侧流量、压差与供液温度')),pick('主要可调设备',plants().filter(d=>d.key!=='HX').map(d=>d.name))]}
+  io:[pick('一次侧测点',['一次侧供水温度','一次侧回水温度',...(air()?['室外干球温度']:['室外湿球温度'])].map(x=>cfg.label+'—'+x)),{title:'冷源设备',items:io.source.map(d=>({name:d.name,checked:d.on}))},{title:'CDU',items:io.cdu.map(d=>({name:d.name,checked:d.on,cdu:d.i}))}]}
 }
 const limits=(u,kind)=>{const [lo,hi]=setLimits(u.i,kind);return {lo:lo===-Infinity?null:lo,hi:hi===Infinity?null:hi}}
 function modeVar(o){
@@ -1983,25 +1996,35 @@ function renderFlex(){
   if(k==='cwp'&&arch==='A')name.textContent='外部循环泵'
   if(/^ct/.test(k))name.textContent=isClosed()?'闭式塔':'开式塔'
  })
- // 每条并联 CDU 管路一行。输出方式固定为组内相同。
- $('#analogRuleTable tbody')?.insertAdjacentHTML('beforeend',cduRuleRows().map(x=>`<tr data-row="cdu${x.g}" data-kind="cdu" data-unit="${x.unit}" data-mode="group"><td><span class="rule-device">${esc(x.name)}</span><span class="rule-param">CDU 设定值 · ${x.param}</span></td>
-  <td class="ar-cell-mid"><label class="toggle-switch"><input type="checkbox" aria-label="${esc(x.name)} CDU 设定值启用开关"${x.on?' checked':''}><span class="toggle-slider"></span></label></td><td class="ar-cell-mid">组内相同</td><td class="ar-cell-mid"><div class="ar-dev"><span class="ar-dash">—</span></div></td>
+ // CDU 固定三行，每个量一行。输出方式固定为组内相同。
+ $('#analogRuleTable tbody')?.insertAdjacentHTML('beforeend',cduRuleRows().map(x=>`<tr data-row="cdu-${x.kind}" data-kind="cdu" data-unit="${x.unit}" data-mode="group"><td><span class="rule-device">CDU</span><span class="rule-param">${x.param}</span></td>
+  <td class="ar-cell-mid"><label class="toggle-switch"><input type="checkbox" aria-label="CDU ${x.param} 启用开关"${x.on?' checked':''}><span class="toggle-slider"></span></label></td><td class="ar-cell-mid">组内相同</td><td class="ar-cell-mid"><div class="ar-dev"><span class="ar-dash">—</span></div></td>
   ${[['step','寻优步长'],['grid','寻优粒度']].map(([k,t])=>`<td class="ar-cell-mid"><span class="lq-rule-num"><input type="number" min="0" step="any" class="form-control ar-num${k==='grid'?' ar-grid':''}" value="${x[k]}" aria-label="${t}"><small>${x.unit}</small></span></td>`).join('')}</tr>`).join(''))
 }
-function cduRuleRows(){
- return cfg.groups.map((_,g)=>{const ls=lineSet(g);if(!ls)return null;const k=setKinds[ls.kind]||setKinds.dp,rule=ls.rule;return {g,name:ls.name,kind:ls.kind||'dp',param:ls.same?k.short:'控制模式不一致',unit:k.unit,on:rule.on,step:rule.step,grid:rule.grid}}).filter(Boolean)
-}
-// 规则通过密码校验后保存，本页按新规则重新给出本轮结论。
-function saveCduRules(rows){
- const kind=page===11?'global':'flex',now=cduRuleRows(),next={...cfg.cduRules?.[kind]}
- for(const x of rows){
-  const old=now.find(y=>y.g===x.g);if(!old||!(x.step>0)||!(x.grid>0))continue
-  next[x.g]={on:x.on,kind:old.kind,step:x.step,grid:x.grid}
+const cduRuleRows=()=>Object.entries(setKinds).map(([kind,k])=>({kind,param:k.name,unit:k.unit,...setRule(kind)}))
+// 投入/投出列本系统的冷源设备和全部 CDU。CDU 的状态与冷站配置第 3 步的「投入投出状态」是同一个值。
+const ioRows=()=>({source:plants().map(d=>({name:d.name,key:d.key,on:String(d.attrs.InputOrOutput??'0')!=='1'})),cdu:cdus().map(u=>({name:u.name,i:u.i,on:!cduOut(u.i)}))})
+// 规则通过密码校验后保存，本页按新规则和投入投出状态重新给出本轮结论。只写与界面显示不同的项。
+function saveCduRules(rows,io=[]){
+ const kind=rulePage(),next={}
+ let demo=scene
+ for(const now of cduRuleRows()){
+  const old=savedRule(now.kind),x=rows.find(y=>y.kind===now.kind)||now
+  if(x.on&&!now.on&&scene==='setOff')demo='normal'
+  next[now.kind]={on:x.on===now.on?old.on:x.on,step:x.step>0?x.step:old.step,grid:x.grid>0?x.grid:old.grid}
+ }
+ for(const x of io){
+  if(x.on===!cduOut(x.i))continue
+  if(x.on&&focusScene(x.i,'cduOut'))demo='normal'
+  cfg.devices[x.i].InputOrOutput=x.on?'投入':'投出'
  }
  cfg.cduRules={...cfg.cduRules,[kind]:next};dirty=true
- if(persist()){if(scene==='setOff'&&next[0]?.on){scene='normal';const u=new URL(location.href);u.searchParams.delete('scene');history.replaceState(null,'',u)}renderOpt()}
+ if(!persist())return false
+ if(demo!==scene){scene=demo;const u=new URL(location.href);u.searchParams.delete('scene');history.replaceState(null,'',u)}
+ renderOpt();return true
 }
-const flexCduRules=()=>$$('#analogRuleTable tr[data-kind=cdu]').map(tr=>({g:+tr.dataset.row.slice(3),on:$('input[type=checkbox]',tr).checked,step:+$('[aria-label=寻优步长]',tr).value,grid:+$('[aria-label=寻优粒度]',tr).value}))
+const flexCduRules=()=>$$('#analogRuleTable tr[data-kind=cdu]').map(tr=>({kind:tr.dataset.row.slice(4),on:$('input[type=checkbox]',tr).checked,step:+$('[aria-label=寻优步长]',tr).value,grid:+$('[aria-label=寻优粒度]',tr).value}))
+const flexIo=()=>$$('#ioConfigBody [data-cdu]').map(x=>({i:+x.dataset.cdu,on:x.checked}))
 function renderOpt(){
  if(page===10)renderFlex();else{
   const d=globalData();window.enterLiquidGlobal?.('liquid-'+arch,d)
@@ -2027,7 +2050,7 @@ function mountOpt(){
  window.addEventListener('pagehide',()=>{if((localStorage.getItem(store)||'').startsWith('liquid-')){if(saved&&!saved.startsWith('liquid-'))localStorage.setItem(store,saved);else localStorage.removeItem(store)}})
  // 规则配置里的仿真模型和安全边界取该系统已绑定的一份。
  $$('.form-label').forEach(n=>{const k=n.textContent.replace('*','').trim(),box=n.parentElement.querySelector('select');if(box&&/^(仿真模型|安全边界)$/.test(k))box.innerHTML=`<option>${esc(cfg.label+(k==='仿真模型'?' 仿真模型':'安全边界'))}</option>`})
- window.saveLiquidRules=(rows,spray,tower)=>{if(tower)cfg.towerRule=tower;if(spray)cfg[sprayKey()]={on:spray.on};saveCduRules(rows||flexCduRules())}
+ window.saveLiquidRules=(rows,spray,tower,io)=>{if(tower)cfg.towerRule=tower;if(spray)cfg[sprayKey()]={on:spray.on};return saveCduRules(rows||flexCduRules(),io||(page===10?flexIo():[]))}
  window.liquidSprayRule=()=>isClosed()?sprayRule():null
  window.checkLiquidRules=()=>flexCduRules().every(x=>x.step>0&&x.grid>0)
  if(page===11){
@@ -2037,13 +2060,13 @@ function mountOpt(){
  }
  renderOpt()
 }
-// 全局规则弹窗的设备数量、模拟量和投入投出，只列该系统实际有的冷源设备。
+// 全局规则弹窗的设备数量、模拟量和投入投出，列该系统实际有的冷源设备和 CDU。
 function ruleTypes(){
  const all=plants(),closed=isClosed(),kinds={CT:closed?'闭式塔':'开式塔',CWP:arch==='A'?'外部循环泵':'冷却水泵',HX:'板式换热器',CH:air()?'风冷冷水机组':'水冷冷水机组',CHWP:'冷冻水泵',SWP:'二次泵'}
  const rows=['CH','HX','CHWP','CWP','SWP','CT'].filter(k=>all.some(d=>d.key===k))
  // 板换不参与台数寻优。闭式塔的台数和风机开机数开关随本系统保存。
  return {spray:closed?sprayRule():null,fixed:[kinds.HX,...(closed&&!towerRule().on?[kinds.CT]:[])],tower:closed?kinds.CT:'',t:rows.map(k=>[kinds[k],all.filter(d=>d.key===k).map(d=>d.name.split(' ')[1])]),
-  a:rows.flatMap(k=>k==='HX'?[]:k==='CH'?[[kinds[k]+' / 冷冻水出水温度','℃',3,.2]]:k==='CT'?[[kinds[k]+' / 风机频率反馈','Hz',20,.5],[kinds[k]+' / 风机开机数','台',1,1,...(closed?[{fans:towerRule().fans}]:[])]]:[[kinds[k]+' / 频率反馈','Hz',20,.5]]).concat(cduRuleRows().map(x=>[x.name+' / CDU 设定值（'+x.param+'）',x.unit,x.step,x.grid,{g:x.g,on:x.on}]))}
+  a:rows.flatMap(k=>k==='HX'?[]:k==='CH'?[[kinds[k]+' / 冷冻水出水温度','℃',3,.2]]:k==='CT'?[[kinds[k]+' / 风机频率反馈','Hz',20,.5],[kinds[k]+' / 风机开机数','台',1,1,...(closed?[{fans:towerRule().fans}]:[])]]:[[kinds[k]+' / 频率反馈','Hz',20,.5]]).concat(cduRuleRows().map(x=>['CDU / '+x.param,x.unit,x.step,x.grid,{cdu:x.kind,on:x.on}])),cdu:ioRows().cdu.map(d=>({n:d.name,on:d.on,cdu:d.i}))}
 }
 function popup(title,content,wide=false){
  const dlg=$('#lc-dialog')
@@ -2064,7 +2087,7 @@ function details(i){
  const issue=checkRows().filter(r=>r.target===u.name&&r.err).map(r=>r.err).join('。')
  const summary=table(['运行依据','本轮值','运行依据','本轮值'],[
  ['在供状态',u.state,'判定依据',source.issue||source.basis],
- ['运行反馈',({0:'停机',1:'运行'})[value(i,19)]||'—','投入状态',esc(dev.InputOrOutput)],
+ ['运行反馈',({0:'停机',1:'运行'})[value(i,19)]||'—','投入状态',cduOut(i)?'投出':esc(dev.InputOrOutput)],
  ['一次流量',unit(u.q0,'m³/h'),'在供流量下限',unit(source.floor,'m³/h')],
  ['采样时间',time,'所属管路',lineName(u.g)],
  ['原始模式反馈',bound(i,23)==='default'&&pumpModes[value(i,23)]||'—','有效控制模式',esc(modeLabel(i))],

@@ -293,12 +293,11 @@ function saveStep(draft,step){
  Object.assign(data.config,cp(c))
  return toDraft(c)
 }
-// 保存第 2 步的管路。管路按编号对应原有介质、主备和寻优规则，改名时软边界随名称迁移。
+// 保存第 2 步的管路。管路按编号对应原有介质和主备，改名时软边界随名称迁移。
 function saveLines(c,s){
  const old=c.groups,lines=s.topology.groups.filter(g=>g.type==='cdu')
  const renamed=new Map(lines.map(g=>[old.find(x=>x.id===g.id)?.name,g.name]))
  c.soft=Object.fromEntries(Object.entries(c.soft||{}).map(([k,v])=>{const [n,...rest]=k.split('|');return [[renamed.get(n)||n,...rest].join('|'),v]}))
- for(const k of Object.keys(c.cduRules||{}))c.cduRules[k]=Object.fromEntries(lines.map((g,i)=>[i,c.cduRules[k][old.findIndex(x=>x.id===g.id)]]).filter(x=>x[1]))
  c.groups=lines.map(g=>({medium:'',concentration:'',basis:'',run:'',spare:'',...old.find(x=>x.id===g.id),id:g.id,name:g.name,end:g.end||''}))
  c.members=cn.map((_,i)=>lines.findIndex(g=>g.members.includes(ids(i))))
  const used=new Set([...s.terminalSupply.map(r=>r.end),...lines.map(g=>g.end)])
